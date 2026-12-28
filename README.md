@@ -1,0 +1,32 @@
+# Zeppelin-Imperium
+
+Browserspiel: Von einer Holzhalle am Bodensee im Jahr 1900 zur größten Luftreederei der Welt. Schiffe entwerfen, in der Werft bauen, Linien einrichten, forschen, Unwetter selbst durchfliegen.
+
+## Starten
+
+```
+npm install
+npm run dev
+```
+
+Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein Browser mit WebGL 2.
+
+## Prüfen
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm test` | Berechnung der Schiffe gegen echte Vorbilder, Wirtschaft über alle Epochen (rund 25 Sekunden) |
+| `npm run build` | Typprüfung und fertige Dateien in `dist/` |
+| `npm run e2e` | Spielt die wichtigsten Wege in Edge durch, während `npm run dev` läuft |
+| `node scripts/e2e-flug.mjs sturm` (oder `schau`) | Fliegt einen Auftrag mit Autopilot bis zum Ziel |
+
+## Aufbau
+
+- `src/sim/`: Spielregeln ohne Oberfläche. Der Spielstand ist ein einfaches JSON-Objekt, ein Takt ist eine Stunde.
+- `src/ui/`: Karte, Fenster, Konstruktionsbüro
+- `src/hangar/`: Werfthalle in 3D
+- `src/flight/`: Flugszene mit Aufträgen
+- `lab.html`: Entwicklerseite, zeigt Halle und Flug in beliebigem Zustand
+- `specs/`: Anforderungen
+
+Fremde Bestandteile stehen in [THIRD_PARTY.md](THIRD_PARTY.md).
