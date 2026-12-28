@@ -1,3 +1,4 @@
+import type { Effs } from './baum';
 // Feste Spieldaten: Orte, Technik, Motoren, Hallen, Epochen, Ereignisse
 export interface City { id: string; name: string; lat: number; lon: number; pop: number; look: 'berge' | 'huegel' | 'meer' }
 const C = (id: string, name: string, lat: number, lon: number, pop: number, look: City['look'] = 'huegel'): City => ({ id, name, lat, lon, pop, look });
@@ -35,18 +36,24 @@ export const EPOCHS: Epoch[] = [
 ];
 
 export type Branch = 'Gerippe' | 'Form' | 'Antrieb' | 'Gas' | 'Betrieb' | 'Reise' | 'Hallen';
-export interface Tech { id: string; name: string; branch: Branch; year: number; cost: number; req: string[]; text: string }
-const X = (id: string, name: string, branch: Branch, year: number, cost: number, req: string[], text: string): Tech => ({ id, name, branch, year, cost, req, text });
+export interface Tech { id: string; name: string; branch: Branch; year: number; cost: number; req: string[]; text: string; /** Wirkung über den Fähigkeitenbaum (baum.ts) */ eff?: Effs }
+const X = (id: string, name: string, branch: Branch, year: number, cost: number, req: string[], text: string, eff?: Effs): Tech => ({ id, name, branch, year, cost, req, text, eff });
 export const TECHS: Tech[] = [
   X('dreieck', 'Dreiecksträger', 'Gerippe', 1904, 1600, [], 'Gerippe 12 % leichter.'),
   X('dural', 'Duralumin', 'Gerippe', 1912, 7000, ['dreieck'], 'Neuer Werkstoff: leichter und fester.'),
   X('kiel', 'Innenliegender Laufgang', 'Gerippe', 1915, 9000, ['dreieck'], 'Mehr Festigkeit im Sturm.'),
   X('ringe', 'Hohe Hauptringe', 'Gerippe', 1926, 24000, ['dural', 'kiel'], 'Ringe aus Dural in Riesengröße, sehr leicht.'),
   X('leicht', 'Verklebte Leichtträger', 'Gerippe', 1946, 70000, ['ringe'], 'Noch einmal ein Fünftel weniger Gewicht.'),
+  X('niet', 'Nietmaschine', 'Gerippe', 1909, 3200, ['dreieck'], 'Die Werft baut 15 % schneller.', { bau: .15 }),
+  X('last', 'Belastungsprobe', 'Gerippe', 1920, 10500, ['kiel'], 'Jeder Ring wird mit Sandsäcken geprüft: Verschleiß minus 15 %.', { verschleiss: -.15 }),
+  X('schweiss', 'Geschweißte Knoten', 'Gerippe', 1937, 38000, ['ringe', 'niet'], 'Neue Schiffe 8 % billiger und etwas fester.', { preis: -.08, festigkeit: .05 }),
   X('gondeln', 'Verkleidete Gondeln', 'Form', 1906, 2200, [], 'Rumpfform „Verkleidet“: deutlich weniger Luftwiderstand.'),
   X('strom', 'Stromlinienrumpf', 'Form', 1915, 9000, ['gondeln'], 'Rumpfform „Tropfen“.'),
   X('leitwerk', 'Kreuzleitwerk', 'Form', 1913, 6000, ['gondeln'], 'Bessere Steuerung, weniger Schäden in Böen.'),
   X('windkanal', 'Windkanal', 'Form', 1927, 26000, ['strom'], 'Rumpfform „Windkanal“: der beste Widerstandswert.'),
+  X('lack', 'Aluminiumlack', 'Form', 1911, 3800, ['gondeln'], 'Die silberne Hülle bleibt kühl und glatt: Luftwiderstand minus 4 %, Verschleiß minus 6 %.', { widerstand: -.04, verschleiss: -.06 }),
+  X('ruder', 'Ruderhilfe', 'Form', 1924, 13000, ['leitwerk'], 'Elektromotoren helfen am Steuerrad: Kapitäne ermüden ein Viertel langsamer, Sturmschäden minus 10 %.', { ermuedung: -.25, sturm: -.1 }),
+  X('heck', 'Heckgebläse', 'Form', 1944, 56000, ['windkanal'], 'Saugt die bremsende Luftschicht ab: Luftwiderstand minus 12 %.', { widerstand: -.12 }),
   X('m85', 'Motor 85 PS', 'Antrieb', 1904, 1500, [], 'Mehr als die fünffache Leistung bei gleichem Gewicht.'),
   X('m145', 'Reihensechszylinder 145 PS', 'Antrieb', 1910, 4500, ['m85'], 'Der erste zuverlässige Luftschiffmotor.'),
   X('m240', 'Höhenmotor 240 PS', 'Antrieb', 1916, 9000, ['m145'], 'Stark und leicht.'),
@@ -54,10 +61,18 @@ export const TECHS: Tech[] = [
   X('blaugas', 'Kraftgas', 'Antrieb', 1927, 18000, ['m240'], 'Kraftstoff, der nichts wiegt: Reichweite plus 25 %.'),
   X('diesel', 'Schiffsdiesel 1.200 PS', 'Antrieb', 1935, 42000, ['m550'], 'Sparsam und feuersicher.'),
   X('turbine', 'Propellerturbine 2.000 PS', 'Antrieb', 1951, 90000, ['diesel'], 'Leicht, schnell, laufruhig.'),
+  X('schraube', 'Geleimte Luftschrauben', 'Antrieb', 1908, 2400, ['m85'], 'Bessere Blätter: Schub plus 8 %.', { schraube: .08 }),
+  X('umkehr', 'Umkehrgetriebe', 'Antrieb', 1918, 8500, ['m145'], 'Rückwärtsschub beim Landen: Abfertigung 12 % kürzer.', { abfertigung: -.12 }),
+  X('verstell', 'Verstellpropeller', 'Antrieb', 1932, 28000, ['m550', 'schraube'], 'Immer der richtige Blattwinkel: Kraftstoff minus 12 %.', { verbrauch: -.12 }),
+  X('lader', 'Abgasturbolader', 'Antrieb', 1941, 50000, ['diesel'], 'Holt Kraft aus dem Auspuff: Schub plus 12 %, Verbrauch minus 6 %.', { schraube: .12, verbrauch: -.06 }),
   X('haut', 'Dichte Gaszellen', 'Gas', 1907, 2600, [], 'Gasverlust sinkt um die Hälfte.'),
   X('gelatine', 'Kunststoffzellen', 'Gas', 1929, 20000, ['haut'], 'Gasverlust noch einmal halbiert, Zellen leichter.'),
   X('helium', 'Helium', 'Gas', 1925, 24000, ['haut'], 'Unbrennbares Traggas. Teuer und etwas schwächer, aber sicher.'),
   X('wasser', 'Ballastwasser aus Abgas', 'Gas', 1933, 26000, ['helium'], 'Kein Gas mehr ablassen: Gaskosten minus 60 %.'),
+  X('ventil', 'Überdruckventile', 'Gas', 1905, 1800, [], 'Gas entweicht oben am First statt im Rumpf: Brandgefahr minus 20 %.', { brand: -.2 }),
+  X('reinigung', 'Gasreinigung', 'Gas', 1916, 8000, ['haut'], 'Reineres Gas trägt mehr: Auftrieb plus 1,5 %.', { auftrieb: .015 }),
+  X('schott', 'Brandschotte', 'Gas', 1922, 14000, ['ventil', 'haut'], 'Getränkte Wände zwischen den Zellen: Brandgefahr minus 35 %, Vertrauen wächst schneller.', { brand: -.35, vertrauen: .2 }),
+  X('rueck', 'Heliumrückgewinnung', 'Gas', 1939, 42000, ['wasser'], 'Eine Reinigungsanlage in der Halle: Heliumverbrauch halbiert.', { helium: -.5 }),
   X('funk', 'Bordfunk', 'Betrieb', 1909, 3500, [], 'Warnungen kommen früher, weniger Verspätung.'),
   X('mast', 'Ankermast', 'Betrieb', 1912, 6000, [], 'Ankermasten für größere Schiffe und schnelle Abfertigung.'),
   X('nacht', 'Nachtfahrt', 'Betrieb', 1912, 7000, ['funk'], 'Schiffe fahren rund um die Uhr.'),
@@ -65,15 +80,24 @@ export const TECHS: Tech[] = [
   X('peilung', 'Funkpeilung', 'Betrieb', 1921, 12000, ['nacht'], 'Kürzere Wege, weniger Nebelpannen.'),
   X('weltwetter', 'Weltwetternetz', 'Betrieb', 1928, 24000, ['wetter', 'peilung'], 'Alle Unwetter sichtbar, Schiffe weichen selbst aus.'),
   X('radar', 'Bordradar', 'Betrieb', 1946, 60000, ['weltwetter'], 'Sturmschäden halbiert.'),
+  X('kreisel', 'Kreiselkompass', 'Betrieb', 1914, 6800, ['funk'], 'Hält den Kurs auch in Wolken: Zwischenfälle 15 % seltener.', { zwischenfall: -.15 }),
+  X('wartung', 'Wartungsplan', 'Betrieb', 1919, 9000, ['mast'], 'Karteikarten für jedes Teil: Überholung 40 % schneller, Unterhalt minus 6 %.', { ueberholung: .4, unterhalt: -.06 }),
+  X('selbst', 'Selbststeuer', 'Betrieb', 1933, 30000, ['peilung', 'kreisel', 'ruder'], 'Der Kreisel steuert, der Kapitän ruht: Ermüdung minus 40 %, Kraftstoff minus 5 %.', { ermuedung: -.4, verbrauch: -.05 }),
   X('post', 'Luftpost', 'Reise', 1908, 2500, [], 'Posträume an Bord.'),
   X('salon', 'Fahrgastsalon', 'Reise', 1909, 4000, ['gondeln'], 'Salonplätze mit Aussicht, höhere Preise.'),
   X('fracht', 'Laderaum im Rumpf', 'Reise', 1917, 9000, ['kiel'], 'Fracht in großen Mengen.'),
   X('kabine', 'Schlafkabinen', 'Reise', 1922, 14000, ['salon', 'nacht'], 'Fahrgäste reisen über mehrere Tage.'),
   X('decks', 'Decks im Rumpf', 'Reise', 1934, 38000, ['kabine', 'ringe'], 'Speisesaal, Promenade, Klavier: Flugzeuge verlieren ihren Reiz.'),
   X('kran', 'Schwebekran', 'Reise', 1952, 80000, ['fracht', 'leicht'], 'Doppelte Frachterlöse.'),
+  X('buchung', 'Zentrale Platzbuchung', 'Reise', 1929, 20000, ['salon', 'funk'], 'Ein Fernschreiber kennt jeden freien Platz: 7 % mehr Reisende.', { nachfrage: .07 }),
+  X('kuehl', 'Kühlräume', 'Reise', 1926, 17000, ['fracht'], 'Blumen, Fisch und Arznei kommen frisch an: Frachterlöse plus 25 %.', { fracht: .25 }),
+  X('klima', 'Klimaanlage', 'Reise', 1938, 38000, ['decks'], 'Warm im Norden, kühl am Äquator: Fahrgelder plus 8 %.', { fahrgeld: .08 }),
   X('stahl', 'Stahlhalle', 'Hallen', 1906, 2500, [], 'Hallen für Schiffe bis 185 m.'),
   X('gross', 'Großhalle', 'Hallen', 1917, 12000, ['stahl'], 'Hallen für Schiffe bis 250 m.'),
   X('riesig', 'Riesenhalle', 'Hallen', 1930, 34000, ['gross'], 'Hallen für Schiffe bis 330 m.'),
+  X('dreh', 'Drehhalle', 'Hallen', 1913, 7500, ['stahl'], 'Die Halle dreht sich in den Wind: Abfertigung in Friedrichshafen 30 % kürzer.', { heimat: -.3 }),
+  X('laufkran', 'Laufkräne', 'Hallen', 1921, 14000, ['stahl'], 'Ganze Ringe schweben an ihren Platz: Die Werft baut 20 % schneller.', { bau: .2 }),
+  X('sektion', 'Bau in Abschnitten', 'Hallen', 1936, 38000, ['riesig', 'laufkran'], 'Fertige Sektionen aus der Nachbarhalle: Schiffe 10 % billiger, Bau 15 % schneller.', { preis: -.1, bau: .15 }),
 ];
 export const tech = (id: string) => TECHS.find(t => t.id === id)!;
 

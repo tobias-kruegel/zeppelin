@@ -1,4 +1,5 @@
 // Entwurf eines Luftschiffs und die Rechnung dahinter. Geprüft an LZ 1, LZ 10, LZ 127 und LZ 129 (tests/design.test.ts).
+import { faktor, type Eff } from './baum';
 import { MODULES } from './extras';
 import { CABINS, ENGINES, FRAMES, HALLS, SHAPES } from './data';
 export interface Design { name: string; L: number; D: number; shape: string; frame: string; gas: 'H2' | 'He'; engine: string; engines: number; cabin: string; pax: number; mail: number; freight: number; fuel: number; /** Bordausstattung */ mods?: string[] }
@@ -10,16 +11,16 @@ export const H2_PRICE = .16, HE_PRICE = .9;
 const by = <T extends { id: string }>(a: T[], id: string) => a.find(x => x.id === id) ?? a[0];
 export const engineOf = (d: Design) => by(ENGINES, d.engine), frameOf = (d: Design) => by(FRAMES, d.frame), shapeOf = (d: Design) => by(SHAPES, d.shape), cabinOf = (d: Design) => by(CABINS, d.cabin);
 export function specs(d: Design, techs: readonly string[] = []): Specs {
-  const has = (t: string) => techs.includes(t), e = engineOf(d), f = frameOf(d), s = shapeOf(d), c = cabinOf(d);
+  const has = (t: string) => techs.includes(t), e = engineOf(d), f = frameOf(d), s = shapeOf(d), c = cabinOf(d), K = (k: Eff) => faktor(techs, k);
   const V = s.cp * Math.PI / 4 * d.D * d.D * d.L, area = Math.PI * d.D * d.L * (s.cp > .7 ? .9 : .8), slim = d.L / d.D;
-  const lift = V / 1000 * (d.gas === 'H2' ? 1.1 : 1.02) * .96;
-  const frame = f.k * V / 1000 * (has('dreieck') ? .88 : 1) * (1 + Math.max(0, slim - 9) * .035);
-  const hull = area * .00048, cells = area * (has('gelatine') ? .00016 : .00026), engines = d.engines * (e.kg * 1.35 + 120) / 1000, crew = Math.round(5 + V / 5200), base = .4 + V * .000022 + crew * .1, cabin = d.pax * c.kg / 1000;
+  const lift = V / 1000 * (d.gas === 'H2' ? 1.1 : 1.02) * .96 * K('auftrieb');
+  const frame = f.k * V / 1000 * (has('dreieck') ? .88 : 1) * K('gerippe') * (1 + Math.max(0, slim - 9) * .035);
+  const hull = area * .00048, cells = area * (has('gelatine') ? .00016 : .00026) * K('zelle'), engines = d.engines * (e.kg * 1.35 + 120) / 1000, crew = Math.round(5 + V / 5200), base = .4 + V * .000022 + crew * .1, cabin = d.pax * c.kg / 1000;
   const M = MODULES.filter(m => d.mods?.includes(m.id)), size = Math.sqrt(Math.max(.35, V / 20000)), mods = M.reduce((a, m) => a + m.t, 0) * size, slots = 2 + Math.floor(Math.sqrt(V / 14000));
   const empty = frame + hull + cells + engines + base + mods, useful = lift - empty, reserve = useful - cabin - d.mail - d.freight - d.fuel;
-  const kw = d.engines * e.kw, v = Math.cbrt(kw * 1000 * e.eta / (.6 * s.cd * Math.pow(V, 2 / 3)));
-  const kmh = v * 3.6, cruise = kmh * .82, burn = kw * .56 * e.sfc / 1000, hours = burn > 0 ? d.fuel / burn * (has('blaugas') ? 1.25 : 1) * (d.mods?.includes('tanks') ? 1.18 : 1) * (has('entdecker') ? 1.08 : 1) : 0, range = hours * cruise * .85;
-  const strength = f.strength * (has('kiel') ? 1.15 : 1) * (has('leitwerk') ? 1.1 : 1) * Math.min(1.1, Math.max(.7, 1.3 - slim * .045));
+  const kw = d.engines * e.kw, v = Math.cbrt(kw * 1000 * e.eta * K('schraube') / (.6 * s.cd * K('widerstand') * Math.pow(V, 2 / 3)));
+  const kmh = v * 3.6, cruise = kmh * .82, burn = kw * .56 * e.sfc / 1000, hours = burn > 0 ? d.fuel / burn * (has('blaugas') ? 1.25 : 1) * (d.mods?.includes('tanks') ? 1.18 : 1) * (has('entdecker') ? 1.08 : 1) * K('reichweite') : 0, range = hours * cruise * .85;
+  const strength = f.strength * (has('kiel') ? 1.15 : 1) * (has('leitwerk') ? 1.1 : 1) * K('festigkeit') * Math.min(1.1, Math.max(.7, 1.3 - slim * .045));
   const cost = Math.max(1, Math.pow(V / 20000, .35)) * (25000 + frame * f.cost + area * 21 + d.engines * e.cost + d.pax * c.cost + (d.mail + d.freight) * 1500) + M.reduce((a, m) => a + m.cost, 0) * size;
   const gasCost = V * (d.gas === 'H2' ? H2_PRICE : HE_PRICE), work = 900 * Math.pow(V / 1000, .58);
   const problems: string[] = [], warnings: string[] = [];

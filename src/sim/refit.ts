@@ -4,10 +4,11 @@ import { HALLS, HOME, SHAPES, TECHS } from './data';
 import { cabinOf, engineOf, frameOf, hallFits, specs, type Design } from './design';
 import { buildTechs, dist, legProblem, note, pay, shipCostK, shipSpecs, type Game, type Hall, type Ship } from './game';
 /** Technik, die im Gerippe steckt und sich nicht nachrüsten lässt */
-const FIXED = ['dreieck', 'kiel'], RETRO = ['haut', 'gelatine', 'blaugas', 'leitwerk'];
-export const refitTechs = (g: Game, s: Ship) => [...new Set([...s.techs, ...buildTechs(g).filter(t => !FIXED.includes(t))])];
+const FIXED = ['dreieck', 'kiel', 'schweiss', 'v_loch', 'v_spanten', 'm_feder'], RETRO = ['haut', 'gelatine', 'blaugas', 'leitwerk', 'lack', 'heck', 'schraube', 'lader', 'reinigung'];
+const fest = (t: string) => FIXED.includes(t.split('#')[0]);
+export const refitTechs = (g: Game, s: Ship) => [...new Set([...s.techs, ...buildTechs(g).filter(t => !fest(t))])];
 /** Neue Technik, die ein Umbau nebenbei mitbringt */
-export const retrofits = (g: Game, s: Ship) => RETRO.filter(t => g.techs.includes(t) && !s.techs.includes(t)).map(t => TECHS.find(x => x.id === t)!.name);
+export const retrofits = (g: Game, s: Ship) => RETRO.filter(t => g.techs.includes(t) && !s.techs.includes(t)).map(t => TECHS.find(x => x.id === t)!.name).concat(buildTechs(g).some(t => /^[vm]_/.test(t) && !fest(t) && !s.techs.includes(t)) ? ['Verfeinerungen der Werft'] : []);
 export const maxLength = (g: Game, s: Ship) => Math.floor(Math.max(s.design.L, Math.min(s.design.L * 1.25, s.design.D * 13, ...[Math.max(...g.halls.filter(h => h.ready <= g.hour && hallFits(h.type, s.design)).map(h => HALLS.find(t => t.id === h.type)!.L - 4), 0)])));
 export interface Quote { items: [string, number][]; cost: number; work: number; days: number; problems: string[]; warnings: string[] }
 export function quote(g: Game, s: Ship, d: Design): Quote {
