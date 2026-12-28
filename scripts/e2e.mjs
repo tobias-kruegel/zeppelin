@@ -5,6 +5,10 @@ const p = await B.newPage({ viewport: { width: 1600, height: 900 } }), errs = []
 p.on('pageerror', e => errs.push('PAGE ' + e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text().slice(0, 400)));
 const ok = (n, v) => { if (!v) bad++; console.log(v ? 'ok    ' : 'FEHLER', n); }, shot = n => p.screenshot({ path: `e2e-bilder/${n}.png` }), act = (a, id) => p.click(`#ui [data-act="${a}"]${id === undefined ? '' : `[data-id="${id}"]`}`), ev = f => p.evaluate(f), wait = ms => p.waitForTimeout(ms);
 await p.goto(process.env.E2E_URL ?? 'http://localhost:5190/'); await p.waitForSelector('#neu'); await shot('ui-titel'); await p.click('#neu'); await wait(500);
+if (only === 'alles' || only === 'karte') { // Grenzlinie bei Straßburg gegen Frankreich ist hell gezeichnet, der Rhein ist keine Grenze
+  ok('Grenzen von 1900 liegen auf der Karte', await ev(() => { zep.u.tab = null; zep.render(); zep.map.view(7.1, 48.35, 9000); zep.map.draw(zep.g, 1); const c = document.querySelector('#map'), D = c.width / innerWidth, d = c.getContext('2d').getImageData(c.width / 2 - 60 * D, c.height / 2 - 30 * D, 120 * D, 60 * D).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] > 225 && d[i + 1] > 195 && d[i + 2] < 205 && d[i] - d[i + 2] > 35; return n > 25; }));
+  await ev(() => { zep.map.view(9.8, 48.6, 4200); zep.u.tab = 'reederei'; zep.render(); });
+}
 if (only === 'alles' || only === 'spiel') {
   await shot('ui-reederei'); ok('Uhr steht am Anfang', await ev(() => zep.g.hour) === await ev(() => new Promise(r => setTimeout(() => r(zep.g.hour), 400))));
   await act('tab', 'werft'); await act('office'); await wait(300); await shot('ui-buero'); const v0 = await ev(() => document.querySelector('.office .kv dd').textContent); await p.locator('[data-d="D"]').fill('11'); await wait(100); ok('Regler ändert den Entwurf', v0 !== await ev(() => document.querySelector('.office .kv dd').textContent));

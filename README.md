@@ -17,7 +17,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 | --- | --- |
 | `npm test` | Berechnung der Schiffe gegen echte Vorbilder, Wirtschaft über alle Epochen (rund 45 Sekunden) |
 | `npm run build` | Typprüfung und fertige Dateien in `dist/` |
-| `npm run e2e` | Spielt die wichtigsten Wege in Edge durch, während `npm run dev` läuft. Einzeln: `node scripts/e2e.mjs spiel`, `flug`, `wetter`, `seiten`, `fenster`, `umbau` oder `film` |
+| `npm run e2e` | Spielt die wichtigsten Wege in Edge durch, während `npm run dev` läuft. Einzeln: `node scripts/e2e.mjs spiel`, `flug`, `karte`, `wetter`, `seiten`, `fenster`, `umbau` oder `film` |
 | `node scripts/e2e-flug.mjs sturm` (oder `schau`) | Fliegt einen Auftrag mit Autopilot bis zum Ziel |
 
 ## Aufbau
@@ -28,6 +28,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 - `src/studio/`: 3D-Modelle der Bauteile für den Technikbaum
 - `src/flight/`: Flugszene mit Aufträgen, Führergondel und Absturzfilm
 - `werkstatt/` und `bilder.html`: Bildwerkstatt, berechnet die Bilder in `src/assets/bilder/`. Neu rechnen bei laufendem `npm run dev`: `node scripts/bilder.mjs ware_` (Namensmuster, ohne Angabe alle)
+- `scripts/grenzen.mjs`: baut die Staatsgrenzen um 1900 (`src/assets/grenzen1900.json`) und prüft sie an 76 Städtepaaren
 - `lab.html`: Entwicklerseite, zeigt Halle und Flug in beliebigem Zustand
 - `specs/`: Anforderungen
 
