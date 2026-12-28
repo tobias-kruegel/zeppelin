@@ -1,4 +1,5 @@
 // Spielzustand und Regeln. Alles liegt in einem einfachen JSON-Objekt, der Zeittakt ist eine Stunde.
+import { canComeHome, refitDay, startRefit } from './refit';
 import { geoDistance, geoInterpolate } from 'd3-geo';
 import { CABINS, CITIES, CRISES, EPOCHS, HALLS, HOME, PHASES, PORTS, RIVALS, SHIP_NAMES, TECHS, city, tech, type CrisisDef } from './data';
 import * as D from './depth';
@@ -6,8 +7,9 @@ import { afterFire, eventDay } from './events';
 import { balance, cabinOf, engineOf, hallFits, specs, type Design, type Specs } from './design';
 
 export interface Captain { name: string; skill: number; wage: number; traits: string[]; talents: string[]; /** Müdigkeit 0 bis 100 */ tired: number; /** offene Talentwahlen */ picks: number; born: number }
-export interface Ship { id: number; design: Design; techs: string[]; built: number; cond: number; status: 'dock' | 'fahrt' | 'werft'; at: string; route: number | null; leg: number; dir: 1 | -1; from: string; to: string; km: number; done: number; wait: number; captain: Captain; auto: 'fragen' | 'vorsicht' | 'zuegig'; load: { pax: number; mail: number; freight: number }; late: number; earned: number; trips: number; calm: number; charter: number | null; overhaulAt: number; hoursTotal: number }
-export interface Hall { id: number; type: string; ready: number; job: Job | null; service: number | null }
+export interface Ship { id: number; design: Design; techs: string[]; built: number; cond: number; status: 'dock' | 'fahrt' | 'werft'; at: string; route: number | null; leg: number; dir: 1 | -1; from: string; to: string; km: number; done: number; wait: number; captain: Captain; auto: 'fragen' | 'vorsicht' | 'zuegig'; load: { pax: number; mail: number; freight: number }; late: number; earned: number; trips: number; calm: number; charter: number | null; overhaulAt: number; hoursTotal: number; /** vorgemerkter Umbau */ plan?: Design | null }
+export interface Hall { id: number; type: string; ready: number; job: Job | null; service: number | null; refit?: Refit | null }
+export interface Refit { ship: number; design: Design; techs: string[]; done: number; work: number }
 export interface Job { design: Design; techs: string[]; done: number; work: number; rush: boolean; paid: number }
 export interface Route { id: number; name: string; stops: string[]; price: number; wait: Record<string, { pax: number; mail: number; freight: number }>; earned: number; trips: number }
 export interface Port { level: number; next: number; ready: number }
@@ -156,6 +158,7 @@ function moveShip(g: Game, s: Ship, hd: number) {
     if (D.built(g, s.at, 'warte') && g.storms.some(st => kmBetween(pos(s), [st.lon, st.lat]) < st.r + 120)) { s.wait = 3; s.late += 1; return; }
     const ch = g.charters.find(c => c.id === s.charter);
     if (ch) { const n = ch.stops[ch.step]; if (s.at === n) { ch.step++; if (ch.step >= ch.stops.length) finishCharter(g, s, ch); return; } depart(g, s, n, null); return; }
+    if (s.plan) { if (s.at === HOME) { if (startRefit(g, s)) return; } else if (canComeHome(s)) { depart(g, s, HOME, null); return; } }
     if (s.cond < s.overhaulAt) { if (s.at === HOME) { if (startService(g, s) === null) return; if (s.cond < 30) return; } else if (dist(s.at, HOME) <= sp.range) { depart(g, s, HOME, null); return; } }
     const r = g.routes.find(x => x.id === s.route); if (!r) return; let i = r.stops.indexOf(s.at); if (r.stops[s.leg] === s.at) i = s.leg;
     if (i < 0) { depart(g, s, r.stops[0], null); s.leg = 0; return; }
@@ -180,7 +183,7 @@ function day(g: Game) {
   const d = dateOf(g);
   for (const h of g.halls) {
     if (h.ready === g.hour) note(g, `${hallType(h).name} ist fertig.`, 'gut'); if (h.ready > g.hour) continue; const t = hallType(h);
-    if (h.service != null) { const s = g.ships.find(x => x.id === h.service); if (!s) h.service = null; else { s.cond = Math.min(100, s.cond + 2 + t.workers * 3000 / Math.pow(shipSpecs(s).V, 1) * .25); if (s.cond >= 100) { h.service = null; s.status = 'dock'; note(g, `${s.design.name} ist überholt.`); } } }
+    if (h.service != null) { const s = g.ships.find(x => x.id === h.service); if (!s) h.service = null; else if (refitDay(g, h, s, t.workers)) { /* Umbau läuft */ } else { s.cond = Math.min(100, s.cond + 2 + t.workers * 3000 / Math.pow(shipSpecs(s).V, 1) * .25); if (s.cond >= 100) { h.service = null; s.status = 'dock'; note(g, `${s.design.name} ist überholt.`); } } }
     const j = h.job; if (j) { const sp = shipSpecs(j), step = (D.pol(g, 'werftwelt') ? 1.25 : 1) * (g.hour - (g.x.flags.treue ?? -1e9) < 8766 ? 1.08 : 1) * t.workers * (j.rush ? 1.5 : 1) / j.work, part = Math.min(step, 1 - j.done), alu = j.design.frame === 'holz' ? 0 : sp.parts.frame * 5 * part, st = sp.parts.hull * 25 * part, metal = alu * 2400 + st * 420, bill = Math.max(0, sp.cost * shipCostK(g) * part * .7 - metal) + (g.cash > -20000 ? D.use(g, 'alu', alu) + D.use(g, 'stoff', st) : 0); if (g.cash > -20000) { pay(g, 'schiffe', -bill * (j.rush ? 1.25 : 1)); j.done = Math.min(1, j.done + step); if (j.done >= 1) launch(g, h, j); } }
   }
   for (const [id, p] of Object.entries(g.ports)) if (p.next && p.ready <= g.hour) { p.level = p.next; p.next = 0; note(g, `${PORTS[p.level].name} in ${city(id).name} ist bereit.`, 'gut'); }

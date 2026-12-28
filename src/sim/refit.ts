@@ -1,0 +1,50 @@
+// Umbau fertiger Schiffe in der Werft: was geht, was es kostet, wie lange die Halle belegt ist
+import { MODULES } from './extras';
+import { HALLS, HOME, SHAPES, TECHS } from './data';
+import { cabinOf, engineOf, frameOf, hallFits, specs, type Design } from './design';
+import { buildTechs, dist, legProblem, note, pay, shipCostK, shipSpecs, type Game, type Hall, type Ship } from './game';
+/** Technik, die im Gerippe steckt und sich nicht nachrüsten lässt */
+const FIXED = ['dreieck', 'kiel'], RETRO = ['haut', 'gelatine', 'blaugas', 'leitwerk'];
+export const refitTechs = (g: Game, s: Ship) => [...new Set([...s.techs, ...buildTechs(g).filter(t => !FIXED.includes(t))])];
+/** Neue Technik, die ein Umbau nebenbei mitbringt */
+export const retrofits = (g: Game, s: Ship) => RETRO.filter(t => g.techs.includes(t) && !s.techs.includes(t)).map(t => TECHS.find(x => x.id === t)!.name);
+export const maxLength = (g: Game, s: Ship) => Math.floor(Math.max(s.design.L, Math.min(s.design.L * 1.25, s.design.D * 13, ...[Math.max(...g.halls.filter(h => h.ready <= g.hour && hallFits(h.type, s.design)).map(h => HALLS.find(t => t.id === h.type)!.L - 4), 0)])));
+export interface Quote { items: [string, number][]; cost: number; work: number; days: number; problems: string[]; warnings: string[] }
+export function quote(g: Game, s: Ship, d: Design): Quote {
+  const o = s.design, T = refitTechs(g, s), a = specs(o, T), b = specs(d, T), e = engineOf(d), oe = engineOf(o), size = Math.sqrt(Math.max(.35, b.V / 20000)), scale = Math.max(1, Math.pow(b.V / 20000, .35)), K = shipCostK(g), items: [string, number][] = [], area = (x: typeof a) => x.parts.hull / .00048;
+  let w = .03; const add = (n: string, v: number, work: number) => { items.push([n, Math.round(v * K)]); w += work; }, frame = b.parts.frame * frameOf(d).cost;
+  if (d.L > o.L) add(`Rumpf ${Math.round(d.L - o.L)} m länger`, scale * 1.4 * (Math.max(0, b.parts.frame - a.parts.frame) * frameOf(d).cost + Math.max(0, area(b) - area(a)) * 21) + frame * .06, .12 + (d.L / o.L - 1) * 1.2);
+  if (d.shape !== o.shape) add(`Rumpfform ${SHAPES.find(x => x.id === d.shape)!.name}`, scale * (.45 * frame + area(b) * 21), .38);
+  if (d.engine !== o.engine) add(`${d.engines} × ${e.name}`, Math.max(d.engines * e.cost * .3, d.engines * e.cost * 1.1 - o.engines * oe.cost * .3) * scale, .05 + .02 * d.engines); else if (d.engines > o.engines) add(`${d.engines - o.engines} × ${e.name} mehr`, (d.engines - o.engines) * e.cost * 1.1 * scale, .04 + .02 * (d.engines - o.engines)); else if (d.engines < o.engines) add('Motoren ausbauen', 500, .02);
+  if (d.cabin !== o.cabin && d.pax) add(cabinOf(d).name, d.pax * cabinOf(d).cost * 1.1 * scale, .14); else if (d.pax > o.pax) add(`${d.pax - o.pax} Plätze mehr`, (d.pax - o.pax) * cabinOf(d).cost * 1.1 * scale, .05); else if (d.pax < o.pax) add('Plätze ausbauen', 200, .01);
+  const hold = Math.max(0, d.mail - o.mail) + Math.max(0, d.freight - o.freight); if (hold > .05) add('Post- und Laderäume', hold * 1650 * scale, .03);
+  if (Math.abs(d.fuel - o.fuel) > .04) add('Tanks anpassen', 200 + Math.max(0, d.fuel - o.fuel) * 150, .01);
+  for (const m of MODULES) { const n = !!d.mods?.includes(m.id), v = !!o.mods?.includes(m.id); if (n && !v) add(m.name, m.cost * size * 1.1, .025); else if (v && !n) add(`${m.name} ausbauen`, 150, .005); }
+  const changed = items.length > 0 || retrofits(g, s).length > 0;
+  for (const t of retrofits(g, s)) add(`Neue Technik: ${t}`, b.cost * .03, .03);
+  if (changed) add('Überholung', b.cost * .01 + a.cost * .0009 * (100 - s.cond), .02);
+  const gas = d.gas !== o.gas ? b.gasCost : Math.max(0, b.gasCost - a.gasCost); if (gas > 1) items.push([d.gas !== o.gas ? 'Neue Gasfüllung' : 'Gas nachfüllen', Math.round(gas)]);
+  const problems = [...b.problems], warnings = [...b.warnings], fit = g.halls.filter(h => h.ready <= g.hour && hallFits(h.type, d)); if (!changed) problems.unshift('Noch nichts geändert.'); if (!fit.length) problems.push('Keine deiner Hallen ist groß genug für dieses Schiff.');
+  if (d.L < o.L || d.L > maxLength(g, s) || d.D !== o.D || d.frame !== o.frame) problems.push('Durchmesser und Gerippe stehen fest, die Länge kann höchstens um ein Viertel wachsen.');
+  const r = g.routes.find(x => x.id === s.route); if (r) for (let i = 1; i < r.stops.length; i++) { const p = legProblem(g, { design: d, techs: T } as Ship, r.stops[i - 1], r.stops[i]); if (p) { warnings.unshift(`Danach fällt die Linie weg. ${p}`); break; } }
+  const work = b.work * Math.min(.85, w), workers = Math.max(1, ...fit.map(h => HALLS.find(t => t.id === h.type)!.workers)); return { items, cost: items.reduce((x, i) => x + i[1], 0), work, days: Math.max(2, Math.ceil(work / workers)), problems, warnings };
+}
+const freeHall = (g: Game, d: Design) => g.halls.find(h => h.ready <= g.hour && !h.job && h.service == null && hallFits(h.type, d));
+/** Bucht den Umbau. Ist das Schiff unterwegs oder die Halle voll, wird er vorgemerkt. */
+export function orderRefit(g: Game, s: Ship, d: Design): string | null {
+  const q = quote(g, s, d); if (q.problems.length) return q.problems[0]; if (g.cash < q.cost) return 'Für den Umbau reicht das Geld nicht.';
+  s.plan = { ...d }; if (s.status === 'dock' && s.at === HOME && s.charter == null && startRefit(g, s)) return null;
+  note(g, `Umbau der ${d.name} vorgemerkt. ${s.at === HOME && s.status !== 'fahrt' ? 'Er beginnt, sobald eine Halle frei ist.' : 'Sie kommt dafür nach Friedrichshafen.'}`); return null;
+}
+/** Holt ein vorgemerktes Schiff in die Halle. Wahr, wenn der Umbau beginnt. */
+export function startRefit(g: Game, s: Ship): boolean {
+  const d = s.plan; if (!d) return false; const h = freeHall(g, d); if (!h) return false; const q = quote(g, s, d); if (q.problems.length || g.cash < q.cost) { s.plan = null; note(g, `Umbau der ${d.name} abgesagt: ${q.problems[0] ?? 'Das Geld reicht nicht.'}`, 'schlecht'); return false; }
+  pay(g, 'schiffe', -q.cost); s.plan = null; s.status = 'werft'; h.service = s.id; h.refit = { ship: s.id, design: { ...d }, techs: refitTechs(g, s), done: 0, work: q.work }; note(g, `${d.name} liegt zum Umbau in der Halle, etwa ${q.days} Tage.`); return true;
+}
+/** Ein Tag Arbeit. Falsch, wenn in der Halle kein Umbau läuft. */
+export function refitDay(g: Game, h: Hall, s: Ship, workers: number): boolean {
+  const r = h.refit; if (!r || r.ship !== s.id) { h.refit = null; return false; } r.done = Math.min(1, r.done + workers / r.work); if (r.done < 1) return true;
+  s.design = r.design; s.techs = r.techs; s.cond = 100; s.status = 'dock'; h.service = null; h.refit = null; const sp = shipSpecs(s), route = g.routes.find(x => x.id === s.route); let p: string | null = null; if (route) for (let i = 1; i < route.stops.length && !p; i++) p = legProblem(g, s, route.stops[i - 1], route.stops[i]);
+  if (p) s.route = null; note(g, `${s.design.name} verlässt die Werft: ${Math.round(sp.cruise)} km/h, ${Math.round(sp.range).toLocaleString('de-DE')} km Reichweite.${p ? ` Die Linie ist gelöst. ${p}` : ''}`, 'gut'); return true;
+}
+export const canComeHome = (s: Ship) => dist(s.at, HOME) <= shipSpecs(s).range;
