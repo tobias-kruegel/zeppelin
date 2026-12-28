@@ -13,7 +13,7 @@ export interface Refit { ship: number; design: Design; techs: string[]; done: nu
 export interface Job { design: Design; techs: string[]; done: number; work: number; rush: boolean; paid: number }
 export interface Route { id: number; name: string; stops: string[]; price: number; wait: Record<string, { pax: number; mail: number; freight: number }>; earned: number; trips: number }
 export interface Port { level: number; next: number; ready: number }
-export interface Storm { id: number; lat: number; lon: number; r: number; power: number; vx: number; vy: number; until: number }
+export interface Storm { id: number; lat: number; lon: number; r: number; power: number; /** Zug in Grad je 6 Stunden */ vx: number; vy: number; until: number; born?: number }
 export interface Crisis { id: number; def: string; ship: number; storm?: number }
 export interface Charter { id: number; kind: 'auftrag' | 'atlantik' | 'weltfahrt' | 'pol' | 'schau'; title: string; text: string; stops: string[]; needKm: number; pay: number; rep: number; until: number; ship: number | null; step: number; minT: number }
 export interface Rival { id: string; cash: number; ships: number; links: [string, string][]; owned: boolean; /** Verhältnis zu dir, -100 bis 100 */ rel: number; war: number; pact: number }
@@ -147,6 +147,7 @@ export const stormVisible = (g: Game, st: Storm) => has(g, 'weltwetter') || (has
 export function tick(g: Game) {
   if (g.over) return; g.hour++; const hd = g.hour % 24;
   for (const s of g.ships.slice()) moveShip(g, s, hd);
+  for (const s of g.storms) { s.lon += s.vx / 6; s.lat += s.vy / 6; if (s.lon > 180) s.lon -= 360; }
   if (g.hour % 6 === 0) weather(g);
   if (hd === 0) day(g);
 }
@@ -171,13 +172,15 @@ function moveShip(g: Game, s: Ship, hd: number) {
   const p = pos(s); const wind = Math.sin(g.hour / 31 + s.id * 2.1) * 6; const v = Math.max(12, sp.cruise * D.speedK(g, s) + wind) * (s.cond < 40 ? .8 : 1) * (has(g, 'peilung') ? 1.05 : 1); s.done += v; s.hoursTotal++; D.tire(g, s); wear(s, D.wearK(g, s) * (.016 + (s.cond < 50 ? .01 : 0)) / Math.sqrt(sp.strength));
   if (s.done >= s.km) { arrive(g, s); return; }
   if (g.hour < s.calm) return;
-  for (const st of g.storms) if (kmBetween(p, [st.lon, st.lat]) < st.r) { if (rnd(g) < 1 - (has(g, 'weltwetter') ? .25 : 1) * (D.mod(s, 'wetterfunk') ? .6 : 1)) { s.late += 2; s.wait = 2; s.calm = g.hour + 20; return; } raise(g, s, 'sturm', st.id); return; }
+  for (const st of g.storms) if (kmBetween(p, [st.lon, st.lat]) < st.r * stormLife(st, g.hour)) { if (rnd(g) < 1 - (has(g, 'weltwetter') ? .25 : 1) * (D.mod(s, 'wetterfunk') ? .6 : 1)) { s.late += 2; s.wait = 2; s.calm = g.hour + 20; return; } raise(g, s, 'sturm', st.id); return; }
   if (rnd(g) < .0032 * (1.7 - s.cond / 100) * (1.3 - s.captain.skill / 200) * D.tiredFactor(s.captain)) { const y = yearOf(g), winter = [10, 11, 0, 1, 2].includes(dateOf(g).getUTCMonth()); const l = CRISES.filter(c => c.weight > 0 && (!c.from || y >= c.from) && (!c.until || y < c.until) && (c.id !== 'eis' || winter) && (!c.need || (c.need === 'H2' ? s.design.gas === 'H2' : s.load[c.need] > 0)) && (c.id !== 'nebel' || s.done / s.km > .6)); let t = rnd(g) * l.reduce((a, c) => a + c.weight, 0); for (const c of l) if ((t -= c.weight) <= 0) { raise(g, s, c.id); break; } }
 }
+/** Ein Gewitter quillt zwei Tage lang auf und fällt am Ende zwei Tage lang zusammen: 0 bis 1 */
+export const stormLife = (s: Storm, hour: number) => { const x = clamp(Math.min(s.born === undefined ? 1 : (hour - s.born) / 48, (s.until - hour) / 48), 0, 1); return x * x * (3 - 2 * x); };
 function weather(g: Game) {
-  for (const s of g.storms) { s.lon += s.vx; s.lat += s.vy; if (s.lon > 180) s.lon -= 360; } g.storms = g.storms.filter(s => s.until > g.hour);
+  g.storms = g.storms.filter(s => s.until > g.hour);
   const north = [4, 5, 6, 7, 8].includes(dateOf(g).getUTCMonth());
-  if (rnd(g) < .42 && g.storms.length < 26) { const eu = rnd(g) < .5; const lat = eu ? 40 + rnd(g) * 18 : (rnd(g) < .75 ? 1 : -1) * (8 + rnd(g) * 46), lon = eu ? -12 + rnd(g) * 36 : -180 + rnd(g) * 360; g.storms.push({ id: g.nid++, lat, lon, r: 60 + rnd(g) * (eu ? 110 : 260), power: .35 + rnd(g) * .65 * (north ? 1 : .85), vx: .25 + rnd(g) * .7, vy: (rnd(g) - .5) * .3, until: g.hour + 24 + rnd(g) * 90 }); }
+  if (rnd(g) < .125 && g.storms.length < 26) { const eu = rnd(g) < .7; const lat = eu ? 40 + rnd(g) * 18 : (rnd(g) < .75 ? 1 : -1) * (8 + rnd(g) * 46), lon = eu ? -30 + rnd(g) * 42 : -180 + rnd(g) * 360; g.storms.push({ id: g.nid++, lat, lon, r: 60 + rnd(g) * (eu ? 110 : 260), power: .35 + rnd(g) * .65 * (north ? 1 : .85), vx: .6 + rnd(g) * .5, vy: (rnd(g) - .5) * .2, born: g.hour, until: g.hour + 240 + rnd(g) * 180 }); }
 }
 function day(g: Game) {
   const d = dateOf(g);
