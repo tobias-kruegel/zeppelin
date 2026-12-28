@@ -75,3 +75,4 @@ svg.chart{width:100%;height:auto;display:block}svg.chart text{font:400 13px Jost
 .p-flotte .fleet{padding-top:10px}.fleetship{margin-top:-38px}.p-technik>header{padding-right:max(28px,calc(50vw - 740px))}.p-technik>header .row{display:none}
 @media(max-width:1250px) and (min-width:861px){.p-technik .techcols{grid-template-columns:1fr 290px}.p-technik .part{order:0}.p-technik .part .stage{height:210px}.p-technik .tech b{font-size:14.5px}}
 .veil{z-index:4}
+img.leer{visibility:hidden}.shot,.stops figure{background:linear-gradient(#9fb4bf,#6d7f74)}

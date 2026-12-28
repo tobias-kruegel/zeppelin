@@ -29,6 +29,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 - `src/flight/`: Flugszene mit Aufträgen, Führergondel und Absturzfilm
 - `werkstatt/` und `bilder.html`: Bildwerkstatt, berechnet die Bilder in `src/assets/bilder/`. Neu rechnen bei laufendem `npm run dev`: `node scripts/bilder.mjs ware_` (Namensmuster, ohne Angabe alle)
 - `scripts/grenzen.mjs`: baut die Staatsgrenzen um 1900 (`src/assets/grenzen1900.json`) und prüft sie an 76 Städtepaaren
+- `scripts/seen.mjs`: baut die Seen der Karte (`src/assets/seen.json`) aus dem Satellitenbild und von Hand gesetzten Uferlinien
 - `lab.html`: Entwicklerseite, zeigt Halle und Flug in beliebigem Zustand
 - `specs/`: Anforderungen
 
