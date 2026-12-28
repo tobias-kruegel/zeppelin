@@ -1,28 +1,48 @@
-// Malt Relief, Vegetation und Meer für den Kartenausschnitt auf der Grafikkarte. Gebirge sind grob von Hand gesetzt.
-const RANGES: [number, number, number, number, number, number][] = [ // lon, lat, lon, lat, Breite in Grad, Höhe
-  [6.2, 44.2, 7.4, 45.9, .75, 1], [7.4, 45.9, 10.4, 46.7, .75, 1], [10.4, 46.7, 15.2, 47.3, .75, .85], [5.2, 46, 7.3, 47.4, .28, .35], [8, 47.7, 8.4, 48.8, .22, .35], [7, 47.8, 7.2, 48.6, .2, .32], [2.4, 44.4, 3.4, 45.8, .7, .4], [-1.6, 43, 2.6, 42.5, .4, .85],
-  [12.4, 49.6, 14, 48.8, .3, .32], [12.6, 50.4, 16.6, 50.2, .3, .36], [10.4, 51.8, 10.9, 51.7, .22, .3], [8.5, 44.4, 13.4, 42.6, .4, .6], [13.4, 42.6, 16.2, 39.2, .4, .55], [18, 49.3, 22.5, 48.9, .5, .55], [22.5, 48.9, 26, 45.6, .55, .55], [26, 45.6, 22.4, 45.2, .4, .6], [14.8, 45.2, 20, 42, .7, .6], [20, 42, 22, 39, .7, .6], [22.5, 42.8, 26.5, 42.7, .3, .5],
-  [-6.5, 43, -3, 43, .4, .5], [-5.5, 40.4, -3.4, 41, .3, .45], [-4, 37, -2.4, 37.3, .4, .7], [6.5, 59, 8.5, 62, 1.1, .7], [8.5, 62, 17, 68, 1.3, .7], [-5, 56.6, -4, 57.6, .7, .4], [-3.2, 54.4, -2.3, 54.6, .3, .25], [-4, 52.3, -3.7, 53, .3, .3],
-  [38.5, 44.3, 48, 41.5, .9, 1], [30, 37, 42, 39, 1.3, .6], [44, 38, 52, 30, 1.8, .7], [59, 52, 60, 66, 1, .4], [72, 36, 80, 31, 2.2, 1], [80, 31, 96, 28.5, 2.2, 1.1], [80, 34, 98, 34, 4, .8], [75, 41, 88, 44, 1.6, .8], [88, 49, 98, 51, 2, .6], [120, 60, 140, 64, 4, .5], [137, 35.5, 140, 38, .7, .6], [98, 26, 103, 30, 2, .7],
-  [-6, 31.5, 4, 35, 1.1, .6], [36.5, 9, 39, 13, 2, .7], [36, -3, 37, 1, 1.2, .6], [28, -30, 30, -27, 1, .6], [-150, 62, -135, 60, 2, .8], [-128, 57, -116, 50, 2.2, .8], [-116, 50, -106, 39, 2.4, .8], [-106, 39, -105, 33, 1.8, .6], [-122, 48, -120, 38, .9, .7], [-105, 26, -99, 18, 1.8, .6], [-83, 35.5, -73, 43, .9, .32], [-78, 1, -76, -12, 1.4, 1], [-75, -12, -68, -20, 1.7, 1], [-69, -20, -71, -42, 1, 1], [-45, -22, -42, -20, 1, .35], [147, -37, 151, -30, 1, .35], [-40, 66, -30, 70, 3, .5],
-];
-const FS = `#version 300 es
-precision highp float;out vec4 o;uniform vec4 v;uniform vec3 s;uniform vec4 a[${RANGES.length}];uniform vec2 b[${RANGES.length}];
+// Satellitenkarte: Farbe aus Blue Marble (NASA), Höhen aus der Topographiekarte. Feine Rücken, Wälder und Felder kommen beim Heranfahren dazu.
+import marble from '../assets/earth-blue-marble.jpg';
+import topo from '../assets/earth-topology.png';
+export const GLSL = `precision highp float;
 float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
-const mat2 R=mat2(.8,.6,-.6,.8);float f(vec2 p,int c){float x=0.,w=.5;for(int i=0;i<c;i++){x+=w*n(p);p=R*p*2.03+7.1;w*=.5;}return x;}float rd(vec2 p,int c){p=mat2(.55,.835,-.835,.55)*p;p+=.9*vec2(f(p*1.7,3),f(p*1.7+17.3,3));float x=0.,w=.55,g=1.;for(int i=0;i<c;i++){float q=1.-abs(2.*n(p)-1.);q*=q;x+=w*q*g;g=clamp(q*1.3,0.,1.);p=R*p*2.07+3.7;w*=.5;}return x;}
-float mt(vec2 g){float m=0.;float k=max(.25,cos(radians(g.y)));vec2 wob=(vec2(f(g*1.3,3),f(g*1.3+31.,3))-.44)*1.1;for(int i=0;i<${RANGES.length};i++){vec2 p=a[i].xy,q=a[i].zw;float W=b[i].x;vec2 t=g+wob*W;vec2 d=(q-p)*vec2(k,1),e=(t-p)*vec2(k,1);if(abs(e.x)>abs(d.x)+W*4.||abs(e.y)>abs(d.y)+W*4.)continue;float u=clamp(dot(e,d)/dot(d,d),0.,1.);float r=length(e-d*u)/W;m=max(m,b[i].y*exp(-r*r*1.1));}return m;}
-float H(vec2 g,float m,int c){return m*(.22+1.12*rd(g*vec2(2.9,4.),c))+.05*f(g*3.,c)+.05*rd(g*1.1+9.,3);}
-void main(){vec2 p=vec2(gl_FragCoord.x-s.x*.5,gl_FragCoord.y-s.y*.5)/v.z;float y=v.y+p.y;vec2 g=vec2(v.x+degrees(p.x),degrees(2.*atan(exp(y))-1.5707963));g.x=mod(g.x+540.,360.)-180.;float px=degrees(1./v.z);int c=int(clamp(log2(.5/px)+1.,3.,7.));
-if(s.z<.5){float w=f(g*.35,4);vec3 d=mix(vec3(.052,.135,.18),vec3(.085,.205,.255),w);d+=.012*(f(g*vec2(2.,5.),4)-.5);d=mix(d,vec3(.55,.63,.67),smoothstep(74.,80.,abs(g.y)+3.*w));o=vec4(d,1);return;}
-float m=mt(g),e=max(px*1.2,.006),z=H(g,m,c);float k=max(.3,cos(radians(g.y)));vec2 q=vec2(H(g+vec2(e/k,0),m,c)-z,H(g+vec2(0,e),m,c)-z)/e;float sh=clamp(.5+dot(q,vec2(.62,-.78))*.42/(1.+.4*length(q)),0.,1.);
-float la=abs(g.y),w=f(g*.5+20.,4),w2=f(g*mat2(.8,.6,-.6,.8)*3.1+2.4*vec2(f(g*7.,4),f(g*7.+9.,4)),7);vec3 low=mix(vec3(.56,.60,.42),vec3(.66,.66,.47),w),fo=vec3(.36,.45,.31);vec3 C=mix(low,fo,smoothstep(.36,.68,w2)*.6);
-float dry=smoothstep(13.,19.,la)*smoothstep(35.,29.,la)*(smoothstep(-20.,-15.,g.x)*smoothstep(78.,62.,g.x)*step(0.,g.y)+smoothstep(110.,120.,g.x)*step(g.y,0.));dry=max(dry,smoothstep(12.,4.,length((g-vec2(98.,42.))*vec2(.5,1.))));dry=max(dry,.8*smoothstep(9.,4.,length(g-vec2(-111.,33.))));C=mix(C,mix(vec3(.80,.71,.52),vec3(.74,.62,.43),w2),clamp(dry+(w-.5)*.5*step(.05,dry),0.,1.));
-C=mix(C,vec3(.27,.42,.24),smoothstep(12.,5.,la)*.75*(1.-smoothstep(38.,46.,g.x)*smoothstep(60.,50.,g.x)));C=mix(C,vec3(.42,.49,.38),smoothstep(52.,60.,la)*.6);C=mix(C,vec3(.60,.60,.52),smoothstep(64.,71.,la+4.*(w-.5)));
-C=mix(C,vec3(.55,.50,.42),smoothstep(.16,.5,z));float sn=smoothstep(.62-.006*max(0.,la-46.),.84,z+.12*(w2-.5));sn=max(sn,smoothstep(74.,79.,la+5.*(w-.5)));if(g.x>-74.&&g.x<(g.y>70.?-11.:-26.)&&g.y>59.5&&(g.x>-58.||g.y>75.))sn=1.;sn=max(sn,smoothstep(62.,66.,-g.y));C=mix(C,vec3(.94,.95,.95),sn);
-C*=.52+sh*.98;C=mix(C,vec3(dot(C,vec3(.33))),.12);o=vec4(C,1);}`;
-export function createRelief() {
-  const cv = document.createElement('canvas'), gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, alpha: false }); if (!gl) return null; const p = gl.createProgram()!; const sh = (t: number, s: string) => { const x = gl.createShader(t)!; gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); };
-  sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.),0,1);}'); sh(gl.FRAGMENT_SHADER, FS); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null; gl.useProgram(p);
-  gl.uniform4fv(gl.getUniformLocation(p, 'a'), RANGES.flatMap(r => r.slice(0, 4))); gl.uniform2fv(gl.getUniformLocation(p, 'b'), RANGES.flatMap(r => r.slice(4))); const V = gl.getUniformLocation(p, 'v'), S = gl.getUniformLocation(p, 's');
-  return (W: number, H: number, cx: number, cy: number, k: number, land: boolean) => { if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } gl.viewport(0, 0, W, H); gl.uniform4f(V, cx, Math.log(Math.tan(Math.PI / 4 + cy * Math.PI / 360)), k, 0); gl.uniform3f(S, W, H, land ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); return cv; };
+const mat2 R=mat2(.8,.6,-.6,.8);float f(vec2 p,int c){float x=0.,w=.5;for(int i=0;i<c;i++){x+=w*n(p);p=R*p*2.03+7.1;w*=.5;}return x;}
+vec2 geo(vec2 px,vec4 v,vec2 s){vec2 p=(px-s*.5)/v.z;vec2 g=vec2(v.x+degrees(p.x),degrees(2.*atan(exp(v.y+p.y))-1.5707963));g.x=mod(g.x+540.,360.)-180.;return g;}
+// winkeltreue Ebene in Grad, bei 48° Breite etwa so fein wie ein Längengrad
+vec2 pl(vec2 g){return vec2(g.x,degrees(asinh(tan(radians(clamp(g.y,-85.,85.))))))*.67;}`;
+const FS = `#version 300 es
+${GLSL}
+out vec4 o;uniform vec4 v;uniform vec3 s;uniform sampler2D col,ele;
+float rd(vec2 p,int c){p+=.32*vec2(f(p*1.7,2),f(p*1.7+17.3,2));float x=0.,w=.55,g=1.;for(int i=0;i<c;i++){float q=1.-abs(2.*n(p)-1.);q*=q;x+=w*q*g;g=clamp(q*1.4,0.,1.);p=R*p*2.07+3.7;w*=.52;}return x;}
+vec4 cub(sampler2D t,vec2 u){vec2 z=vec2(textureSize(t,0)),p=u*z-.5,i=floor(p),q=p-i;vec2 w0=q*(-.5+q*(1.-.5*q)),w1=1.+q*q*(-2.5+1.5*q),w2=q*(.5+q*(2.-1.5*q)),w3=q*q*(-.5+.5*q);vec2 a=w1+w2,d=w2/a;vec2 A=(i-.5)/z,B=(i+.5+d)/z,C=(i+2.5)/z;
+ return (textureLod(t,vec2(A.x,B.y),0.)*w0.x*a.y+textureLod(t,vec2(B.x,A.y),0.)*a.x*w0.y+textureLod(t,B,0.)*a.x*a.y+textureLod(t,vec2(C.x,B.y),0.)*w3.x*a.y+textureLod(t,vec2(B.x,C.y),0.)*a.x*w3.y)/(w0.x*a.y+a.x*w0.y+a.x*a.y+w3.x*a.y+a.x*w3.y);}
+vec2 uv(vec2 g){return vec2(g.x/360.+.5,.5-g.y/180.);}
+bool wet(vec3 c){return c.b>c.r*1.25&&c.b>c.g*1.02&&c.r<.35;}
+float E(vec2 g){return cub(ele,uv(g)).r;}
+vec3 vor(vec2 p){vec2 i=floor(p),q=fract(p);float a=9.,b=9.;vec2 id=i;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 e=vec2(x,y);vec2 r=e+vec2(h(i+e),h(i+e+71.))*.8+.1-q;float d=max(abs(r.x*1.1+r.y*.25),abs(r.y-r.x*.2));if(d<a){b=a;a=d;id=i+e;}else if(d<b)b=d;}return vec3(b-a,h(id+5.),h(id+13.));}
+void main(){vec2 g=geo(gl_FragCoord.xy,v,s.xy);float px=degrees(1./v.z),kx=max(.25,cos(radians(g.y)));vec2 gk=pl(g);int c=int(clamp(log2(.5/px)+2.,3.,9.));
+ float lv=max(0.,log2(px*4096./360.));vec3 C=lv>.5?textureLod(col,uv(g),lv).rgb:cub(col,uv(g)).rgb;C=max(C,0.);float zo=smoothstep(.09,.012,px);
+ if(s.z<.5){ // Meer: Tiefe aus der Farbe, dazu Dünung und Glanz
+  if(!wet(C))C=vec3(.045,.15,.24);float sh=smoothstep(.10,.42,C.g);vec3 d=mix(vec3(.012,.050,.105),vec3(.05,.21,.29),sh)+ (C-vec3(.03,.10,.22))*.35;float w=f(gk*.7,5),w2=f(gk*vec2(7.,11.)+w*2.,5);d*=.86+.3*w;d+=vec3(.012,.018,.02)*(w2-.45)*zo;float r=f(gk*vec2(38.,60.)+w2*3.,4);d+=vec3(.05,.06,.065)*pow(r,3.)*zo*.7;d=mix(d,vec3(.72,.80,.86),smoothstep(76.,82.,abs(g.y)+3.*w));o=vec4(d,1);return;}
+ if(wet(C)){vec3 q=vec3(0);float m=0.;for(int i=0;i<16;i++){float a=float(i)*2.4,r=(.10+.045*float(i));vec3 t=textureLod(col,uv(g+vec2(cos(a)/kx,sin(a))*r),0.).rgb;if(!wet(t)){float k=1./(r*r);q+=t*k;m+=k;}}C=m>0.?q/m:vec3(.30,.34,.20);}
+ float e0=E(g),st=.09;float ex=E(g+vec2(st/kx,0))-E(g-vec2(st/kx,0)),ey=E(g+vec2(0,st))-E(g-vec2(0,st));vec2 dz=vec2(ex,ey);float ro=clamp(length(dz)*5.+smoothstep(.12,.5,e0)*.65,0.,1.);
+ float ee=max(px*1.3,.0035);vec2 F=vec2(3.1,3.1);float A=ro*.27+.016;
+ #define Z(q) (rd((q)*F,c)*A+f((q)*9.,c)*.03*(1.-ro))
+ float z=Z(gk);vec2 dq=vec2(Z(gk+vec2(ee,0))-z,Z(gk+vec2(0,ee))-z)/ee;vec2 sl=dq*mix(.30,.62,zo)*1.0+dz*8.;vec3 N=normalize(vec3(-sl,1.));vec3 L=normalize(vec3(-.62,.62,.62));float li=max(dot(N,L),0.)/L.z;
+ float lum=dot(C,vec3(.3,.55,.15));float gr=smoothstep(.0,.06,C.g-C.r*.86)*smoothstep(.52,.25,lum);float snow=smoothstep(.55,.75,lum)*smoothstep(.12,.03,max(C.r,max(C.g,C.b))-min(C.r,min(C.g,C.b)));
+ C=pow(C,vec3(.80))*1.10;C=mix(vec3(dot(C,vec3(.3,.55,.15))),C,1.06);
+ // Wald und Feldflur
+ float wo=f(gk*8.+3.*vec2(f(gk*5.,3),f(gk*5.+9.,3)),c);float wf=f(gk*46.+wo*4.,4);float fo=smoothstep(.40,.64,wo+ro*.10+(wf-.47)*.34)*gr;vec3 dark=vec3(.115,.185,.095);
+ vec3 vv=vor(gk*26.+wo*.9);vec3 v2=vor(gk*78.+wo*2.);vec3 fd=mix(vec3(.42,.47,.24),vec3(.60,.56,.34),vv.y);fd=mix(fd,vec3(.30,.40,.18),step(.62,vv.z));fd*=.86+.28*v2.y;fd*=mix(.80,1.,smoothstep(.0,.07,v2.x));
+ float fk=gr*(1.-ro*.85)*(1.-fo);C=mix(C,mix(C,fd,.42),fk*zo);C=mix(C,mix(C,dark*(.8+.5*wf),.58),fo*mix(.45,.92,zo));C*=.90+.22*wf*zo;
+ // Fels und Schnee der hohen Lagen
+ float hi=smoothstep(.20,.42,e0+z*.35-.02)*ro;C=mix(C,mix(vec3(.36,.33,.29),vec3(.52,.49,.44),f(gk*30.,4)),hi*.62*(1.-snow));float sn=smoothstep(.37-.0035*max(0.,abs(g.y)-46.),.53,e0+z*.55+.05*(wo-.5))*smoothstep(28.,38.,abs(g.y)+e0*22.);C=mix(C,vec3(.93,.95,.98),max(sn*.95,snow*.5));
+ C*=mix(.50,1.,smoothstep(0.,1.,clamp(li*1.02,0.,1.)))+max(li-1.,0.)*.5;C+=vec3(.008,.014,.026);o=vec4(C,1);}`;
+const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+export function program(cv: HTMLCanvasElement, FS: string, alpha: boolean) {
+  const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, alpha, premultipliedAlpha: true }); if (!gl) return null; const p = gl.createProgram()!; const sh = (t: number, s: string) => { const x = gl.createShader(t)!; gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); };
+  sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){gl_Position=vec4(vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.),0,1);}'); sh(gl.FRAGMENT_SHADER, FS); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null; gl.useProgram(p); return { gl, p, u: (n: string) => gl.getUniformLocation(p, n) };
+}
+export const mercY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
+export function createRelief(ready: () => void) {
+  const cv = document.createElement('canvas'), P = program(cv, FS, false); if (!P) return null; const { gl, u } = P, V = u('v'), S = u('s'); let ok = false;
+  Promise.all([load(marble), load(topo)]).then(im => { im.forEach((m, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }); gl.uniform1i(u('col'), 0); gl.uniform1i(u('ele'), 1); ok = true; ready(); }).catch(() => console.warn('Satellitenbild fehlt'));
+  return (W: number, H: number, cx: number, cy: number, k: number, land: boolean) => { if (!ok) return null; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } gl.viewport(0, 0, W, H); gl.uniform4f(V, cx, mercY(cy), k, 0); gl.uniform3f(S, W, H, land ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); return cv; };
 }

@@ -1,0 +1,27 @@
+// Wolken aus der Höhe: ziehende Felder, dazu Gewitter als quellende Türme mit Amboss, Schatten und Wetterleuchten
+import { GLSL, mercY, program } from './relief';
+export const MAXS = 10;
+const FS = `#version 300 es
+${GLSL}
+out vec4 o;uniform vec4 v;uniform vec2 s;uniform float t;uniform vec4 st[${MAXS}];uniform vec4 sf[${MAXS}];uniform int ns;uniform float near;
+float bil(vec2 p){float x=0.,w=.55;for(int i=0;i<5;i++){float q=abs(2.*n(p)-1.);x+=w*(1.-q);p=R*p*2.1+3.1;w*=.5;}return x;}
+// Quellwolken: runde Köpfe aus Zellabständen, in drei Größen
+float puff(vec2 p){float x=0.,w=.56;for(int o=0;o<3;o++){vec2 i=floor(p),q=fract(p);float d=9.;for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){vec2 e=vec2(a,b);vec2 r=e+.12+.76*vec2(h(i+e+3.7),h(i+e+91.3))-q;d=min(d,dot(r,r)*(1.+.7*h(i+e+17.)));}x+=w*sqrt(max(0.,1.-d*1.05));p=R*p*2.15+vec2(5.3,1.7)+x*.25;w*=.52;}return x;}
+// Gewitter: Dichte aus gewundenem Wirbel, dicht im Kern
+float cell(vec2 g,out float core){float D=0.;core=0.;for(int i=0;i<ns;i++){vec4 q=st[i];float k=max(.25,cos(radians(q.y)));vec2 d=vec2(mod(g.x-q.x+540.,360.)-180.,g.y-q.y)*vec2(k,1.)/q.z;float r=length(d);if(r>1.7)continue;float a=atan(d.y,d.x);float sp=a+log(r+.12)*1.9*sign(q.y)-t*.05*sign(q.y);float arm=.5+.5*cos(sp*2.+1.5*f(d*2.+q.xy,3));float nn=f(d*3.2+q.xy+vec2(t*.012,0.),5);float b=smoothstep(1.25,.25,r+(nn-.5)*1.1)*(.45+.75*arm*smoothstep(.1,.6,r)+.6*smoothstep(.5,.1,r));b=clamp(b*q.w*1.25,0.,1.1);D=max(D,b);core=max(core,smoothstep(1.35,.55,r+(nn-.5)*.5)*q.w);}return D;}
+float cov(vec2 gk,vec2 w){float a=f(gk*.16+w*.16,5),b=f(gk*.55+w*.5+a*2.2,6);return smoothstep(.50,.78,a*.55+b*.62);}
+float dn(vec2 g,out float core){float k=max(.25,cos(radians(g.y)));vec2 gk=pl(g),w=vec2(-t*.022,t*.004);float C=cell(g,core);float base=cov(gk,w)*mix(.62,.42,near);float bi=bil(gk*mix(1.5,3.4,near)+w*2.),b2=bil(gk*mix(6.,12.,near)+w*4.+bi);float d=base*smoothstep(.35,.95,base*.7+bi*.62)*(.72+.4*b2);if(C>0.){float pf=puff(gk*2.9+f(gk*2.,3)*.7+vec2(t*.01,0.));d=max(d,smoothstep(.10,.62,C*1.05+(pf-.62)*.7)*(.18+C*.45+pf*.72));}return clamp(d,0.,2.);}
+void main(){vec2 g=geo(gl_FragCoord.xy,v,s);float px=degrees(1./v.z);float k=max(.25,cos(radians(g.y)));float c,c2,c3;float d=dn(g,c);float e=mix(.10,.035,near);float dl=dn(g+vec2(-e/k,e),c2);float sh=dn(g+vec2(-e*2.6/k,e*2.6),c3);
+ float li=clamp(.74+(d-dl)*mix(1.4,2.5,smoothstep(.1,.6,c)),.2,1.25);vec3 col=mix(vec3(.60,.66,.75),vec3(1.,.985,.96),li);col*=mix(vec3(1.),vec3(.40,.44,.53),smoothstep(.1,.7,c));col=mix(col,vec3(.86,.88,.93)*li,smoothstep(.86,1.15,d)*.75*smoothstep(.2,.7,c));
+ float fl=0.;for(int i=0;i<ns;i++){vec4 q=sf[i];if(q.z>0.){vec2 z=vec2(mod(g.x-q.x+540.,360.)-180.,g.y-q.y)*vec2(k,1.);fl+=q.z*exp(-dot(z,z)/(q.w*q.w));}}
+ float a=smoothstep(.04,.62,d)*mix(.92,.97,c);col+=vec3(.75,.82,1.)*fl*1.5*(.35+d);col=min(col,vec3(1.35));float sa=smoothstep(.10,.8,sh)*.40*(1.-a);
+ float rain=smoothstep(.45,1.,c)*(1.-a)*.35;float al=a+(1.-a)*(1.-(1.-sa)*(1.-rain));vec3 rgb=col*a+vec3(.02,.035,.06)*(al-a);rgb+=vec3(.5,.6,1.)*fl*.25*(1.-a);o=vec4(min(rgb,vec3(1.)),min(1.,al));}`;
+export interface CloudStorm { id: number; lon: number; lat: number; r: number; power: number }
+export function createClouds() {
+  const cv = document.createElement('canvas'), P = program(cv, FS, true); if (!P) return null; const { gl, u } = P, U = { v: u('v'), s: u('s'), t: u('t'), st: u('st'), sf: u('sf'), ns: u('ns'), near: u('near') }; const fl = new Map<number, { x: number; y: number; k: number; next: number; seed: number }>(); let last = 0;
+  return { flashes: fl, draw(W: number, H: number, cx: number, cy: number, k: number, hours: number, storms: CloudStorm[], calm: boolean) {
+    const now = performance.now() / 1000, dt = Math.min(.1, now - last); last = now; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } gl.viewport(0, 0, W, H); gl.uniform4f(U.v, cx, mercY(cy), k, 0); gl.uniform2f(U.s, W, H); gl.uniform1f(U.t, hours); gl.uniform1f(U.near, Math.min(1, Math.max(0, (k / (devicePixelRatio || 1) - 1200) / 3000)));
+    const A = new Float32Array(MAXS * 4), B = new Float32Array(MAXS * 4); const L = storms.slice(0, MAXS); for (const id of fl.keys()) if (!L.some(s => s.id === id)) fl.delete(id);
+    L.forEach((s, i) => { const r = s.r / 111; A.set([s.lon, s.lat, r * 1.15, .55 + s.power * .5], i * 4); let f = fl.get(s.id); if (!f) fl.set(s.id, f = { x: 0, y: 0, k: 0, next: now + Math.random() * 2, seed: 1 }); if (now > f.next && !calm) { const a = Math.random() * 6.28, q = Math.random() * .6; f.x = s.lon + Math.cos(a) * q * r / Math.cos(s.lat * Math.PI / 180); f.y = s.lat + Math.sin(a) * q * r; f.k = .5 + Math.random() * .5; f.seed = Math.random(); f.next = now + (Math.random() < .35 ? .12 : (.8 + Math.random() * 3.4) / (.4 + s.power)); } f.k *= Math.exp(-dt * 7); B.set([f.x, f.y, f.k > .02 ? f.k : 0, r * .28], i * 4); });
+    gl.uniform4fv(U.st, A); gl.uniform4fv(U.sf, B); gl.uniform1i(U.ns, L.length); gl.drawArrays(gl.TRIANGLES, 0, 3); return cv; } };
+}

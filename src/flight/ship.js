@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {gondola} from './gondola.js';
 // Maße des gerade gebauten Schiffs; build() setzt sie
 let L=236,R=15.2,prof;
 export const NF=28;
@@ -81,11 +82,7 @@ export function build(o={}){
  for(let i=0;i<7;i++){const t=.24+i*.075;add(new T.BoxGeometry(1.1*gs,.5*gs,.8*gs),silver,[X(t),prof(t)*R+.12,0])}
  G.userData.props=props;
  // Innenraum, nur in der Gondelansicht sichtbar
- const I2=new T.Group();I2.position.set(gx+11.5*gs,gy-.7*gs,0);I2.scale.setScalar(gs);I2.visible=false;G.add(I2);
- const fr=(w,h,d,p,r,m=dark)=>add(new T.BoxGeometry(w,h,d),m,p,r,I2);
- for(const z of[-2.35,-1.4,-.47,.47,1.4,2.35])fr(.07,2.5,.055,[4.3,.15,z],[0,0,-.08]);fr(.1,.1,5,[4.37,1.38,0]);fr(.06,.05,5,[4.3,.62,0]);fr(.5,.10,5,[4.02,-.86,0],null,wood);fr(.12,.7,5,[3.8,-1.2,0],null,wood);
- for(const s of[-1,1]){fr(3.8,.10,.08,[2.4,1.36,s*2.42]);fr(3.8,.12,.12,[2.4,-.86,s*2.42],null,wood);for(let i=0;i<3;i++)fr(.07,2.3,.06,[3.3-i*1.15,.2,s*2.42])}
- const wh=new T.Group();wh.position.set(3.15,-.86,0);wh.rotation.y=Math.PI/2;I2.add(wh);add(new T.TorusGeometry(.40,.026,10,44),wood,[0,0,0],null,wh);add(new T.CylinderGeometry(.06,.06,.1,16),brass,[0,0,0],[Math.PI/2,0,0],wh);for(let i=0;i<4;i++)add(new T.CylinderGeometry(.013,.013,1.02,6),wood,[0,0,0],[0,0,i*Math.PI/4],wh);G.userData.wheel=wh;
- const il=new T.PointLight(0xffd9a8,9,7,1.6);il.position.set(1.2,1.1,0);I2.add(il);G.userData.gauges=[];for(const z of[-1.75,-1.2,1.2,1.75]){const q=new T.Group();q.position.set(3.72,-.72,z);q.rotation.set(0,-Math.PI/2,0);q.rotation.x=0;I2.add(q);add(new T.CylinderGeometry(.18,.18,.06,28),brass,[0,0,0],[Math.PI/2,0,0],q);const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.fillStyle='#ece7d8';x.fillRect(0,0,128,128);x.strokeStyle='#222';x.lineWidth=3;for(let i=0;i<=20;i++){const a=2.4+i*.225;x.beginPath();x.moveTo(64+Math.cos(a)*54,64+Math.sin(a)*54);x.lineTo(64+Math.cos(a)*(i%5?48:40),64+Math.sin(a)*(i%5?48:40));x.stroke()}const tx=new T.CanvasTexture(cv);tx.colorSpace=T.SRGBColorSpace;add(new T.CircleGeometry(.155,28),new T.MeshStandardMaterial({map:tx,roughness:.35}),[0,0,.034],null,q);const nd=add(new T.BoxGeometry(.012,.12,.006).translate(0,.05,0),red,[0,0,.042],null,q);G.userData.gauges.push(nd)}
- G.userData.inside=I2;G.userData.eye=new T.Vector3(gx+12.55*gs,gy-.42*gs,0);G.userData.win=win;G.userData.gon=gon;
+ const I2=new T.Group();I2.position.set(gx+11.5*gs,gy-1.5*gs,0);I2.scale.setScalar(gs);I2.visible=false;G.add(I2);
+ G.userData.cabin=o.U?gondola(I2,o):null;
+ G.userData.inside=I2;G.userData.eye=new T.Vector3(gx+12.55*gs,gy-1.22*gs,0);G.userData.win=win;G.userData.gon=gon;
  Object.assign(G.userData,{L,R,gs,hull,eng,prof,spots:SP});return G}

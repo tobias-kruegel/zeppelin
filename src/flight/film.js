@@ -1,0 +1,81 @@
+// Blitzschlag, Brand und Absturz: Hülle, die wegbrennt, Gerippe darunter, Feuer und Rauch, Blitzbahn und die Bildfolge
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+const clamp=T.MathUtils.clamp,ss=T.MathUtils.smoothstep,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+// ---------- Blitz ----------
+/** Verästelte Blitzbahn aus Bändern, die zur Kamera zeigen */
+export function createBolt(){
+ const MAX=900,g=new T.BufferGeometry(),A=new Float32Array(MAX*12),B=new Float32Array(MAX*12),S=new Float32Array(MAX*8),I=[];for(let i=0;i<MAX;i++)I.push(i*4,i*4+1,i*4+2,i*4+1,i*4+3,i*4+2);g.setAttribute('position',new T.BufferAttribute(A,3));g.setAttribute('dir',new T.BufferAttribute(B,3));g.setAttribute('sw',new T.BufferAttribute(S,2));g.setIndex(I);g.setDrawRange(0,0);
+ const m=new T.ShaderMaterial({glslVersion:T.GLSL3,transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{k:{value:0}},vertexShader:`in vec3 dir;in vec2 sw;out vec2 u;void main(){vec3 v=normalize(cameraPosition-position),s=normalize(cross(dir,v));float d=length(cameraPosition-position);float w=max(sw.y,d*.0016*min(1.,sw.y*1.4))*4.;u=vec2(sw.x,sw.y);gl_Position=projectionMatrix*viewMatrix*vec4(position+s*sw.x*w,1);}`,fragmentShader:`precision highp float;in vec2 u;out vec4 o;uniform float k;void main(){float x=abs(u.x);float c=smoothstep(.26,.06,x),h=pow(max(1.-x,0.),3.);o=vec4((vec3(46.,52.,70.)*c+vec3(3.,4.6,11.)*h)*k*min(1.,.35+u.y),1.);}`});
+ const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=5;o.visible=false;let n=0,life=0;
+ const seg=(a,b,w)=>{if(n>=MAX)return;const d=b.clone().sub(a);for(let j=0;j<4;j++){const p=j<2?a:b,i=(n*4+j)*3;A[i]=p.x;A[i+1]=p.y;A[i+2]=p.z;B[i]=d.x;B[i+1]=d.y;B[i+2]=d.z;S[(n*4+j)*2]=j%2?1:-1;S[(n*4+j)*2+1]=w}n++};
+ const path=(a,b,w,dep,q=Math.random)=>{const L=a.distanceTo(b),N=Math.max(4,Math.min(46,Math.round(L/14)));let pts=[a.clone(),b.clone()];while(pts.length<N){const o=[pts[0]];for(let i=1;i<pts.length;i++){const p=pts[i-1],r=pts[i],l=p.distanceTo(r)*.19;o.push(p.clone().lerp(r,.35+q()*.3).add(V(q()-.5,(q()-.5)*.6,q()-.5).multiplyScalar(2*l)),r)}pts=o}for(let i=1;i<pts.length;i++){seg(pts[i-1],pts[i],w);if(dep&&q()<.16){const d=b.clone().sub(a).normalize().add(V(q()-.5,-.1,q()-.5).multiplyScalar(1.7)).normalize();path(pts[i],pts[i].clone().addScaledVector(d,L*(.12+q()*.26)),w*.36,dep-1,q)}}};
+ return{o,fire(a,b,w=1.1){n=0;path(a,b,w,2);g.setDrawRange(0,n*6);for(const k of['position','dir','sw'])g.attributes[k].needsUpdate=true;life=1;o.visible=true},step(dt){if(!o.visible)return;life-=dt*2.4;const f=life>.8?1:life>.62?.25:life>.45?.9:Math.max(0,life*1.4);m.uniforms.k.value=f;if(life<=0)o.visible=false},dispose(){g.dispose();m.dispose()}}}
+// ---------- Feuer und Rauch ----------
+export function createSmoke(U,max=2600){
+ const g=new T.InstancedBufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3));g.setIndex([0,1,2,1,3,2]);const a=new T.InstancedBufferAttribute(new Float32Array(max*4),4).setUsage(T.DynamicDrawUsage),b=new T.InstancedBufferAttribute(new Float32Array(max*4),4).setUsage(T.DynamicDrawUsage);g.setAttribute('ip',a);g.setAttribute('ia',b);g.instanceCount=0;
+ const m=new T.ShaderMaterial({glslVersion:T.GLSL3,transparent:true,depthWrite:false,depthTest:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,blendEquation:T.AddEquation,uniforms:{N:U.N,sunC:U.sunC,amb:U.amb,sun:U.sun,fireP:U.fireP,fireI:U.fireI,dep:{value:null},iVP:U.iVP,res:{value:new T.Vector2(1,1)},cam:U.cam},
+ vertexShader:`in vec4 ip,ia;out vec2 u;out vec4 a;out vec3 wp;out float rz,sz;void main(){vec3 r=vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x),t=vec3(viewMatrix[0].y,viewMatrix[1].y,viewMatrix[2].y);float q=ia.y*6.283+ia.x*(ia.y-.5)*1.6;vec2 p=mat2(cos(q),sin(q),-sin(q),cos(q))*position.xy;if(ia.z<.5)p.y*=1.7;wp=ip.xyz+(r*p.x+t*p.y)*ip.w;u=position.xy;a=ia;sz=ip.w;rz=length(ip.xyz-cameraPosition);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1);}`,
+ fragmentShader:`precision highp float;precision highp sampler3D;in vec2 u;in vec4 a;in vec3 wp;in float rz;out vec4 o;uniform sampler3D N;uniform vec3 sunC,amb,sun,fireP,cam;uniform float fireI;uniform sampler2D dep;uniform mat4 iVP;uniform vec2 res;in float sz;
+ void main(){float r=length(u);if(r>1.)discard;vec2 q=gl_FragCoord.xy/res;float z=textureLod(dep,q,0.).r;float so0=1.;if(z<1.){vec4 w=iVP*vec4(vec3(q,z)*2.-1.,1.);so0=clamp((length(w.xyz/w.w-cam)-length(wp-cam))/(sz*.5)+.35,0.,1.);if(so0<=0.)discard;}float s=a.y*17.,t=a.x;vec4 n=texture(N,vec3(u*.17+s,t*.16+s*1.7)),n2=texture(N,vec3(u*.42+s*2.+n.rg*.12,t*.35+s));float body=1.-r*r;
+ if(a.z<.5){float e=(1.-n.g)*.72+(1.-n2.g)*.48-.12;float d=clamp(body*1.25-e*(.55+t*1.15),0.,1.);float k=smoothstep(0.,.42,d)*(1.-smoothstep(.62,1.,t))*smoothstep(0.,.06,t);float h=clamp(d*1.9*(1.-t*.75),0.,1.);vec3 c=mix(vec3(1.2,.26,.0),vec3(4.4,1.75,.10),smoothstep(.05,.45,h));c=mix(c,vec3(8.6,5.3,1.25),smoothstep(.45,1.,h));o=vec4(c*k*a.w*.27,k*.36*a.w)*so0;}
+ else{float e=n.r*.0+(1.-n.g)*.62+(1.-n2.g)*.42;float d=clamp(body*1.3-e*.8,0.,1.);float al=smoothstep(0.,.55,d)*smoothstep(0.,.05,t)*(1.-smoothstep(.45,1.,t))*a.w;float g=clamp(.5+u.y*.45+(n2.g-.5)*.9,0.,1.);float so=mix(.055,.14,t);vec3 c=so*(amb*mix(.6,1.5,g)+sunC*.35*g*max(sun.y,0.));float fd=length(wp-fireP);c+=vec3(1.5,.62,.05)*fireI*.13*exp(-fd/75.)*(1.2-g)*(1.-t);al*=so0;o=vec4(c*al,al);}
+ }`});
+ const o=new T.Mesh(g,m);o.frustumCulled=false;o.renderOrder=6;const P=[];const wind=V(3.2,0,1.4);
+ return{o,P,wind,add(p,v,size,grow,life,kind,al=1){if(P.length>=max)return;P.push({p:p.clone(),v:v.clone(),s:size,g:grow,t:0,l:life,k:kind,a:al,r:Math.random(),d:0})},
+  step(dt,ground){for(let i=P.length-1;i>=0;i--){const q=P[i];q.t+=dt;if(q.t>q.l){P[i]=P[P.length-1];P.pop();continue}const e=Math.exp(-dt*(q.k?.55:.9));q.v.x=(q.v.x-wind.x)*e+wind.x;q.v.z=(q.v.z-wind.z)*e+wind.z;q.v.y+=((q.k?9:15)-q.v.y)*(1-e);q.p.addScaledVector(q.v,dt);q.p.x+=Math.sin(q.t*2.1+q.r*40)*dt*2.4;q.p.z+=Math.cos(q.t*1.8+q.r*30)*dt*2.4;q.s+=q.g*dt;if(q.p.y<ground)q.p.y=ground}},
+  draw(c){for(const q of P)q.d=(q.p.x-c.x)**2+(q.p.y-c.y)**2+(q.p.z-c.z)**2;P.sort((x,y)=>y.d-x.d);let n=0;for(const q of P){a.setXYZW(n,q.p.x,q.p.y,q.p.z,q.s);b.setXYZW(n,q.t/q.l,q.r,q.k,q.a);n++}g.instanceCount=n;a.needsUpdate=b.needsUpdate=true},
+  clear(){P.length=0;g.instanceCount=0}}}
+// ---------- Brennende Hülle ----------
+const BURN=`uniform mat4 shipI;uniform vec4 burn;uniform float bR,bT;varying vec3 bP;
+float bh(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float bn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float bq(){float n=bn(bP/bR*2.1)*.55+bn(bP/bR*6.)*.28+bn(bP/bR*17.)*.13;return abs(bP.x-burn.x)+(bR-bP.y)*.42+(n-.48)*bR*1.5-burn.y;}`;
+export function ignite(ship,inv){const D=ship.userData,B={shipI:{value:new T.Matrix4()},burn:{value:new T.Vector4(D.L*-.27,-1e4,0,0)},bR:{value:D.R},bT:{value:0}};
+ const patch=(m,bone)=>{m.side=T.DoubleSide;m.onBeforeCompile=s=>{Object.assign(s.uniforms,B);s.vertexShader='uniform mat4 shipI;uniform vec4 burn;uniform float bR;varying vec3 bP;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+bP=(shipI*modelMatrix*vec4(position,1.)).xyz;{float w=sin(position.x*.11)*.12+sin(position.x*.043+1.)*.16;float c=burn.z*clamp(1.-w*1.6,0.,1.);transformed.y=mix(transformed.y,-bR*.96+(transformed.y+bR)*(.24+w*.35),c);transformed.z*=1.+burn.z*.32;}`);
+   s.fragmentShader=BURN+'\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',bone?`#include <emissivemap_fragment>
+{float q=bq();float a=exp(min(q,0.)/(bR*1.5));if(q>bR*.1)discard;diffuseColor.rgb=mix(vec3(.018),vec3(.05,.045,.04),bn(bP*.8));float f=.6+.4*sin(bT*17.+bP.x*.7+bP.y);totalEmissiveRadiance+=vec3(3.2,.62,.06)*a*f*(1.-burn.w)+vec3(.9,.13,.01)*pow(bn(bP*.35+bT*.25),3.)*(1.-burn.w*.75);}`:`#include <emissivemap_fragment>
+{float q=bq();if(q<0.)discard;float n=bn(bP/bR*5.+vec3(0.,-bT*1.1,0.));diffuseColor.rgb*=1.-.95*smoothstep(bR*.75,bR*.05,q+n*bR*.25);totalEmissiveRadiance+=vec3(9.,3.6,.2)*pow(smoothstep(bR*.13,0.,q),2.)+vec3(2.4,.95,.03)*pow(smoothstep(bR*2.3,0.,q),2.)*(.25+n)*(.8+.2*sin(bT*23.));}`)};m.customProgramCacheKey=()=>'brand'+bone;m.needsUpdate=true};
+ const seen=new Set();ship.traverse(o=>{if(!o.isMesh)return;const p=o.parent===ship||o.parent?.parent===ship;if(o===D.hull||(p&&o.material.isMeshPhysicalMaterial&&o.material!==D.win&&!D.gon.getObjectById(o.id)))seen.add(o.material)});for(const m of seen)patch(m,0);D.hull.castShadow=false;
+ // Gerippe
+ const G=[],L=D.L,R=D.R,NF=18,X=t=>(.5-t)*L,P=(t,k,f=.982)=>{const r=D.prof(t)*R*f,a=k/NF*6.2832;return V(X(t),-Math.cos(a)*r,Math.sin(a)*r)},q=new T.Quaternion(),up=V(0,1,0);
+ const rod=(a,b,w)=>{const l=a.distanceTo(b);if(l<.05)return;const x=new T.BoxGeometry(w,l,w,1,l>9?2:1,1);x.applyQuaternion(q.setFromUnitVectors(up,b.clone().sub(a).normalize()));const c=a.clone().lerp(b,.5);x.translate(c.x,c.y,c.z);G.push(x)};
+ const nr=Math.round(clamp(L/11,11,24)),w=.1+R*.011,ts=[];for(let i=0;i<=nr;i++)ts.push(.012+.976*i/nr);
+ ts.forEach((t,i)=>{for(let k=0;k<NF;k++){rod(P(t,k),P(t,k+1),w*1.15);rod(P(t,k),P(t,k+.5,.89),w*.6);rod(P(t,k+.5,.89),P(t,k+1),w*.6);if(i<nr){rod(P(t,k),P(ts[i+1],k),w);if((k+i)%2)rod(P(t,k),P(ts[i+1],k+1),w*.32);else rod(P(t,k+1),P(ts[i+1],k),w*.32)}}if(i%2===0&&i)for(let k=0;k<NF/2;k+=3)rod(P(t,k),P(t,k+NF/2),w*.22)});
+ const bg=mergeGeometries(G);G.forEach(x=>x.dispose());const bm=new T.MeshStandardMaterial({color:0x4b4a48,metalness:.4,roughness:.75});patch(bm,1);const bone=new T.Mesh(bg,bm);bone.frustumCulled=false;ship.add(bone);return{B,bone}}
+// ---------- Bildfolge ----------
+export const LENGTH=36;
+/** c: Zugriff auf die Flugszene. f: Angaben zum Unglück. Liefert step(dt), done und Untertitel. */
+export function createFilm(c,f){
+ const{sc,ship,S,U,cam,hgt,cells,flash,bolt,smoke,calm}=c,D=ship.userData,L=D.L,R=D.R,sz=L/200,fire=ignite(ship),B=fire.B,rn=rng(L*7+3|0);
+ const X0=S.x,Z0=S.z,g0=hgt(X0,Z0),H=Math.max(300,L*1.7),IMP=22.4,HIT=6.2;let t=0,shot=-1,cut=true,fl=[2.1,3.6,4.9],boom=0,emit=0;S.yaw=.4;const fwd=V(Math.cos(S.yaw),0,-Math.sin(S.yaw)),side=V(Math.sin(S.yaw),0,Math.cos(S.yaw));
+ const path=t=>{const v=t<HIT?24:24*Math.exp(-(t-HIT)*.1);const s=t<HIT?24*t:24*HIT+240*(1-Math.exp(-(Math.min(t,IMP)-HIT)*.1))+(t>IMP?14*(1-Math.exp(-(t-IMP)*.9)):0);const x=X0+fwd.x*s,z=Z0+fwd.z*s;const pit=t<HIT?.02*Math.sin(t*.9):t<IMP?.02+.52*ss(t,HIT+1.5,17.5)-.08*ss(t,18,IMP):.46*(1-ss(t,IMP,IMP+4.2));const G=Math.max(g0,hgt(x,z));
+  const end=G+R*.86;let y;const k=clamp((t-HIT-1.5)/(IMP-HIT-1.5),0,1),hit=end+Math.sin(.46)*L*.46;if(t<IMP)y=g0+H+(hit-g0-H)*(k*k*(1.75-.75*k))+Math.sin(t*.7)*2*(1-k);else y=end+Math.sin(pit)*L*.46*(1-ss(t,IMP,IMP+4.2)*.1);return{x,y,z,pit,G,v}};
+ const wp=(x,y,z)=>V(x,y,z).applyMatrix4(ship.matrixWorld),sp=[],shake=V();
+ const cams=[
+  {t:0,f:36,go(k,p){const a=wp(L*(.34-k*.2),R*.4,0);cam.position.copy(a).addScaledVector(side,L*1.12).addScaledVector(fwd,L*.5-k*L*.18).add(V(0,-L*.13,0));return wp(L*.02,0,0)}},
+  {t:HIT-1.3,f:44,go(k,p){cam.position.copy(wp(-L*.2,0,0)).addScaledVector(side,L*.98).addScaledVector(fwd,-L*.55).add(V(0,-L*.22+k*8,0));return wp(-L*.12,R*2.2,0)}},
+  {t:8.6,f:40,go(k){cam.position.copy(wp(-L*.08+k*L*.1,R*1.9,0)).addScaledVector(side,L*.5);return wp(-L*.16+k*L*.12,R*.45,0)}},
+  {t:12.6,f:46,go(k){const p=path(16);cam.position.set(p.x,0,p.z).addScaledVector(fwd,L*.72).addScaledVector(side,L*.62);cam.position.y=path(14.5).y-L*.42;return wp(0,0,0)}},
+  {t:17,f:42,go(k){const p=path(IMP);cam.position.set(p.x,0,p.z).addScaledVector(fwd,L*.5).addScaledVector(side,L*1.25);cam.position.y=Math.max(p.G,hgt(cam.position.x,cam.position.z))+34;return wp(-L*.06,-R*.3,0).add(V(0,L*.05,0))}},
+  {t:26.6,f:40,go(k){const p=path(IMP+9),a=.72+k*.6,r=L*(1.15+k*.75);cam.position.set(p.x+Math.cos(a)*r,p.G+L*(.32+k*.62),p.z+Math.sin(a)*r);return V(p.x,p.G+L*.2,p.z)}}];
+ const text=t=>t<4.6?`Die ${f.name} im Gewitter bei ${f.place}`:t<HIT+.4?'':t<11.8?(f.cause==='kabel'?'Ein Funke entzündet den Wasserstoff.':'Ein Blitz schlägt in das Heck ein. Der Wasserstoff brennt.'):t<17?'Das Heck sinkt. Die Besatzung wirft allen Ballast ab.':t<27.4?'':`Von ${f.people} Menschen an Bord überleben ${f.saved}.`;
+ const o={get t(){return t},fire,get cut(){const x=cut;cut=false;return x},get text(){return text(t)},get dark(){return Math.max(1-ss(t,0,1),ss(t,LENGTH-2.2,LENGTH-.3))},get done(){return t>=LENGTH},boom:()=>{const b=boom;boom=0;return b},
+  step(dt){t+=dt;const p=path(t);S.x=p.x;S.y=p.y;S.z=p.z;S.pitch=p.pit;S.v=p.v;S.roll=(t<HIT?.03:.05)*Math.sin(t*.8)*(1-ss(t,IMP-1,IMP+2));S.thr=t<HIT+2?.8:0;S.rud=.2*Math.sin(t);c.place(dt);B.shipI.value.copy(ship.matrixWorld).invert();B.bT.value=t;
+   // Blitze ringsum, dann der Einschlag
+   if(fl.length&&t>fl[0]){fl.shift();const a=p.x+fwd.x*L*(2+rn()*3)-side.x*L*(3+rn()*2),b=p.z+fwd.z*L*(2+rn()*3)-side.z*L*(3+rn()*2);bolt.fire(V(a+120,g0+H*1.35+260,b),V(a,hgt(a,b),b),2.2);flash(a,g0+H+260,b,.55);boom=Math.max(boom,.5)}
+   if(t>HIT&&!o.hit){o.hit=1;const q=wp(-L*.27,R*D.prof(.77)*.98,0);if(f.cause!=='kabel')bolt.fire(q.clone().add(V(60*sz-side.x*70,430,-90*sz)),q,1.5);flash(q.x,q.y+60,q.z,1);boom=1;for(let i=0;i<26;i++)smoke.add(q,V((rn()-.5)*30,8+rn()*26,(rn()-.5)*30).multiplyScalar(sz),R*.25,R*.3,.7+rn()*.7,0,1)}
+   const b=t<HIT?-1e4:-R*1.2+L*1.02*Math.pow(clamp((t-HIT)/(IMP+3-HIT),0,1),1.35)+R*.9*ss(t,HIT,HIT+1.4);B.burn.value.y=b;B.burn.value.z=.9*ss(t,IMP+.2,IMP+5.4)*(.2+.8*ss(t,IMP+1,IMP+5.4));B.burn.value.w=.9*ss(t,IMP+4,LENGTH);
+   if(t>IMP&&!o.down){o.down=1;boom=1.6;for(let i=0;i<90;i++){const u=(rn()-.35)*L*.5,q=wp(-L*.3+u,-R*.4,(rn()-.5)*R*2);smoke.add(q,V((rn()-.5)*34,6+rn()*34,(rn()-.5)*34).multiplyScalar(.5+sz*.6),R*(.4+rn()*.5),R*.45,1.1+rn()*1.5,0,1)}for(let i=0;i<50;i++){const q=wp(-L*.45+rn()*L*.5,-R,(rn()-.5)*R*3);q.y=p.G+2;smoke.add(q,V((rn()-.5)*40,2+rn()*9,(rn()-.5)*40).multiplyScalar(.6+sz*.4),R*.35,R*.45,2.5+rn()*2.5,1,.5)}}
+   // Flammen an der Brandkante und auf dem Verbrannten
+   const on=ss(t,HIT+.2,HIT+2.5)*(1-.62*ss(t,IMP+5,LENGTH));if(on>0){const ig=-L*.27,crush=B.burn.value.z;emit+=dt*on*(300+120*ss(t,14,20));const lo=Math.max(-L*.47,ig-b),hi=Math.min(L*.47,ig+b);while(emit>1){emit--;const edge=rn()<.55&&t<IMP+2;let x=edge?(rn()<.72?hi:lo)+(rn()-.6)*R*.9:lo+rn()*(hi-lo);x=clamp(x,-L*.48,L*.48);const pr=D.prof(clamp(.5-x/L,0,1))*R,a=(rn()-.5)*(edge?5.4:3.6),y=Math.cos(a)*pr,z=Math.sin(a)*pr;const q=wp(x,crush>0?-R*.9+(y+R)*(1-crush*.75)*.8:y*(edge?1:.8),z*(crush>0?1.2:1)),up=.7+rn()*.6;const big=(edge?1:.8)*(.55+rn()*.6);
+     smoke.add(q,V((rn()-.5)*9+fwd.x*p.v*.5,(10+16*up)*(.55+.45*sz),(rn()-.5)*9+fwd.z*p.v*.5),R*(edge?.34:.5)*big,R*.4,.8+rn()*1.1,0,.9);
+     if(rn()<.42)smoke.add(q.clone().add(V((rn()-.5)*R,R*(1+rn()*1.2),(rn()-.5)*R)),V((rn()-.5)*7+fwd.x*p.v*.35,12+rn()*9,(rn()-.5)*7+fwd.z*p.v*.35),R*.5,R*(.32+rn()*.3),5.5+rn()*5,1,.75)}
+    U.fireP.value.copy(wp(clamp(ig+b*.45,-L*.3,L*.15),R*.4,0));U.fireI.value=on*(1.1+.18*Math.sin(t*19)+.14*Math.sin(t*31+2))*Math.min(1,.25+b/(L*.5))}else U.fireI.value=0;
+   smoke.step(dt,p.G+1);
+   let i=cams.length-1;while(cams[i].t>t)i--;if(i!==shot){shot=i;cut=true}const K=cams[i],e=(cams[i+1]?.t??LENGTH)-K.t,look=K.go((t-K.t)/e,p);cam.position.y=Math.max(cam.position.y,hgt(cam.position.x,cam.position.z)+3);
+   const hitS=(o.hit?Math.exp(-(t-HIT)*2.2)*.5:0)+(o.down?Math.exp(-(t-IMP)*1.3)*1.4:0),am=(calm()?.12:1)*(.05+hitS)*L*.006;shake.set(Math.sin(t*23.1)+Math.sin(t*3.1)*.6,Math.sin(t*27.7+1)+Math.sin(t*2.3)*.6,Math.sin(t*21.3+2)).multiplyScalar(am);look.add(shake);
+   cam.fov=K.f*(innerWidth<innerHeight?1.5:1);cam.near=.5;cam.up.set(0,1,0);cam.lookAt(look);cam.updateProjectionMatrix();cam.updateMatrixWorld(true)},
+  end(){U.fireI.value=0;smoke.clear();ship.remove(fire.bone);fire.bone.geometry.dispose();fire.bone.material.dispose()}};return o}

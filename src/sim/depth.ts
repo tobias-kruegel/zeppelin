@@ -1,0 +1,135 @@
+// Die tieferen Spielebenen: Kapitäne, Ausstattung, Hafenanlagen, Gunst, Rohstoffe, Werke, Konjunktur, Vertrauen, Rivalen, Umsteiger, Leitlinien
+import { CAPTAINS, HOME, RIVALS, city } from './data';
+import { BUILDINGS, ECON, GOODS, MODULES, POLICIES, SLOTS, TALENTS, TRAITS, WORKS, type Good } from './extras';
+import { specs } from './design';
+import * as G from './game';
+import type { Captain, Game, Rival, Route, Ship } from './game';
+const { clamp } = { clamp: (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)) };
+export interface Wish { id: number; city: string; kind: 'linie' | 'gaeste' | 'anlage' | 'fracht'; to?: string; build?: string; need: number; got: number; until: number; favor: number; pay: number }
+export interface Film { name: string; L: number; D: number; shape: string; engines: number; kw: number; tag: string; land: 'berge' | 'huegel' | 'meer'; hour: number; people: number; saved: number; place: string; cause: string }
+export interface Depth {
+  policies: string[]; crew: Captain[]; applicants: Captain[]; favor: Record<string, number>; build: Record<string, { id: string; ready: number }[]>; wishes: Wish[];
+  price: Record<Good, number>; stock: Record<Good, number>; works: Record<string, number>; econ: { level: number; until: number }; trust: number; race: Record<string, number>; transfers: number;
+  event: { id: string; ship?: number; rival?: string; city?: string } | null; later: { h: number; id: string; ship?: number; rival?: string; city?: string }[]; flags: Record<string, number>; nextEvent: number; film: Film | null;
+}
+export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { alu: 1, stoff: 1, benzin: 1, gas: 1, helium: 1.1 }, stock: { alu: 0, stoff: 0, benzin: 0, gas: 0, helium: 0 }, works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null });
+export const pol = (g: Game, id: string) => g.x.policies.includes(id);
+export const openPolicies = (g: Game) => { for (let e = 0; e <= g.epoch; e++) if (!POLICIES.some(p => p.epoch === e && pol(g, p.id))) return POLICIES.filter(p => p.epoch === e); return []; };
+export function choosePolicy(g: Game, id: string) { if (!openPolicies(g).some(p => p.id === id)) return 'Diese Leitlinie steht jetzt nicht zur Wahl.'; g.x.policies.push(id); G.note(g, `Neue Leitlinie: ${POLICIES.find(p => p.id === id)!.name}.`, 'gut'); return null; }
+
+// ---------- Kapitäne ----------
+export const trait = (c: Captain, t: string) => c.traits.includes(t);
+export const traitDef = (id: string) => [...TRAITS, ...TALENTS].find(t => t.id === id)!;
+export function newCaptain(g: Game, lo = 18, hi = 58): Captain {
+  const taken = new Set([...g.ships.map(s => s.captain.name), ...g.x.crew.map(c => c.name), ...g.x.applicants.map(c => c.name)]), free = CAPTAINS.filter(n => !taken.has(n)); const f = CAPTAINS[Math.floor(G.rnd(g) * CAPTAINS.length)].split(' ')[0], l = CAPTAINS[Math.floor(G.rnd(g) * CAPTAINS.length)].split(' ')[1];
+  const good = TRAITS.filter(t => !t.bad), bad = TRAITS.filter(t => t.bad), traits = [good[Math.floor(G.rnd(g) * good.length)].id]; if (G.rnd(g) < .4) traits.push(bad[Math.floor(G.rnd(g) * bad.length)].id); else if (G.rnd(g) < .3) { const t = good[Math.floor(G.rnd(g) * good.length)].id; if (!traits.includes(t)) traits.push(t); }
+  const skill = Math.round(lo + G.rnd(g) * (hi - lo)); return { name: free.length ? free[Math.floor(G.rnd(g) * free.length)] : `${f} ${l}`, skill, wage: Math.round((9 + skill * .16) * (traits.includes('teuer') ? 1.6 : 1)), traits, talents: [], tired: 0, picks: 0, born: Math.round(G.yearOf(g) - 27 - skill * .3 - G.rnd(g) * 9) };
+}
+export function learn(g: Game, c: Captain, v: number) { const k = v * (pol(g, 'schule') ? 2 : 1) * (g.ships.some(s => trait(s.captain, 'lehrer')) ? 1.25 : 1), a = c.skill; c.skill = Math.min(100, a + k * Math.max(.02, Math.pow(1 - a / 104, 1.5))); for (const m of [40, 60, 80, 95]) if (a < m && c.skill >= m) { c.picks++; G.note(g, `${c.name} hat dazugelernt und kann ein Talent wählen.`, 'gut'); } }
+export const talentChoice = (c: Captain) => { const h = [...c.name].reduce((a, x) => a + x.charCodeAt(0), 0); const free = TALENTS.filter(t => !c.talents.includes(t.id)); return [0, 3, 5].map(i => free[(h + i + c.talents.length) % free.length]).filter((t, i, a) => a.indexOf(t) === i); };
+export function pickTalent(g: Game, name: string, id: string) { const c = allCaptains(g).find(x => x.name === name); if (!c || !c.picks || !talentChoice(c).some(t => t.id === id)) return; c.picks--; c.talents.push(id); c.wage += 2; }
+export const allCaptains = (g: Game) => [...g.ships.map(s => s.captain), ...g.x.crew];
+export function hireCaptain(g: Game, name: string) { const c = g.x.applicants.find(x => x.name === name); if (!c) return 'Dieser Bewerber ist nicht mehr da.'; const p = hirePrice(c); if (g.cash < p) return 'Dafür reicht das Geld nicht.'; G.pay(g, 'loehne', -p); g.x.applicants = g.x.applicants.filter(x => x !== c); g.x.crew.push(c); return null; }
+export const hirePrice = (c: Captain) => Math.round((400 + c.skill * 45) / 100) * 100;
+export function fireCaptain(g: Game, name: string) { g.x.crew = g.x.crew.filter(c => c.name !== name); }
+export function swapCaptain(g: Game, s: Ship, name: string) { if (s.status === 'fahrt') return 'Den Wechsel gibt es erst am Boden.'; const c = g.x.crew.find(x => x.name === name); if (!c) return 'Nicht in der Reserve.'; g.x.crew = g.x.crew.filter(x => x !== c); g.x.crew.push(s.captain); s.captain = c; return null; }
+export function tire(g: Game, s: Ship) { const c = s.captain; c.tired = Math.min(100, c.tired + .085 * (trait(c, 'ruhig') ? .65 : 1) * (trait(c, 'morgenmuffel') ? 1.5 : 1) * (pol(g, 'schule') ? .8 : 1)); }
+/** Ein müder Kapitän macht Fehler */
+export const tiredFactor = (c: Captain) => 1 + Math.max(0, c.tired - 60) / 80;
+export function relieve(g: Game, s: Ship) { if (s.at !== HOME || s.captain.tired < 65 || s.charter != null) return; const c = g.x.crew.filter(c => c.tired < 25).sort((a, b) => b.skill - a.skill)[0]; if (c) { const o = s.captain; swapCaptain(g, s, c.name); G.note(g, `${c.name} löst ${o.name} auf ${s.design.name} ab.`); } }
+
+// ---------- Ausstattung und Werte eines Schiffs ----------
+export const mod = (s: { design: { mods?: string[] } }, id: string) => !!s.design.mods?.includes(id);
+const hasC = (s: Ship, t: string) => s.captain.traits.includes(t) || s.captain.talents.includes(t);
+export const speedK = (_: Game, s: Ship) => (hasC(s, 'antreiber') ? 1.06 : 1) * (hasC(s, 'navigator') ? 1.05 : 1);
+export const wearK = (g: Game, s: Ship) => (hasC(s, 'antreiber') ? 1.15 : 1) * (hasC(s, 'tueftler') ? .8 : 1) * (hasC(s, 'pfleger') ? .85 : 1) * (mod(s, 'werkstatt') ? .75 : 1) * (pol(g, 'vorsicht') ? .85 : 1);
+export const fuelK = (g: Game, s: Ship) => (hasC(s, 'sparsam') ? .88 : 1) * (hasC(s, 'sparfahrt') ? .9 : 1) * (pol(g, 'leise') ? .6 : 1);
+export const fareK = (g: Game, s: Ship) => (hasC(s, 'gastgeber') ? 1.08 : 1) * (hasC(s, 'tafel') ? 1.06 : 1) * (mod(s, 'kueche') ? 1.09 : 1) * (mod(s, 'promenade') ? 1.14 : 1) * (pol(g, 'glanz') ? 1.1 : 1) * (pol(g, 'volk') ? .92 : 1);
+export const mailK = (g: Game, s: Ship) => (mod(s, 'funkpost') ? 1.3 : 1) * (pol(g, 'postreich') ? 1.2 : 1);
+export const freightK = (g: Game, s: Ship) => (mod(s, 'ladewinde') ? 1.1 : 1) * (pol(g, 'postreich') ? 1.2 : 1) * (pol(g, 'schwerlast') ? 1.6 : 1);
+export const turnK = (g: Game, s: Ship) => (mod(s, 'ladewinde') ? .67 : 1) * (hasC(s, 'lotse') ? .75 : 1) * (pol(g, 'takt') ? .8 : 1);
+export const damageK = (g: Game, s: Ship, def: string) => (hasC(s, 'ruhig') ? .8 : 1) * (pol(g, 'vorsicht') ? .8 : 1) * tiredFactor(s.captain) * (def === 'sturm' ? (hasC(s, 'wetterfuchs') ? .67 : 1) * (hasC(s, 'sturmflug') ? .75 : 1) : 1) * (def === 'motor' && mod(s, 'werkstatt') ? .4 : 1) * (def === 'nebel' ? (mod(s, 'echolot') ? .25 : 1) * (hasC(s, 'navigator') ? .7 : 1) * (built(g, s.to, 'nebel') ? .05 : 1) : 1) * (def === 'eis' && mod(s, 'heizung') ? .1 : 1);
+/** Wahrscheinlichkeit, dass ein Blitz das Schiff in dieser Front in Brand setzt */
+export function fireRisk(g: Game, s: Ship, power: number, option: 'fliegen' | 'durch' | 'umfahren' = 'durch') { if (s.design.gas !== 'H2') return 0; return .15 * power * (option === 'umfahren' ? .06 : 1) * (mod(s, 'erdung') ? .3 : 1) * (mod(s, 'loesch') ? .5 : 1) * (mod(s, 'schutzgas') ? .2 : 1) * (hasC(s, 'wetterfuchs') ? .67 : 1) * (pol(g, 'wasserstoff') ? .5 : 1) * (1.25 - s.captain.skill / 200) * (1.3 - s.cond / 330) * (G.has(g, 'radar') ? .6 : 1); }
+export const modSlots = (V: number) => 2 + Math.floor(Math.sqrt(V / 14000));
+
+// ---------- Hafenanlagen, Gunst, Wünsche ----------
+export const built = (g: Game, c: string, id: string) => !!g.x.build[c]?.some(b => b.id === id && b.ready <= g.hour);
+export const favor = (g: Game, c: string) => g.x.favor[c] ?? 30;
+export const addFavor = (g: Game, c: string, v: number) => { g.x.favor[c] = clamp(favor(g, c) + v * (v > 0 && pol(g, 'stadt') ? 1.5 : 1), 0, 100); };
+export const buildCost = (g: Game, id: string) => Math.round(BUILDINGS.find(b => b.id === id)!.cost * (pol(g, 'stadt') ? .75 : 1) * ECON[g.x.econ.level].p);
+export function addBuilding(g: Game, c: string, id: string) { const b = BUILDINGS.find(x => x.id === id)!, l = G.portLevel(g, c), a = g.x.build[c] ??= []; if (!l) return 'Erst braucht die Stadt einen Landeplatz.'; if (a.some(x => x.id === id)) return 'Das steht hier schon.'; if (a.length >= SLOTS[l]) return 'Kein Bauplatz frei. Baue den Hafen aus.'; if (b.req && !G.has(g, b.req)) return 'Dafür fehlt noch die Technik.'; const k = buildCost(g, id); if (g.cash < k) return 'Dafür reicht das Geld nicht.'; G.pay(g, 'bau', -k); a.push({ id, ready: g.hour + b.days * 24 }); return null; }
+const wishText = (w: Wish) => w.kind === 'linie' ? `Eine Linie nach ${city(w.to!).name}` : w.kind === 'gaeste' ? `${w.need} Gäste herbringen oder abholen` : w.kind === 'fracht' ? `${w.need} t Fracht und Post umschlagen` : `${BUILDINGS.find(b => b.id === w.build)!.name} bauen`;
+export { wishText };
+function wishes(g: Game) {
+  const x = g.x; for (const w of x.wishes.slice()) { if (w.kind === 'linie') w.got = g.routes.some(r => r.stops.includes(w.city) && r.stops.includes(w.to!) && r.trips > 0) ? 1 : 0; if (w.kind === 'anlage') w.got = built(g, w.city, w.build!) ? 1 : 0;
+    if (w.got >= w.need) { x.wishes = x.wishes.filter(o => o !== w); addFavor(g, w.city, w.favor); G.pay(g, 'praemien', w.pay); G.addRep(g, 1); G.note(g, `${city(w.city).name} dankt: „${wishText(w)}“ erfüllt. ${w.pay.toLocaleString('de-DE')} Mark und viel Gunst.`, 'gut'); } else if (w.until < g.hour) { x.wishes = x.wishes.filter(o => o !== w); addFavor(g, w.city, -w.favor * .6); G.note(g, `${city(w.city).name} ist enttäuscht: „${wishText(w)}“ blieb unerfüllt.`, 'schlecht'); } }
+  if (!g.ships.length || x.wishes.length >= 4 || G.rnd(g) > .022) return; const ports = Object.keys(g.ports).filter(c => G.portLevel(g, c) && !x.wishes.some(w => w.city === c)); if (!ports.length) return; const c = ports[Math.floor(G.rnd(g) * ports.length)], y = G.yearOf(g), k = G.rnd(g), pay = (v: number) => Math.round(v * (1 + (y - 1900) * .06) / 500) * 500; const w: Wish = { id: g.nid++, city: c, kind: 'gaeste', need: Math.round((60 + g.epoch * 160 + G.rnd(g) * 120) / 10) * 10, got: 0, until: g.hour + 24 * 240, favor: 16, pay: pay(9000) };
+  const reach = Math.max(...g.ships.map(s => G.shipSpecs(s).range)), others = Object.keys(g.ports).filter(o => o !== c && G.portLevel(g, o) && G.dist(o, c) < reach * .9 && !g.routes.some(r => r.stops.includes(o) && r.stops.includes(c))), miss = BUILDINGS.filter(b => (!b.req || G.has(g, b.req)) && b.cost < 100e3 && !x.build[c]?.some(o => o.id === b.id));
+  if (k < .35 && others.length) Object.assign(w, { kind: 'linie', to: others[Math.floor(G.rnd(g) * others.length)], need: 1, favor: 22, pay: pay(14000) }); else if (k < .65 && miss.length && (x.build[c]?.length ?? 0) < SLOTS[G.portLevel(g, c)]) { const b = miss[Math.floor(G.rnd(g) * miss.length)]; Object.assign(w, { kind: 'anlage', build: b.id, need: 1, favor: 20, pay: Math.round(b.cost * .35 / 500) * 500 }); } else if (k < .8 && G.has(g, 'post')) Object.assign(w, { kind: 'fracht', need: 4 + g.epoch * 12, favor: 14, pay: pay(8000) });
+  x.wishes.push(w); G.note(g, `Der Stadtrat von ${city(c).name} hat einen Wunsch: ${wishText(w)}.`);
+}
+export function served(g: Game, s: Ship) { for (const c of [s.from, s.to]) { addFavor(g, c, .02 + s.load.pax * .004 * (built(g, c, 'hotel') ? 1.6 : 1)); for (const w of g.x.wishes) if (w.city === c) { if (w.kind === 'gaeste') w.got += s.load.pax; if (w.kind === 'fracht') w.got += s.load.mail + s.load.freight; } } if (built(g, s.to, 'hotel')) G.pay(g, 'praemien', s.load.pax * 7 * G.wages(g)); if (built(g, s.to, 'dock')) s.cond = Math.min(100, s.cond + 1.6); }
+
+// ---------- Umsteiger ----------
+/** Reisende über einen Umsteigeort: Zwei Linien, die sich an einer Fahrgasthalle treffen, füllen einander die Plätze */
+export function transfers(g: Game, r: Route, a: string, b: string) {
+  let n = 0; for (const [hub, end] of [[a, b], [b, a]]) { if (!built(g, hub, 'gasthalle')) continue; for (const q of g.routes) { if (q === r || !q.stops.includes(hub) || !g.ships.some(s => s.route === q.id)) continue; for (const c of q.stops) if (c !== hub && c !== end && !r.stops.includes(c)) { const d = G.dist(end, c), way = G.dist(end, hub) + G.dist(hub, c); if (way < d * 1.9) n += .16 * Math.pow(Math.sqrt(city(end).pop * city(c).pop) / 160, .4) * clamp(d / 500, .3, 1.6); } } } return Math.min(n * (pol(g, 'netz') ? 2 : 1), 9) * G.saturation(g) * (.5 + g.rep / 100) * 3;
+}
+/** Alles, was die Nachfrage zwischen zwei Orten zusätzlich verändert */
+export function demandK(g: Game, a: string, b: string) {
+  const e = ECON[g.x.econ.level].d, f = .9 + (favor(g, a) + favor(g, b)) / 1000, tr = .5 + g.x.trust / 156, h = (c: string) => built(g, c, 'gasthalle') ? 1.08 : 1, m = G.dateOf(g).getUTCMonth(), warm = g.ships.some(s => mod(s, 'heizung') && g.routes.some(r => r.id === s.route && r.stops.includes(a) && r.stops.includes(b))), winter = Math.abs(city(a).lat) > 40 && [11, 0, 1].includes(m) && !warm ? .8 : m === 6 || m === 7 ? 1.1 : 1, he = g.ships.length && pol(g, 'heliumwelt') ? 1 + .15 * g.ships.filter(s => s.design.gas === 'He').length / g.ships.length : 1;
+  const war = g.rivals.some(r => !r.owned && r.war > g.hour && r.links.some(l => l.includes(a) || l.includes(b))) ? .9 : 1;
+  return { pax: e * f * tr * h(a) * h(b) * winter * he * war * (pol(g, 'volk') ? 1.2 : 1), mail: e * (built(g, a, 'postamt') ? 1.45 : 1) * (built(g, b, 'postamt') ? 1.45 : 1), freight: e * (built(g, a, 'schuppen') ? 1.5 : 1) * (built(g, b, 'schuppen') ? 1.5 : 1) };
+}
+
+// ---------- Rohstoffe, Werke, Konjunktur ----------
+export const goodPrice = (g: Game, id: Good) => { const w = WORKS.find(w => w.good === id); return GOODS.find(x => x.id === id)!.price * g.x.price[id] * (w && g.x.works[w.id] ? 1 - .11 * g.x.works[w.id] : 1) * (id === 'helium' && pol(g, 'heliumwelt') ? .5 : 1) * (id === 'gas' && pol(g, 'wasserstoff') ? .25 : 1); };
+/** Nimmt erst aus dem Lager, kauft den Rest zum Tagespreis. Liefert die Kosten. */
+export function use(g: Game, id: Good, n: number, k = 1) { const a = Math.min(g.x.stock[id], n); g.x.stock[id] -= a; return (n - a) * goodPrice(g, id) * k; }
+export const stockValue = (g: Game) => GOODS.reduce((a, x) => a + g.x.stock[x.id] * x.price, 0);
+export const stockRoom = (g: Game) => 60e3 + g.epoch * 160e3 + g.halls.length * 40e3;
+export function trade(g: Game, id: Good, n: number) { const x = GOODS.find(x => x.id === id)!, p = goodPrice(g, id); if (n > 0) { n = Math.min(n, (stockRoom(g) - stockValue(g)) / x.price, g.cash / p); if (n < .5) return g.cash < p ? 'Dafür reicht das Geld nicht.' : 'Das Lager ist voll.'; g.x.stock[id] += n; G.pay(g, 'markt', -n * p); } else { n = Math.min(-n, g.x.stock[id]); if (n <= 0) return 'Davon liegt nichts im Lager.'; g.x.stock[id] -= n; G.pay(g, 'markt', n * p * .95); } return null; }
+export const lot = (g: Game, id: Good) => Math.max(1, Math.round(stockRoom(g) / 8 / GOODS.find(x => x.id === id)!.price));
+export const workCost = (g: Game, id: string) => Math.round(WORKS.find(w => w.id === id)!.cost * (1 + (g.x.works[id] ?? 0) * .7) * (pol(g, 'konzern') ? .75 : 1) * ECON[g.x.econ.level].p);
+export function buildWork(g: Game, id: string) { const w = WORKS.find(x => x.id === id)!, l = g.x.works[id] ?? 0, k = workCost(g, id); if (w.req && !G.has(g, w.req)) return 'Dafür fehlt noch die Technik.'; if (l >= 3) return 'Größer wird das Werk nicht.'; if (g.cash < k) return 'Dafür reicht das Geld nicht.'; G.pay(g, 'bau', -k); g.x.works[id] = l + 1; G.note(g, `${w.name} ${l ? `auf Stufe ${l + 1} erweitert` : 'gekauft'}.`, 'gut'); return null; }
+export const workIncome = (g: Game) => WORKS.reduce((a, w) => a + (g.x.works[w.id] ?? 0) * w.income * (w.good ? .4 + .6 * g.x.price[w.good] : 1), 0) * ECON[g.x.econ.level].d * (pol(g, 'konzern') ? 1.33 : 1) * G.wages(g);
+function market(g: Game) {
+  const x = g.x; for (const o of GOODS) { const mean = ECON[x.econ.level].p * (o.id === 'helium' ? 1.1 : 1); x.price[o.id] = clamp(x.price[o.id] + (mean - x.price[o.id]) * .012 + (G.rnd(g) - .5) * o.vol * .9, .45, 2.8); if (G.rnd(g) < .0011) { const up = G.rnd(g) < .62; x.price[o.id] = clamp(x.price[o.id] * (up ? 1.6 : .65), .45, 2.8); G.note(g, up ? `${o.name} wird knapp: Der Preis springt nach oben.` : `Schwemme bei ${o.name}: Jetzt ist die Zeit für volle Lager.`, up ? 'schlecht' : 'gut'); } }
+  if (g.hour > x.econ.until) { const l = x.econ.level, d = l === 0 ? 1 : l === 4 ? -1 : G.rnd(g) < .5 + (2 - l) * .17 ? 1 : -1; x.econ = { level: clamp(l + d, 0, 4), until: g.hour + 24 * (200 + G.rnd(g) * 420) }; G.note(g, `Konjunktur: ${ECON[x.econ.level].name}. ${d > 0 ? 'Mehr Menschen reisen, alles wird teurer.' : 'Weniger Menschen reisen, Rohstoffe werden billiger.'}`, d > 0 ? 'gut' : 'schlecht'); }
+}
+
+// ---------- Rivalen ----------
+const rname = (r: Rival) => RIVALS.find(x => x.id === r.id)!.name;
+export const mood = (v: number) => v > 45 ? 'freundlich' : v > 12 ? 'umgänglich' : v > -20 ? 'kühl' : 'feindselig';
+export const pactPrice = (g: Game, r: Rival) => Math.round((9000 + r.links.length * 9000) * (1.4 - r.rel / 100) * G.wages(g) / 1000) * 1000;
+export function pact(g: Game, id: string) { const r = g.rivals.find(x => x.id === id)!, p = pactPrice(g, r); if (r.rel < 5) return `${rname(r)} verhandelt nicht mit dir. Verbessere erst das Verhältnis.`; if (g.cash < p) return 'Dafür reicht das Geld nicht.'; G.pay(g, 'praemien', -p); r.pact = g.hour + 24 * 730; r.war = 0; r.rel = Math.min(100, r.rel + 8); G.note(g, `Absprache mit ${rname(r)}: Zwei Jahre lang kommt ihr euch nicht in die Quere.`, 'gut'); return null; }
+export function war(g: Game, id: string) { const r = g.rivals.find(x => x.id === id)!; if (r.war > g.hour) { r.war = 0; return null; } r.war = g.hour + 24 * 180; r.pact = 0; r.rel = Math.max(-100, r.rel - 45); G.note(g, `Preiskampf gegen ${rname(r)}. Das kostet dich Geld, aber sie noch mehr.`); return null; }
+export function gift(g: Game, id: string) { const r = g.rivals.find(x => x.id === id)!, p = giftPrice(g); if (g.cash < p) return 'Dafür reicht das Geld nicht.'; G.pay(g, 'praemien', -p); r.rel = Math.min(100, r.rel + 14 * (pol(g, 'diplomat') ? 1.6 : 1)); return null; }
+export const giftPrice = (g: Game) => Math.round(6000 * G.wages(g) * (1 + g.epoch * .6) / 500) * 500;
+export const warCost = (g: Game, r: Rival) => (60 + r.links.length * 28) * G.wages(g);
+function rivalry(g: Game) {
+  const y = G.yearOf(g); for (const r of g.rivals) { if (r.owned || !r.links.length) continue; r.rel += ((pol(g, 'diplomat') ? 25 : 0) - r.rel) * .0012;
+    if (r.war > g.hour) { G.pay(g, 'praemien', -warCost(g, r)); r.cash -= 130 + r.links.length * 70; if (r.cash < -20000 && r.links.length > 1) { const l = r.links.pop()!; r.cash = 10000; G.note(g, `${rname(r)} gibt ${city(l[0]).name} – ${city(l[1]).name} auf.`, 'gut'); } if (r.war <= g.hour + 24) G.note(g, `Der Preiskampf gegen ${rname(r)} ist vorbei.`); }
+    else if (r.pact < g.hour && r.rel < -25 && G.rnd(g) < .0012) { r.war = g.hour + 24 * 120; G.note(g, `${rname(r)} beginnt einen Preiskampf gegen dich!`, 'schlecht'); }
+    if (G.rnd(g) < .00012) { g.x.trust = Math.max(5, g.x.trust - 14); r.cash = Math.max(-10000, r.cash - 90000); G.note(g, `Unglück bei ${rname(r)}: Ein Schiff ist verbrannt. Das Vertrauen in alle Luftschiffe sinkt.`, 'schlecht'); }
+    if (y > 1920.5 && !g.stats.marks.includes('atlantik') && !g.x.flags.atlantikRival) { g.x.race[r.id] = (g.x.race[r.id] ?? 0) + (.00016 + r.links.length * .00002) * (.7 + G.rnd(g) * .6); if (g.x.race[r.id] >= 1) { g.x.flags.atlantikRival = 1; const c = g.charters.find(c => c.kind === 'atlantik'); if (c) { c.pay = Math.round(c.pay * .4); c.rep = Math.round(c.rep * .5); c.title = 'Atlantiküberquerung'; } G.addRep(g, -4); G.note(g, `${rname(r)} hat als Erste den Atlantik überquert. Der Ruhm ist vergeben.`, 'schlecht'); } }
+  }
+}
+/** Verdrängte Rivalen meiden Orte mit hoher Gunst für dich */
+export const rivalMay = (g: Game, r: Rival, a: string, b: string) => !(r.pact > g.hour && (G.portLevel(g, a) || G.portLevel(g, b))) && (favor(g, a) < 70 || !G.portLevel(g, a)) && (favor(g, b) < 70 || !G.portLevel(g, b));
+
+/** Steuer auf den Jahresgewinn. Wer investiert, zahlt weniger. */
+export const taxRate = (p: number) => clamp(.1 + Math.log10(Math.max(1, p / 1e5)) * .12, .08, .5);
+// ---------- Tagesablauf ----------
+export function depthDay(g: Game) {
+  const x = g.x, d = G.dateOf(g); market(g); wishes(g); rivalry(g); G.pay(g, 'werke', workIncome(g)); G.pay(g, 'loehne', -x.crew.reduce((a, c) => a + c.wage * .7, 0) * G.wages(g)); G.pay(g, 'unterhalt', -Object.values(x.build).flat().reduce((a, b) => a + (b.ready <= g.hour ? BUILDINGS.find(q => q.id === b.id)!.upkeep : 0), 0) * G.wages(g));
+  for (const c of x.crew) c.tired = Math.max(0, c.tired - 3.2); for (const s of g.ships) if (s.status !== 'fahrt') s.captain.tired = Math.max(0, s.captain.tired - (s.status === 'werft' ? 3 : .9));
+  if (d.getUTCDate() === 2 && d.getUTCMonth() === 0) for (const c of allCaptains(g)) if (G.yearOf(g) - c.born > 61 + G.rnd(g) * 5) { const s = g.ships.find(s => s.captain === c); x.crew = x.crew.filter(o => o !== c); if (s) s.captain = x.crew.shift() ?? newCaptain(g); G.addRep(g, 1); G.note(g, `${c.name} geht in den Ruhestand${s ? `. ${s.captain.name} übernimmt die ${s.design.name}` : ''}.`); }
+  if (d.getUTCDate() === 3 && d.getUTCMonth() === 0) { const p = g.books.slice(-12).reduce((a, b) => a + Object.values(b.book).reduce((q, v) => q + v, 0), 0); if (p > 20000) { const t = p * taxRate(p); G.pay(g, 'steuern', -t); G.note(g, `Steuerbescheid: ${Math.round(t).toLocaleString('de-DE')} Mark, das sind ${Math.round(taxRate(p) * 100)} % des Jahresgewinns.`); } }
+  const cap = 72 + 24 * (g.ships.length ? g.ships.filter(s => s.design.gas === 'He' || mod(s, 'schutzgas')).length / g.ships.length : 0) + g.ships.filter(s => s.captain.talents.includes('vorbild')).length; if (x.trust < cap) x.trust = Math.min(cap, x.trust + .02 * (pol(g, 'vorsicht') ? 2 : 1) * (g.ships.some(s => s.captain.talents.includes('vorbild')) ? 1.4 : 1)); else x.trust -= .01;
+  if (d.getUTCDate() === 1 && d.getUTCMonth() % 2 === 0) { x.applicants = []; const n = 2 + Math.floor(G.rnd(g) * 2); for (let i = 0; i < n; i++) x.applicants.push(newCaptain(g, 15 + g.epoch * 4, 50 + g.epoch * 6)); }
+  x.transfers = 0; for (const r of g.routes) for (let i = 1; i < r.stops.length; i++) x.transfers += transfers(g, r, r.stops[i - 1], r.stops[i]);
+  for (const c of Object.keys(x.favor)) if (c !== HOME && x.favor[c] > 40 && !g.routes.some(r => r.stops.includes(c))) x.favor[c] -= .03;
+}
+export { specs, MODULES };
