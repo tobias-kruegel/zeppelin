@@ -15,7 +15,7 @@ float rd(vec2 p,int c){p+=.32*vec2(f(p*1.7,2),f(p*1.7+17.3,2));float x=0.,w=.55,
 vec4 cub(sampler2D t,vec2 u){vec2 z=vec2(textureSize(t,0)),p=u*z-.5,i=floor(p),q=p-i;vec2 w0=q*(-.5+q*(1.-.5*q)),w1=1.+q*q*(-2.5+1.5*q),w2=q*(.5+q*(2.-1.5*q)),w3=q*q*(-.5+.5*q);vec2 a=w1+w2,d=w2/a;vec2 A=(i-.5)/z,B=(i+.5+d)/z,C=(i+2.5)/z;
  return (textureLod(t,vec2(A.x,B.y),0.)*w0.x*a.y+textureLod(t,vec2(B.x,A.y),0.)*a.x*w0.y+textureLod(t,B,0.)*a.x*a.y+textureLod(t,vec2(C.x,B.y),0.)*w3.x*a.y+textureLod(t,vec2(B.x,C.y),0.)*a.x*w3.y)/(w0.x*a.y+a.x*w0.y+a.x*a.y+w3.x*a.y+a.x*w3.y);}
 vec2 uv(vec2 g){return vec2(g.x/360.+.5,.5-g.y/180.);}
-bool wet(vec3 c){return c.b>c.r*1.25&&c.b>c.g*1.02&&c.r<.35;}
+bool wet(vec3 c){return (c.r<.045&&c.g<.07)||c.b>c.r*1.25&&c.b>c.g*1.02&&c.r<.35;}
 float E(vec2 g){return cub(ele,uv(g)).r;}
 vec3 vor(vec2 p){vec2 i=floor(p),q=fract(p);float a=9.,b=9.;vec2 id=i;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 e=vec2(x,y);vec2 r=e+vec2(h(i+e),h(i+e+71.))*.8+.1-q;float d=max(abs(r.x*1.1+r.y*.25),abs(r.y-r.x*.2));if(d<a){b=a;a=d;id=i+e;}else if(d<b)b=d;}return vec3(b-a,h(id+5.),h(id+13.));}
 void main(){vec2 g=geo(gl_FragCoord.xy,v,s.xy);float px=degrees(1./v.z),kx=max(.25,cos(radians(g.y)));vec2 gk=pl(g);int c=int(clamp(log2(.5/px)+2.,3.,9.));
