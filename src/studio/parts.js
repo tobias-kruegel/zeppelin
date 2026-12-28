@@ -71,3 +71,5 @@ export const PARTS={
  gross:()=>halle(3.6,2.1,1.6,9,{m:M.iron,roof:roofT(),door:M.grey,sr:11,shape:'verkl',e:4}),
  riesig:()=>halle(4.2,2.1,1.9,12,{m:M.steel,roof:roofT(),door:M.red,sr:13,shape:'kanal',e:4}),
 };
+
+export {girder,engine,sessel};

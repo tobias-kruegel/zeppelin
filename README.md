@@ -23,7 +23,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 ## Aufbau
 
 - `src/sim/`: Spielregeln ohne Oberfläche. Der Spielstand ist ein einfaches JSON-Objekt, ein Takt ist eine Stunde.
-- `src/ui/`: Karte, Fenster, Konstruktionsbüro, Ereignisfenster (`kino.ts`) und die Bestimmung der Umgebung (`umfeld.ts`)
+- `src/ui/`: Karte, Fenster, Konstruktionsbüro und Umbau (`entwurf.ts`), Ereignisfenster (`kino.ts`) und die Bestimmung der Umgebung (`umfeld.ts`)
 - `src/hangar/`: Werfthalle in 3D
 - `src/studio/`: 3D-Modelle der Bauteile für den Technikbaum
 - `src/flight/`: Flugszene mit Aufträgen, Führergondel und den Filmen für das Ereignisfenster (`film.js`, `szenen.js`)
