@@ -50,7 +50,7 @@ export function faktor(ids: readonly string[], e: Eff) { let k = 1; for (const i
 export const marken = (skills: Record<string, number>) => Object.entries(skills).flatMap(([id, n]) => Array.from({ length: n }, (_, i) => marke(id, i + 1)));
 export const inSchiff = (id: string) => { const e = EFFS.get(id); return !!e && Object.keys(e).some(k => IM_SCHIFF.includes(k as Eff)); };
 /** Erfahrung, die für eine Stufe insgesamt nötig ist */
-export const xpFuer = (stufe: number) => Math.round(55 * Math.pow(stufe, 1.9));
-export const stufeVon = (xp: number) => { let n = Math.floor(Math.pow(Math.max(0, xp) / 55, 1 / 1.9)); while (xp >= xpFuer(n + 1)) n++; while (n > 0 && xp < xpFuer(n)) n--; return n; };
+export const xpFuer = (stufe: number) => Math.round(66 * Math.pow(stufe, 1.9));
+export const stufeVon = (xp: number) => { let n = Math.floor(Math.pow(Math.max(0, xp) / 66, 1 / 1.9)); while (xp >= xpFuer(n + 1)) n++; while (n > 0 && xp < xpFuer(n)) n--; return n; };
 const pz = (v: number) => (Math.abs(v) * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 export const wirkung = (e: Effs, stufe = 1) => Object.entries(e).map(([k, v]) => `${EFF[k as Eff]} ${v < 0 ? 'minus' : 'plus'} ${pz(Math.pow(1 + v, stufe) - 1)} %`);

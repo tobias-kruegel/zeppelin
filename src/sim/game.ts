@@ -5,6 +5,7 @@ import { CABINS, CITIES, CRISES, EPOCHS, HALLS, HOME, PHASES, PORTS, RIVALS, SHI
 import * as D from './depth';
 import * as B from './baum';
 import { afterFire, eventDay } from './events';
+import * as S from './spannung';
 import { balance, cabinOf, engineOf, hallFits, specs, type Design, type Specs } from './design';
 
 export interface Captain { name: string; skill: number; wage: number; traits: string[]; talents: string[]; /** Müdigkeit 0 bis 100 */ tired: number; /** offene Talentwahlen */ picks: number; born: number }
@@ -44,8 +45,10 @@ export const buildTechs = (g: Game) => [...g.techs, ...(D.pol(g, 'entdecker') ? 
 // ---------- Fähigkeitenbaum ----------
 const FAKTOR = new WeakMap<Game, { n: string; k: Map<B.Eff, number> }>();
 /** Faktor einer Wirkung aus Technik, Verfeinerungen und Meisterschaften */
-export function K(g: Game, e: B.Eff) { const n = g.techs.length + ':' + g.x.skillsN; let c = FAKTOR.get(g); if (!c || c.n !== n) FAKTOR.set(g, c = { n, k: new Map() }); let v = c.k.get(e); if (v === undefined) c.k.set(e, v = B.faktor([...g.techs, ...B.marken(g.x.skills)], e)); return v; }
+export function K(g: Game, e: B.Eff) { const n = g.techs.length + ':' + g.x.skillsN; let c = FAKTOR.get(g); if (!c || c.n !== n) FAKTOR.set(g, c = { n, k: new Map() }); let v = c.k.get(e); if (v === undefined) c.k.set(e, v = B.faktor([...g.techs, ...B.marken(g.x.skills)], e)); return g.x.s.schub.length ? v * S.schubK(g, e) : v; }
 export const stufe = (g: Game) => B.stufeVon(g.x.xp);
+/** Erfahrung zwischen dieser und der nächsten Stufe */
+export const stufenMass = (g: Game) => B.xpFuer(stufe(g) + 1) - B.xpFuer(stufe(g));
 export const rang = (g: Game, id: string) => g.x.skills[id] ?? 0;
 const ausgegeben = (g: Game) => Object.entries(g.x.skills).reduce((a, [id, n]) => a + (id.startsWith('m_') ? B.MEISTER_PREIS : n), 0);
 export const patente = (g: Game) => Math.max(0, stufe(g) - ausgegeben(g));
@@ -70,7 +73,7 @@ export function newGame(seed = 1900): Game {
   for (let i = 0; i < 3; i++) g.x.applicants.push(D.newCaptain(g)); note(g, 'Ein Graf, eine Holzhalle und 620.000 Mark: Deine Reederei ist gegründet.', 'gut'); return g;
 }
 /** Hebt alte Spielstände auf den heutigen Aufbau */
-export function migrate(o: any): Game { if (!o || !Array.isArray(o.ships)) throw new Error('Kein Spielstand'); const g = o as Game, alt = o.x?.xp === undefined; if (!g.x) g.x = D.newDepth(); else g.x = { ...D.newDepth(), ...g.x, szenen: [] }; g.v = 2; if (alt) g.x.xp = Math.round(g.stats.trips * .2 + g.stats.pax / 400 + g.stats.shipsBuilt * 40 + g.techs.length * 25 + g.goalsDone.length * 60); for (const r of g.rivals) { r.rel ??= 0; r.war ??= 0; r.pact ??= 0; } for (const b of [g.month, ...g.books.map(b => b.book)]) { b.markt ??= 0; b.werke ??= 0; b.steuern ??= 0; } for (const c of [...g.ships.map(s => s.captain), ...g.x.crew]) if (!c.traits) { const n = D.newCaptain(g); c.traits = n.traits; c.talents = []; c.tired = 0; c.born = n.born; c.picks = [40, 60, 80, 95].filter(m => c.skill >= m).length; } return g; }
+export function migrate(o: any): Game { if (!o || !Array.isArray(o.ships)) throw new Error('Kein Spielstand'); const g = o as Game, alt = o.x?.xp === undefined; if (!g.x) g.x = D.newDepth(); else g.x = { ...D.newDepth(), ...g.x, szenen: [] }; g.x.s = { ...S.neueSpannung(), ...g.x.s, pops: [], rennen: null }; if (g.x.s.wahlAb < g.hour - 24 * 60 && !g.x.s.vorhaben && !g.x.s.wahl) g.x.s.wahlAb = g.hour; g.v = 2; if (alt) g.x.xp = Math.round(g.stats.trips * .2 + g.stats.pax / 400 + g.stats.shipsBuilt * 40 + g.techs.length * 25 + g.goalsDone.length * 60); for (const r of g.rivals) { r.rel ??= 0; r.war ??= 0; r.pact ??= 0; } for (const b of [g.month, ...g.books.map(b => b.book)]) { b.markt ??= 0; b.werke ??= 0; b.steuern ??= 0; } for (const c of [...g.ships.map(s => s.captain), ...g.x.crew]) if (!c.traits) { const n = D.newCaptain(g); c.traits = n.traits; c.talents = []; c.tired = 0; c.born = n.born; c.picks = [40, 60, 80, 95].filter(m => c.skill >= m).length; } return g; }
 export const starterDesign = (g: Game): Design => { const free = SHIP_NAMES.filter(n => !g.used.includes(n)); return balance({ name: free[0] ?? 'Luftschiff ' + (g.stats.shipsBuilt + 1), L: 128, D: 12.4, shape: 'zyl', frame: 'alu', gas: 'H2', engine: 'e30', engines: 2, cabin: 'offen', pax: 0, mail: 0, freight: 0, fuel: 0 }, g.techs, 260); };
 
 // ---------- Werft ----------
@@ -131,11 +134,11 @@ function wear(s: Ship, v: number) { s.cond = clamp(s.cond - v, 0, 100); }
 function arrive(g: Game, s: Ship) {
   s.at = s.to; s.status = 'dock'; const lvl = Math.max(1, portLevel(g, s.at)); s.wait = Math.round(PORTS[lvl].turn * (s.at === HOME ? .8 * K(g, 'heimat') : 1) * D.turnK(g, s)); D.served(g, s); D.relieve(g, s); s.trips++; g.stats.trips++; erfahrung(g, .12 + s.km / 6000 + s.load.pax / 400); D.learn(g, s.captain, .1);
   const r = g.routes.find(x => x.id === s.route);
-  if (s.charter == null && (s.load.pax || s.load.mail || s.load.freight)) { const inc = legIncome(g, s, s.from, s.to, r?.price ?? 1, s.load) * (s.late > (D.pol(g, 'takt') ? 24 : 10) ? .8 : 1); pay(g, 'fahrten', inc); s.earned += inc; if (r) { r.earned += inc; r.trips++; } g.stats.pax += s.load.pax; g.flow += s.load.pax; g.stats.mail += s.load.mail; g.stats.freight += s.load.freight; g.stats.maxLeg = Math.max(g.stats.maxLeg, s.km); addRep(g, s.late > (D.pol(g, 'takt') ? 24 : 10) ? -.12 : (.035 + s.km / 40000) * (D.mod(s, 'musik') ? 3 : 1) * K(g, 'ruhm') * (s.captain.traits.includes('liebling') ? 1.7 : 1)); }
+  if (s.charter == null && (s.load.pax || s.load.mail || s.load.freight)) { const inc = legIncome(g, s, s.from, s.to, r?.price ?? 1, s.load) * (s.late > (D.pol(g, 'takt') ? 24 : 10) ? .8 : 1); pay(g, 'fahrten', inc); s.earned += inc; if (s.late <= 24) S.gutGefahren(g, inc); { const c = city(s.at); S.pop(g, [c.lon, c.lat], `+${Math.round(inc).toLocaleString('de-DE')} M`); } if (r) { r.earned += inc; r.trips++; } g.stats.pax += s.load.pax; g.flow += s.load.pax; g.stats.mail += s.load.mail; g.stats.freight += s.load.freight; g.stats.maxLeg = Math.max(g.stats.maxLeg, s.km); addRep(g, s.late > (D.pol(g, 'takt') ? 24 : 10) ? -.12 : (.035 + s.km / 40000) * (D.mod(s, 'musik') ? 3 : 1) * K(g, 'ruhm') * (s.captain.traits.includes('liebling') ? 1.7 : 1)); }
   s.load = { pax: 0, mail: 0, freight: 0 };
   if (s.charter != null) { const c = g.charters.find(x => x.id === s.charter); if (!c) { s.charter = null; return; } c.step++; if (c.step >= c.stops.length) finishCharter(g, s, c); }
 }
-function finishCharter(g: Game, s: Ship, c: Charter) { const fee = c.pay * (D.pol(g, 'entdecker') ? 1.4 : 1); pay(g, 'praemien', fee); addRep(g, c.rep); erfahrung(g, c.kind === 'auftrag' ? 15 : 150); D.learn(g, s.captain, c.kind === 'auftrag' ? 1 : 8); if (c.kind !== 'auftrag') g.stats.marks.push(c.kind); s.earned += fee; s.charter = null; g.charters = g.charters.filter(x => x !== c); note(g, `${s.design.name} meldet: „${c.title}“ geschafft! ${Math.round(fee).toLocaleString('de-DE')} Mark Prämie.`, 'gut'); }
+function finishCharter(g: Game, s: Ship, c: Charter) { const fee = c.pay * (D.pol(g, 'entdecker') ? 1.4 : 1); pay(g, 'praemien', fee); addRep(g, c.rep); erfahrung(g, c.kind === 'auftrag' ? 15 : 150); D.learn(g, s.captain, c.kind === 'auftrag' ? 1 : 8); if (c.kind !== 'auftrag') g.stats.marks.push(c.kind); s.earned += fee; s.charter = null; g.charters = g.charters.filter(x => x !== c); S.zaehle(g, 'auftrag'); note(g, `${s.design.name} meldet: „${c.title}“ geschafft! ${Math.round(fee).toLocaleString('de-DE')} Mark Prämie.`, 'gut'); }
 export function charterProblem(g: Game, s: Ship, c: Charter): string | null { const sp = shipSpecs(s); if (s.charter != null) return 'Das Schiff hat schon einen Auftrag.'; if (sp.range < c.needKm) return `Reichweite ${Math.round(sp.range)} km, nötig sind ${Math.round(c.needKm)} km.`; if (s.design.mail + s.design.freight + s.design.pax * .1 < c.minT) return `Nutzlast zu klein, nötig sind ${c.minT} t.`; if (s.cond < 45) return 'Erst überholen: Zustand unter 45 %.'; if (dist(s.status === 'fahrt' ? s.to : s.at, c.stops[0]) > sp.range) return 'Der Startort ist außer Reichweite.'; return null; }
 export function takeCharter(g: Game, s: Ship, c: Charter) { const p = charterProblem(g, s, c); if (p) return p; c.ship = s.id; c.step = 0; s.charter = c.id; return null; }
 
@@ -146,22 +149,22 @@ export const crisisText = (g: Game, c: Crisis) => { const s = g.ships.find(x => 
 export interface Outcome { text: string; damage: number; lost: boolean; fire?: boolean }
 export function resolveCrisis(g: Game, id: number, opt: number, flown?: { damage: number; hours: number; ok: boolean; fire?: boolean }): Outcome {
   const c = g.crises.find(x => x.id === id)!; g.crises = g.crises.filter(x => x !== c); const s = g.ships.find(x => x.id === c.ship); if (!s) return { text: '', damage: 0, lost: false }; const o = crisisDef(c).options[opt], sp = shipSpecs(s); s.calm = g.hour + 14;
-  let dmg: number, h = o.hours; if (flown) { dmg = flown.damage; h = flown.hours; D.learn(g, s.captain, 2); if (flown.ok) { addRep(g, 1.5); erfahrung(g, 25); } }
+  let dmg: number, h = o.hours; if (flown) { dmg = flown.damage; h = flown.hours; D.learn(g, s.captain, 2); if (flown.ok) { addRep(g, 1.5); erfahrung(g, 25); S.zaehle(g, 'selbst'); S.zaehle(g, 'wagnis'); } }
   else { dmg = D.damageK(g, s, c.def) * o.risk * (.25 + rnd(g) * 1.35) * (1.35 - s.captain.skill / 130) / sp.strength; if (c.def === 'sturm' && !o.safe) { const st = g.storms.find(x => x.id === c.storm); dmg *= .6 + (st?.power ?? .6); if (has(g, 'radar')) dmg *= .5; } if (c.def === 'nebel' && has(g, 'peilung')) dmg *= .5; }
   pay(g, 'unterhalt', -o.cost); if (o.rep) addRep(g, o.rep); if (h > 0) { s.late += h; s.wait = h; } else s.done = Math.min(s.km, s.done - h * sp.cruise);
-  const st0 = g.storms.find(x => x.id === c.storm), fire = flown ? !!flown.fire : s.design.gas === 'H2' && c.def === 'funkenflug' && opt === 1 ? rnd(g) < .12 * (D.mod(s, 'loesch') ? .3 : 1) : c.def === 'sturm' && rnd(g) < D.fireRisk(g, s, st0?.power ?? .6, o.safe ? 'umfahren' : 'durch'); wear(s, dmg);
+  const st0 = g.storms.find(x => x.id === c.storm), fire = flown ? !!flown.fire : s.design.gas === 'H2' && c.def === 'funkenflug' && opt === 1 ? rnd(g) < .12 * (D.mod(s, 'loesch') ? .3 : 1) : c.def === 'sturm' && rnd(g) < D.fireRisk(g, s, st0?.power ?? .6, o.safe ? 'umfahren' : 'durch'); wear(s, dmg); if (!flown && !o.safe && o.risk > 2) { if (dmg < 9 && !fire) { S.zaehle(g, 'wagnis'); addRep(g, .4); g.x.s.serie.topf *= 1.08; } } S.pech(g, dmg);
   if (s.cond <= 0 && !fire && s.captain.talents.includes('retter') && rnd(g) < .66) { s.cond = 7; note(g, `${s.captain.name} rettet die ${s.design.name} mit einer Notlandung.`, 'gut'); }
   if (s.cond <= 0 || fire) { lose(g, s, fire, c.def === 'sturm' ? 'blitz' : 'kabel'); return { text: fire ? `Die ${s.design.name} ist verbrannt.` : `Die ${s.design.name} musste aufgegeben werden. Alle an Bord sind gerettet.`, damage: dmg, lost: true, fire }; }
   erfahrung(g, 6); const text = dmg < 2 ? `${s.design.name} kommt ohne Schaden davon.` : `${s.design.name} verliert ${Math.round(dmg)} Punkte Zustand.`; note(g, `${crisisDef(c).title}: ${text}`, dmg > 9 ? 'schlecht' : 'info'); return { text, damage: dmg, lost: false };
 }
 function lose(g: Game, s: Ship, fire: boolean, cause = 'blitz') {
-  g.ships = g.ships.filter(x => x !== s); g.crises = g.crises.filter(c => c.ship !== s.id); const ch = g.charters.find(c => c.ship === s.id); if (ch) { ch.ship = null; ch.step = 0; } g.stats.lost++; const sp = shipSpecs(s), people = sp.crew + s.load.pax; let saved = people;
+  S.reisst(g);   g.ships = g.ships.filter(x => x !== s); g.crises = g.crises.filter(c => c.ship !== s.id); const ch = g.charters.find(c => c.ship === s.id); if (ch) { ch.ship = null; ch.step = 0; } g.stats.lost++; const sp = shipSpecs(s), people = sp.crew + s.load.pax; let saved = people;
   if (fire) { saved = Math.min(people - 1, Math.round(people * (.36 + rnd(g) * .3 + (D.mod(s, 'loesch') ? .22 : 0)))); const p = pos(s), y = nearest(p); g.x.film = { ...D.bauart(g, s), p: [p[0], p[1]], land: p[1] > 45.3 && p[1] < 48.3 && p[0] > 5.5 && p[0] < 16 ? 'berge' : 'huegel', people, saved, place: y, cause }; afterFire(g); }
   addRep(g, -(fire ? 14 : 8)); g.x.trust = Math.max(4, g.x.trust - (fire ? 26 : 9)); if (!fire || rnd(g) < .6) { s.captain.tired = 100; g.x.crew.push(s.captain); }
   const ins = sp.cost * (g.hour < (g.x.flags.police ?? 0) ? .85 : .35); pay(g, 'praemien', ins); note(g, fire ? `Die ${s.design.name} ist bei ${nearest(pos(s))} verbrannt. ${saved} von ${people} Menschen an Bord überleben. Die Versicherung zahlt ${Math.round(ins).toLocaleString('de-DE')} Mark.` : `Die ${s.design.name} musste aufgegeben werden. Alle an Bord sind gerettet. Die Versicherung zahlt ${Math.round(ins).toLocaleString('de-DE')} Mark.`, 'schlecht');
 }
 const nearest = (p: [number, number]) => CITIES.slice().sort((a, b) => kmBetween(p, [a.lon, a.lat]) - kmBetween(p, [b.lon, b.lat]))[0].name;
-function raise(g: Game, s: Ship, def: string, storm?: number) { if (def === 'sturm') { const p = pos(s); D.zeigen(g, { art: 'gewitter', p: [p[0], p[1]], ...D.bauart(g, s), leise: s.auto !== 'fragen' }); } const c: Crisis = { id: g.nid++, def, ship: s.id, storm }; const own = s.captain.traits.includes('eigensinnig') && rnd(g) < .25; if (s.auto === 'fragen' && !own) { g.crises.push(c); return; } g.crises.push(c); const os = crisisDef(c).options; if (own) note(g, `${s.captain.name} fragt nicht und entscheidet selbst.`); const i = s.auto === 'vorsicht' && !own ? os.findIndex(o => o.safe) : os.findIndex(o => !o.fly && !o.safe); resolveCrisis(g, c.id, Math.max(0, i)); }
+function raise(g: Game, s: Ship, def: string, storm?: number) { if (def === 'sturm') { const p = pos(s); D.zeigen(g, { art: 'gewitter', p: [p[0], p[1]], ...D.bauart(g, s), leise: s.auto !== 'fragen' }); } const c: Crisis = { id: g.nid++, def, ship: s.id, storm }; const own = s.captain.traits.includes('eigensinnig') && rnd(g) < .25; if (s.auto === 'fragen' && !own) { { const b = g.x.s.befehle[def]; if (b !== undefined) { g.crises.push(c); resolveCrisis(g, c.id, b); return; } } g.crises.push(c); return; } g.crises.push(c); const os = crisisDef(c).options; if (own) note(g, `${s.captain.name} fragt nicht und entscheidet selbst.`); const i = s.auto === 'vorsicht' && !own ? os.findIndex(o => o.safe) : os.findIndex(o => !o.fly && !o.safe); resolveCrisis(g, c.id, Math.max(0, i)); }
 export const kmBetween = (a: [number, number], b: [number, number]) => geoDistance(a, b) * 6371;
 export const stormVisible = (g: Game, st: Storm) => has(g, 'weltwetter') || (has(g, 'wetter') && st.lat > 34 && st.lat < 66 && st.lon > -14 && st.lon < 42) || g.ships.some(s => kmBetween(pos(s), [st.lon, st.lat]) < st.r + 250) || Object.keys(g.x.build).some(c => D.built(g, c, 'warte') && kmBetween([city(c).lon, city(c).lat], [st.lon, st.lat]) < 900) || kmBetween([9.48, 47.65], [st.lon, st.lat]) < st.r + 200;
 
@@ -174,7 +177,7 @@ export function tick(g: Game) {
   if (hd === 0) day(g);
 }
 function moveShip(g: Game, s: Ship, hd: number) {
-  if (g.crises.some(c => c.ship === s.id) || s.status === 'werft') return; if (s.wait > 0) { s.wait--; return; } const sp = shipSpecs(s), day = hd >= 5 && hd < 21, fly = day || has(g, 'nacht');
+  if (g.crises.some(c => c.ship === s.id) || s.status === 'werft' || g.x.s.rennen?.ship === s.id) return; if (s.wait > 0) { s.wait--; return; } const sp = shipSpecs(s), day = hd >= 5 && hd < 21, fly = day || has(g, 'nacht');
   if (s.status === 'dock') {
     if (!fly || (!has(g, 'nacht') && hd > 13)) return;
     if (s.captain.traits.includes('aberglaube') && dateOf(g).getUTCDate() === 13) return;
@@ -202,7 +205,7 @@ export const stormLife = (s: Storm, hour: number) => { const x = clamp(Math.min(
 function weather(g: Game) {
   g.storms = g.storms.filter(s => s.until > g.hour);
   const north = [4, 5, 6, 7, 8].includes(dateOf(g).getUTCMonth());
-  if (rnd(g) < .125 && g.storms.length < 26) { const eu = rnd(g) < .7; const lat = eu ? 40 + rnd(g) * 18 : (rnd(g) < .75 ? 1 : -1) * (8 + rnd(g) * 46), lon = eu ? -30 + rnd(g) * 42 : -180 + rnd(g) * 360; g.storms.push({ id: g.nid++, lat, lon, r: 60 + rnd(g) * (eu ? 110 : 260), power: .35 + rnd(g) * .65 * (north ? 1 : .85), vx: .6 + rnd(g) * .5, vy: (rnd(g) - .5) * .2, born: g.hour, until: g.hour + 240 + rnd(g) * 180 }); }
+  if (rnd(g) < .125 * S.schubK(g, 'gewitter') && g.storms.length < 26) { const eu = rnd(g) < .7; const lat = eu ? 40 + rnd(g) * 18 : (rnd(g) < .75 ? 1 : -1) * (8 + rnd(g) * 46), lon = eu ? -30 + rnd(g) * 42 : -180 + rnd(g) * 360; g.storms.push({ id: g.nid++, lat, lon, r: 60 + rnd(g) * (eu ? 110 : 260), power: .35 + rnd(g) * .65 * (north ? 1 : .85), vx: .6 + rnd(g) * .5, vy: (rnd(g) - .5) * .2, born: g.hour, until: g.hour + 240 + rnd(g) * 180 }); }
 }
 function day(g: Game) {
   const d = dateOf(g);
@@ -219,7 +222,7 @@ function day(g: Game) {
   pay(g, 'unterhalt', -(Object.values(g.ports).reduce((a, p) => a + PORTS[p.level].upkeep, 0) + g.halls.reduce((a, h) => a + (h.ready <= g.hour ? hallType(h).cost * .00009 : 0), 0)));
   if (g.loan) pay(g, 'zinsen', -g.loan * .055 / 365);
   if (!D.pol(g, 'leise')) g.rep = Math.max(0, g.rep - g.rep * .0004); g.flow *= 1 - 1 / 365;
-  D.depthDay(g); rivals(g); charters(g); goals(g); eventDay(g);
+  D.depthDay(g); rivals(g); charters(g); goals(g); eventDay(g); S.spannungTag(g);
   if (d.getUTCDate() === 1) { g.books.push({ m: d.toISOString().slice(0, 7), book: g.month, cash: g.cash }); if (g.books.length > 720) g.books.shift(); g.month = emptyBook(); }
   if (g.cash < 0) { g.broke++; if (g.broke === 30) note(g, 'Seit 30 Tagen im Minus. Die Bank gibt dir noch zwei Monate.', 'schlecht'); if (g.broke > 90) { g.over = true; note(g, 'Die Bank schließt die Reederei.', 'schlecht'); } } else g.broke = 0;
 }
@@ -261,5 +264,5 @@ function goals(g: Game) {
 }
 /** Schaufahrt oder Probefahrt, selbst geflogen: bringt Ruf und Eintrittsgeld */
 export const trialReady = (g: Game) => g.hour - g.lastTrial >= 24 * 21;
-export function finishTrial(g: Game, s: Ship, res: { ok: boolean; damage: number }) { g.lastTrial = g.hour; wear(s, Math.min(res.damage, s.cond - 5)); D.learn(g, s.captain, 2); if (res.ok) { const p = Math.round(6000 + g.rep * 320); pay(g, 'praemien', p); addRep(g, 3); erfahrung(g, 20); note(g, `Schaufahrt der ${s.design.name}: ${p.toLocaleString('de-DE')} Mark Eintritt und viel Beifall.`, 'gut'); } else note(g, `Die Schaufahrt der ${s.design.name} wurde abgebrochen.`); }
+export function finishTrial(g: Game, s: Ship, res: { ok: boolean; damage: number }) { g.lastTrial = g.hour; wear(s, Math.min(res.damage, s.cond - 5)); D.learn(g, s.captain, 2); if (res.ok) { const p = Math.round(6000 + g.rep * 320); pay(g, 'praemien', p); addRep(g, 3); erfahrung(g, 20); S.zaehle(g, 'selbst'); note(g, `Schaufahrt der ${s.design.name}: ${p.toLocaleString('de-DE')} Mark Eintritt und viel Beifall.`, 'gut'); } else note(g, `Die Schaufahrt der ${s.design.name} wurde abgebrochen.`); }
 export const tripEstimate = (g: Game, s: Ship, r: Route) => { let inc = 0, h = 0; for (let i = 1; i < r.stops.length; i++) for (const [a, b] of [[r.stops[i - 1], r.stops[i]], [r.stops[i], r.stops[i - 1]]]) { const sp = shipSpecs(s), hrs = dist(a, b) / Math.max(12, sp.cruise) * (has(g, 'nacht') ? 1 : 1.5) + PORTS[Math.max(1, portLevel(g, b))].turn, n = demand(g, a, b), k = Math.pow(r.price, -1.7), days = Math.max(1, hrs * 2 / 24); inc += legIncome(g, s, a, b, r.price, { pax: Math.min(s.design.pax, n.pax * k * days), mail: Math.min(s.design.mail, n.mail * k * days), freight: Math.min(s.design.freight, n.freight * k * days) }) - sp.burn * hrs * 210; h += hrs; } return inc / h * 24 * 30; };

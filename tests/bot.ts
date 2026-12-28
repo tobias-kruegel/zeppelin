@@ -2,6 +2,7 @@ import * as G from '../src/sim/game';
 import { balance, hallFits, specs, type Design } from '../src/sim/design';
 import { CITIES, CRISES, ENGINES, FRAMES, HALLS, SHAPES, CABINS, TECHS, PORTS } from '../src/sim/data';
 import * as D from '../src/sim/depth';
+import * as S from '../src/sim/spannung';
 import { answer, eventCtx, eventDef } from '../src/sim/events';
 import { BUILDINGS, MODULES, WORKS } from '../src/sim/extras';
 import { MASTERS, MEISTER_STUFEN, MEISTER_TECHNIK, SKILLS } from '../src/sim/baum';
@@ -12,6 +13,7 @@ export function bot(g: G.Game) {
   for (const c of g.crises.slice()) G.resolveCrisis(g, c.id, CRISES.find(d => d.id === c.def)!.options.findIndex(o => o.safe));
   if (g.x.event) { const d = eventDef(g.x.event.id), c = eventCtx(g), i = d.options.findIndex(o => !o.can || o.can(g, c)); answer(g, i); }
   if (g.hour % 24) return;
+  if (g.x.s.wahl) S.waehle(g, g.hour / 24 % g.x.s.wahl.length | 0); if (g.x.s.serie.n > 40 * Math.max(1, g.ships.length) || (S.einloesbar(g) && g.x.s.serie.lampen === 1)) S.einloesen(g); if (g.x.s.angebot) { S.rennenStarten(g); S.kapitaenFaehrt(g); S.rennenEnde(g); }
   const po = D.openPolicies(g)[0]; if (po) D.choosePolicy(g, po.id); for (const c of D.allCaptains(g)) while (c.picks) D.pickTalent(g, c.name, D.talentChoice(c)[0].id);
   if (G.patente(g)) { const m = MASTERS.find(m => !G.skillProblem(g, m.id)), s = SKILLS.filter(s => !G.skillProblem(g, s.id)).sort((a, b) => G.rang(g, b.id) - G.rang(g, a.id))[0]; const reif = MASTERS.some(m => { const f = G.meisterStand(g, m.branch); return f.technik >= MEISTER_TECHNIK && f.stufen >= MEISTER_STUFEN && !MASTERS.some(o => o.branch === m.branch && G.rang(g, o.id)); }); if (m) G.lernen(g, m.id); else if (s && !reif) G.lernen(g, s.id); }
   if (g.ships.length && g.x.crew.length < Math.ceil(g.ships.length / 3) && g.x.applicants.length && g.cash > 60e3) D.hireCaptain(g, g.x.applicants[0].name);
@@ -44,6 +46,6 @@ export const run = (g: G.Game, years: number, f = bot) => { const end = g.hour +
 /** Ein ganzes Spiel von 1900 bis 1955 */
 export function verlauf(seed: number) {
   const g = G.newGame(seed);
-  for (let y = 1900; y < 1955; y += 5) { run(g, 5); if (process.env.VERBOSE) process.stderr.write([seed, Math.round(G.yearOf(g)), 'Geld', Math.round(g.cash / 1e3) + 'k', 'Schiffe', g.ships.length, 'verloren', g.stats.lost, 'Ruf', Math.round(g.rep), 'Vertrauen', Math.round(g.x.trust), 'Technik', g.techs.length, 'Erfahrung', Math.round(g.x.xp), 'Stufe', G.stufe(g), 'frei', G.patente(g), 'Meister', Object.keys(g.x.skills).filter(k => k[0] === 'm').join(), 'Fahrten', g.stats.trips, 'Gäste', g.stats.pax, 'Ziele', g.goalsDone.length].join(' ') + '\n'); }
+  for (let y = 1900; y < 1955; y += 5) { run(g, 5); if (process.env.VERBOSE) process.stderr.write([seed, Math.round(G.yearOf(g)), 'Geld', Math.round(g.cash / 1e3) + 'k', 'Schiffe', g.ships.length, 'verloren', g.stats.lost, 'Ruf', Math.round(g.rep), 'Vertrauen', Math.round(g.x.trust), 'Technik', g.techs.length, 'Erfahrung', Math.round(g.x.xp), 'Stufe', G.stufe(g), 'frei', G.patente(g), 'Meister', Object.keys(g.x.skills).filter(k => k[0] === 'm').join(), 'Fahrten', g.stats.trips, 'Gäste', g.stats.pax, 'Ziele', g.goalsDone.length, 'Halbjahresziele', g.x.s.erfuellt, 'verfehlt', g.x.s.zaehl.verfehlt ?? 0, 'Rennen', g.x.s.zaehl.rennen ?? 0, 'Siege', g.x.s.siege, 'beste Serie', g.x.s.serie.best, 'Topf', Math.round(g.x.s.serie.topf)].join(' ') + '\n'); }
   return g;
 }
