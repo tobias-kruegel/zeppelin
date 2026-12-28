@@ -76,3 +76,17 @@ svg.chart{width:100%;height:auto;display:block}svg.chart text{font:400 13px Jost
 @media(max-width:1250px) and (min-width:861px){.p-technik .techcols{grid-template-columns:1fr 290px}.p-technik .part{order:0}.p-technik .part .stage{height:210px}.p-technik .tech b{font-size:14.5px}}
 .veil{z-index:4}
 img.leer{visibility:hidden}.shot,.stops figure{background:linear-gradient(#9fb4bf,#6d7f74)}
+
+/* Ereignisfenster links oben */
+#kino{--kw:clamp(300px,27vw,460px);position:fixed;left:16px;top:16px;width:var(--kw);z-index:5;border-radius:7px;overflow:hidden;background:#12222bf5;color:#fff;box-shadow:0 10px 34px #000a;border-top:4px solid #7f949d}#kino[hidden]{display:none}#kino[data-art=start]{border-color:#6fd0a0}#kino[data-art=gewitter]{border-color:#ffc36b}#kino[data-art=feuer]{border-color:#ff7a5c}
+#kino header{display:flex;align-items:center;gap:6px;height:52px;padding:0 6px 0 13px}#kino header div{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}#kino header b{font-size:17px;font-weight:600}#kino header span{font-size:14px;color:#c3d0d5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#kino button{flex:none;width:40px;height:40px;padding:0;display:grid;place-items:center;border:0;border-radius:5px;background:none;color:#dbe5e8}#kino button:hover{background:#ffffff1c}#kino svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#kino .bild{aspect-ratio:16/9;overflow:hidden;position:relative;background:#0b1419;display:grid;place-items:center;font-size:15px;color:#c3d0d5}#kino .bild img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#flight.mini{inset:auto;left:16px;top:72px;width:clamp(300px,27vw,460px);height:calc(clamp(300px,27vw,460px)*.5625);z-index:6;border-radius:0 0 7px 7px;overflow:hidden}#flight.mini #ffilm::before,#flight.mini #ffilm::after{display:none}.kino-an #fskip{display:none}#flight.mini #fcap{left:10px;right:10px;bottom:9px;font-size:14.5px;line-height:1.25}#flight.mini canvas{cursor:default}
+#kino.gross{left:auto;right:20px;top:14px;width:auto;border:0;background:none;box-shadow:none}#kino.gross header div,#kino.gross .bild{display:none}#kino.gross button{background:#10191fb0}
+.seite #kino{--kw:320px}.seite #flight.mini{width:320px;height:180px}.seite #flight.mini #fcap{display:none}
+@media(min-width:900px){.seite.kino-an .page>header{padding-left:max(360px,calc(50vw - 740px))}}
+.seite.kino-an .p-flotte .fleet{padding-top:166px}.p-flotte .body>button:only-child,.p-flotte>button{width:auto;align-self:start}.seite.kino-an .p-flotte>.body{padding-top:166px}
+@media(min-width:900px) and (max-width:1100px){.seite.kino-an .page>header{padding-left:290px}}
+.notes{top:16px;bottom:auto}.kino-an .notes{top:calc(82px + clamp(300px,27vw,460px)*.5625)}.kino-an.seite .notes{top:262px}
+@media(prefers-reduced-motion:no-preference){#kino{animation:in .2s ease-out}}
+@media(max-width:1100px){#kino,.seite #kino{--kw:250px}#flight.mini,.seite #flight.mini{width:250px;height:141px}.kino-an .notes{top:223px}}

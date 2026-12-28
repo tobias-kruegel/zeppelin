@@ -3,6 +3,7 @@ import * as G from '../src/sim/game';
 import { balance, hallFits, specs, type Design } from '../src/sim/design';
 import { CITIES, CRISES, ENGINES, FRAMES, HALLS, SHAPES, CABINS, TECHS, PORTS } from '../src/sim/data';
 import * as D from '../src/sim/depth';
+import { umfeld } from '../src/ui/umfeld';
 import { EVENTS, answer, eventCtx, eventDef } from '../src/sim/events';
 import { BUILDINGS, MODULES, TRAITS, WORKS } from '../src/sim/extras';
 const has = (g: G.Game, x: { req?: string }) => !x.req || g.techs.includes(x.req);
@@ -49,4 +50,13 @@ describe('Spielverlauf', () => {
   it('Blitzableiter und Helium senken die Brandgefahr, ein Brand liefert den Film', () => { const g = G.newGame(4); run(g, 4); const s = g.ships[0], a = D.fireRisk(g, s, 1); s.design = { ...s.design, mods: [] }; const o = D.fireRisk(g, s, 1); s.design = { ...s.design, mods: ['erdung'] }; expect(D.fireRisk(g, s, 1)).toBeLessThan(o * .4); expect(o).toBeLessThan(.3); expect(a).toBeLessThanOrEqual(o); s.design.gas = 'He'; expect(D.fireRisk(g, s, 1)).toBe(0); s.design.gas = 'H2'; g.crises = [{ id: 999, def: 'sturm', ship: s.id }]; s.status = 'fahrt'; const r = G.resolveCrisis(g, 999, 0, { damage: 40, hours: 1, ok: false, fire: true }); expect(r.lost && r.fire).toBe(true); expect(g.x.film!.saved).toBeLessThan(g.x.film!.people); expect(g.x.later.some(l => l.id === 'untersuchung')).toBe(true); });
   it('alte Spielstände werden angehoben', () => { const g: any = G.newGame(5); run(g, 3); delete g.x; g.v = 1; for (const r of g.rivals) { delete r.rel; delete r.war; delete r.pact; } for (const s of g.ships) { const { name, skill, wage } = s.captain; s.captain = { name, skill, wage }; } const h = G.migrate(JSON.parse(JSON.stringify(g))); run(h, 2); expect(h.ships[0].captain.traits.length).toBeGreaterThan(0); expect(Number.isFinite(h.cash)).toBe(true); });
   it('Umsteiger, Hafenanlagen, Lager und Rivalen wirken', () => { const g = G.newGame(6); g.cash = 5e6; for (const c of ['stu', 'mue', 'zue']) g.ports[c] = { level: 2, next: 0, ready: 0 }; const r = G.createRoute(g, ['fri', 'stu']) as G.Route, q = G.createRoute(g, ['fri', 'mue']) as G.Route; run(g, 1, h => { h.crises = []; if (h.hour % 24 === 0 && !h.halls[0].job && !h.ships.length) G.orderShip(h, 1, G.starterDesign(h)); if (h.ships[0]) h.ships[0].route = q.id; }); expect(D.transfers(g, r, 'fri', 'stu')).toBe(0); const n = G.demand(g, 'fri', 'stu').pax; expect(D.addBuilding(g, 'fri', 'gasthalle')).toBe(null); g.x.build.fri[0].ready = 0; expect(D.transfers(g, r, 'fri', 'stu')).toBeGreaterThan(0); expect(G.demand(g, 'fri', 'stu').pax).toBeGreaterThan(n); const k = D.use(g, 'benzin', 5); expect(D.trade(g, 'benzin', 10)).toBe(null); expect(k).toBeGreaterThan(0); expect(D.use(g, 'benzin', 5)).toBe(0); g.rivals[0].links = [['par', 'lon'], ['par', 'ams']]; g.rivals[0].rel = 20; expect(D.pact(g, 'midi')).toBe(null); expect(D.rivalMay(g, g.rivals[0], 'par', 'stu')).toBe(false); expect(TRAITS.length).toBeGreaterThan(8); });
+  it('Ereignisse melden sich für das kleine Fenster', () => { const g = G.newGame(8); const arten = new Set<string>(); run(g, 4, h => { bot(h); for (const s of h.x.szenen.splice(0)) { arten.add(s.art); expect(Math.abs(s.p[1])).toBeLessThan(90); if (s.art !== 'bild') expect(s.name && s.L && s.D && s.tag).toBeTruthy(); } }); expect(arten).toContain('start'); expect(arten).toContain('bild'); expect(arten).toContain('gewitter'); });
+});
+describe('Umgebung', () => {
+  const b = (r: number, g: number, b: number, min: number, max: number) => () => ({ r, g, b, e: max, min, max });
+  it('erkennt Meer, Küste, Gebirge, Wüste, Schnee und Stadt', () => {
+    expect(umfeld([3, 56], b(20, 40, 70, 0, 0), () => false)).toMatchObject({ land: 'meer', ort: 'Nordsee', stadt: null }); expect(umfeld([11, 47.1], b(60, 65, 40, 38, 138), () => true)).toMatchObject({ land: 'berge', ort: 'Alpen, bei Innsbruck' });
+    expect(umfeld([20, 25], b(197, 173, 135, 20, 30), () => true)).toMatchObject({ land: 'flach', klima: 'wueste' }); expect(umfeld([100, 68], b(200, 205, 206, 10, 40), () => true).klima).toBe('schnee'); expect(umfeld([2.4, 48.8], b(65, 68, 39, 2, 5), () => true)).toMatchObject({ land: 'flach', stadt: 'par', ort: 'bei Paris' });
+    expect(umfeld([-1, 50.6], b(50, 60, 30, 2, 8), p => p[1] > 50.6).land).toBe('kueste');
+  });
 });

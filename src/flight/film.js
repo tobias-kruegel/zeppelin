@@ -50,7 +50,7 @@ export const LENGTH=36;
 /** c: Zugriff auf die Flugszene. f: Angaben zum Unglück. Liefert step(dt), done und Untertitel. */
 export function createFilm(c,f){
  const{sc,ship,S,U,cam,hgt,cells,flash,bolt,smoke,calm}=c,D=ship.userData,L=D.L,R=D.R,sz=L/200,fire=ignite(ship),B=fire.B,rn=rng(L*7+3|0);
- const X0=S.x,Z0=S.z,g0=hgt(X0,Z0),H=Math.max(300,L*1.7),IMP=22.4,HIT=6.2;let t=0,shot=-1,cut=true,fl=[2.1,3.6,4.9],boom=0,emit=0;S.yaw=.4;const fwd=V(Math.cos(S.yaw),0,-Math.sin(S.yaw)),side=V(Math.sin(S.yaw),0,Math.cos(S.yaw));
+ const X0=S.x,Z0=S.z,g0=hgt(X0,Z0),H=Math.max(300,L*1.7),IMP=22.4,HIT=6.2;let t=0,shot=-1,cut=true,fl=[2.1,3.6,4.9],boom=0,emit=0;S.yaw=f.yaw??.4;const fwd=V(Math.cos(S.yaw),0,-Math.sin(S.yaw)),side=V(Math.sin(S.yaw),0,Math.cos(S.yaw));
  const path=t=>{const v=t<HIT?24:24*Math.exp(-(t-HIT)*.1);const s=t<HIT?24*t:24*HIT+240*(1-Math.exp(-(Math.min(t,IMP)-HIT)*.1))+(t>IMP?14*(1-Math.exp(-(t-IMP)*.9)):0);const x=X0+fwd.x*s,z=Z0+fwd.z*s;const pit=t<HIT?.02*Math.sin(t*.9):t<IMP?.02+.52*ss(t,HIT+1.5,17.5)-.08*ss(t,18,IMP):.46*(1-ss(t,IMP,IMP+4.2));const G=Math.max(g0,hgt(x,z));
   const end=G+R*.86;let y;const k=clamp((t-HIT-1.5)/(IMP-HIT-1.5),0,1),hit=end+Math.sin(.46)*L*.46;if(t<IMP)y=g0+H+(hit-g0-H)*(k*k*(1.75-.75*k))+Math.sin(t*.7)*2*(1-k);else y=end+Math.sin(pit)*L*.46*(1-ss(t,IMP,IMP+4.2)*.1);return{x,y,z,pit,G,v}};
  const wp=(x,y,z)=>V(x,y,z).applyMatrix4(ship.matrixWorld),sp=[],shake=V();
@@ -61,7 +61,7 @@ export function createFilm(c,f){
   {t:12.6,f:46,go(k){const p=path(16);cam.position.set(p.x,0,p.z).addScaledVector(fwd,L*.72).addScaledVector(side,L*.62);cam.position.y=path(14.5).y-L*.42;return wp(0,0,0)}},
   {t:17,f:42,go(k){const p=path(IMP);cam.position.set(p.x,0,p.z).addScaledVector(fwd,L*.5).addScaledVector(side,L*1.25);cam.position.y=Math.max(p.G,hgt(cam.position.x,cam.position.z))+34;return wp(-L*.06,-R*.3,0).add(V(0,L*.05,0))}},
   {t:26.6,f:40,go(k){const p=path(IMP+9),a=.72+k*.6,r=L*(1.15+k*.75);cam.position.set(p.x+Math.cos(a)*r,p.G+L*(.32+k*.62),p.z+Math.sin(a)*r);return V(p.x,p.G+L*.2,p.z)}}];
- const text=t=>t<4.6?`Die ${f.name} im Gewitter bei ${f.place}`:t<HIT+.4?'':t<11.8?(f.cause==='kabel'?'Ein Funke entzündet den Wasserstoff.':'Ein Blitz schlägt in das Heck ein. Der Wasserstoff brennt.'):t<17?'Das Heck sinkt. Die Besatzung wirft allen Ballast ab.':t<27.4?'':`Von ${f.people} Menschen an Bord überleben ${f.saved}.`;
+ const text=t=>t<4.6?`Die ${f.name} im Gewitter, ${f.place}`:t<HIT+.4?'':t<11.8?(f.cause==='kabel'?'Ein Funke entzündet den Wasserstoff.':'Ein Blitz schlägt in das Heck ein. Der Wasserstoff brennt.'):t<17?'Das Heck sinkt. Die Besatzung wirft allen Ballast ab.':t<27.4?'':`Von ${f.people} Menschen an Bord überleben ${f.saved}.`;
  const o={get t(){return t},fire,get cut(){const x=cut;cut=false;return x},get text(){return text(t)},get dark(){return Math.max(1-ss(t,0,1),ss(t,LENGTH-2.2,LENGTH-.3))},get done(){return t>=LENGTH},boom:()=>{const b=boom;boom=0;return b},
   step(dt){t+=dt;const p=path(t);S.x=p.x;S.y=p.y;S.z=p.z;S.pitch=p.pit;S.v=p.v;S.roll=(t<HIT?.03:.05)*Math.sin(t*.8)*(1-ss(t,IMP-1,IMP+2));S.thr=t<HIT+2?.8:0;S.rud=.2*Math.sin(t);c.place(dt);B.shipI.value.copy(ship.matrixWorld).invert();B.bT.value=t;
    // Blitze ringsum, dann der Einschlag
@@ -77,5 +77,5 @@ export function createFilm(c,f){
    smoke.step(dt,p.G+1);
    let i=cams.length-1;while(cams[i].t>t)i--;if(i!==shot){shot=i;cut=true}const K=cams[i],e=(cams[i+1]?.t??LENGTH)-K.t,look=K.go((t-K.t)/e,p);cam.position.y=Math.max(cam.position.y,hgt(cam.position.x,cam.position.z)+3);
    const hitS=(o.hit?Math.exp(-(t-HIT)*2.2)*.5:0)+(o.down?Math.exp(-(t-IMP)*1.3)*1.4:0),am=(calm()?.12:1)*(.05+hitS)*L*.006;shake.set(Math.sin(t*23.1)+Math.sin(t*3.1)*.6,Math.sin(t*27.7+1)+Math.sin(t*2.3)*.6,Math.sin(t*21.3+2)).multiplyScalar(am);look.add(shake);
-   cam.fov=K.f*(innerWidth<innerHeight?1.5:1);cam.near=.5;cam.up.set(0,1,0);cam.lookAt(look);cam.updateProjectionMatrix();cam.updateMatrixWorld(true)},
+   cam.fov=K.f*(c.hoch()?1.5:1);cam.near=.5;cam.up.set(0,1,0);cam.lookAt(look);cam.updateProjectionMatrix();cam.updateMatrixWorld(true)},
   end(){U.fireI.value=0;smoke.clear();ship.remove(fire.bone);fire.bone.geometry.dispose();fire.bone.material.dispose()}};return o}

@@ -1,3 +1,4 @@
+import { engineOf } from './design';
 // Die tieferen Spielebenen: Kapitäne, Ausstattung, Hafenanlagen, Gunst, Rohstoffe, Werke, Konjunktur, Vertrauen, Rivalen, Umsteiger, Leitlinien
 import { CAPTAINS, HOME, RIVALS, city } from './data';
 import { BUILDINGS, ECON, GOODS, MODULES, POLICIES, SLOTS, TALENTS, TRAITS, WORKS, type Good } from './extras';
@@ -6,13 +7,17 @@ import * as G from './game';
 import type { Captain, Game, Rival, Route, Ship } from './game';
 const { clamp } = { clamp: (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)) };
 export interface Wish { id: number; city: string; kind: 'linie' | 'gaeste' | 'anlage' | 'fracht'; to?: string; build?: string; need: number; got: number; until: number; favor: number; pay: number }
-export interface Film { name: string; L: number; D: number; shape: string; engines: number; kw: number; tag: string; land: 'berge' | 'huegel' | 'meer'; hour: number; people: number; saved: number; place: string; cause: string }
+export interface Film { name: string; L: number; D: number; shape: string; engines: number; kw: number; tag: string; land: 'berge' | 'huegel' | 'meer'; hour: number; people: number; saved: number; place: string; cause: string; p: [number, number] }
+/** Ein Ereignis für das kleine Fenster: Film (start, gewitter, feuer) am Ort p oder ein Bild */
+export interface Szene extends Partial<Film> { art: 'start' | 'gewitter' | 'feuer' | 'bild'; p: [number, number]; titel?: string; text?: string; bild?: string; leise?: boolean }
+export const zeigen = (g: Game, s: Szene) => { g.x.szenen.push(s); if (g.x.szenen.length > 6) g.x.szenen.shift(); };
+export const bauart = (g: Game, s: Ship) => ({ name: s.design.name, L: s.design.L, D: s.design.D, shape: s.design.shape, engines: s.design.engines, kw: engineOf(s.design).kw, tag: 'LZ ' + (Math.max(0, g.used.indexOf(s.design.name)) + 1), hour: clamp(g.hour % 24, 8, 18.4) });
 export interface Depth {
   policies: string[]; crew: Captain[]; applicants: Captain[]; favor: Record<string, number>; build: Record<string, { id: string; ready: number }[]>; wishes: Wish[];
   price: Record<Good, number>; stock: Record<Good, number>; works: Record<string, number>; econ: { level: number; until: number }; trust: number; race: Record<string, number>; transfers: number;
-  event: { id: string; ship?: number; rival?: string; city?: string } | null; later: { h: number; id: string; ship?: number; rival?: string; city?: string }[]; flags: Record<string, number>; nextEvent: number; film: Film | null;
+  event: { id: string; ship?: number; rival?: string; city?: string } | null; later: { h: number; id: string; ship?: number; rival?: string; city?: string }[]; flags: Record<string, number>; nextEvent: number; film: Film | null; szenen: Szene[];
 }
-export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { alu: 1, stoff: 1, benzin: 1, gas: 1, helium: 1.1 }, stock: { alu: 0, stoff: 0, benzin: 0, gas: 0, helium: 0 }, works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null });
+export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { alu: 1, stoff: 1, benzin: 1, gas: 1, helium: 1.1 }, stock: { alu: 0, stoff: 0, benzin: 0, gas: 0, helium: 0 }, works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null, szenen: [] });
 export const pol = (g: Game, id: string) => g.x.policies.includes(id);
 export const openPolicies = (g: Game) => { for (let e = 0; e <= g.epoch; e++) if (!POLICIES.some(p => p.epoch === e && pol(g, p.id))) return POLICIES.filter(p => p.epoch === e); return []; };
 export function choosePolicy(g: Game, id: string) { if (!openPolicies(g).some(p => p.id === id)) return 'Diese Leitlinie steht jetzt nicht zur Wahl.'; g.x.policies.push(id); G.note(g, `Neue Leitlinie: ${POLICIES.find(p => p.id === id)!.name}.`, 'gut'); return null; }
