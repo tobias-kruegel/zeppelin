@@ -26,7 +26,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 - `src/ui/`: Karte, Fenster, Konstruktionsbüro und Umbau (`entwurf.ts`), Ereignisfenster (`kino.ts`) und die Bestimmung der Umgebung (`umfeld.ts`)
 - `src/ui/teile.ts`: Tabs und Blätterleiste, mit denen jede Seite ohne Rollen auskommt
 - `src/hangar/`: Werfthalle in 3D
-- `src/studio/`: 3D-Modelle der Bauteile für den Technikbaum
+- `src/studio/`: 3D-Ansicht ganzer Schiffe und Modelle der Bauteile für die Bildwerkstatt
 - `src/flight/`: Flugszene mit Aufträgen, Führergondel und den Filmen für das Ereignisfenster (`film.js`, `szenen.js`)
 - `werkstatt/` und `bilder.html`: Bildwerkstatt, berechnet die Bilder in `src/assets/bilder/`. Neu rechnen bei laufendem `npm run dev`: `node scripts/bilder.mjs ware_` (Namensmuster, ohne Angabe alle)
 - `scripts/grenzen.mjs`: baut die Staatsgrenzen um 1900 (`src/assets/grenzen1900.json`) und prüft sie an 76 Städtepaaren
