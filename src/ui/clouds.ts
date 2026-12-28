@@ -14,8 +14,8 @@ float cov(vec2 gk,vec2 w){float a=f(gk*.16+w*.16,5),b=f(gk*.55+w*.5+a*2.2,6);ret
 float dn(vec2 g,out float core){float k=max(.25,cos(radians(g.y)));vec2 gk=pl(g),w=vec2(-t*.022,t*.004);float C=cell(g,core);float base=cov(gk,w)*mix(.62,.42,near);float bi=bil(gk*mix(1.5,3.4,near)+w*2.),b2=bil(gk*mix(6.,12.,near)+w*4.+bi);float d=base*smoothstep(.35,.95,base*.7+bi*.62)*(.72+.4*b2);d=max(d,C);return clamp(d,0.,2.);}
 void main(){vec2 g=geo(gl_FragCoord.xy,v,s);float px=degrees(1./v.z);float k=max(.25,cos(radians(g.y)));float c,c2,c3;float d=dn(g,c);float e=mix(.10,.035,near);float dl=dn(g+vec2(-e/k,e),c2);float sh=dn(g+vec2(-e*2.6/k,e*2.6),c3);
  float li=clamp(.74+(d-dl)*mix(1.4,2.5,smoothstep(.1,.6,c)),.2,1.25);vec3 col=mix(vec3(.60,.66,.75),vec3(1.,.985,.96),li);col*=mix(vec3(1.),vec3(.40,.44,.53),smoothstep(.1,.7,c));col=mix(col,vec3(.86,.88,.93)*li,smoothstep(.86,1.15,d)*.75*smoothstep(.2,.7,c));
- float fl=0.;for(int i=0;i<ns;i++){vec4 q=sf[i];if(q.z>0.){vec2 z=vec2(mod(g.x-q.x+540.,360.)-180.,g.y-q.y)*vec2(k,1.);fl+=q.z*exp(-dot(z,z)/(q.w*q.w));}}
- float a=smoothstep(.04,.62,d)*mix(.92,.97,c);col+=vec3(.75,.82,1.)*fl*1.5*(.35+d);col=min(col,vec3(1.35));float sa=smoothstep(.10,.8,sh)*.40*(1.-a);
+ col*=mix(vec3(.985,.965,.915),vec3(1.),smoothstep(.1,.5,c));float fl=0.;for(int i=0;i<ns;i++){vec4 q=sf[i];if(q.z>0.){vec2 z=vec2(mod(g.x-q.x+540.,360.)-180.,g.y-q.y)*vec2(k,1.);fl+=q.z*exp(-dot(z,z)/(q.w*q.w));}}
+ float a=smoothstep(.04,.62,d)*mix(.66,.95,smoothstep(0.,.5,c));col+=vec3(.75,.82,1.)*fl*1.5*(.35+d);col=min(col,vec3(1.35));float sa=smoothstep(.10,.8,sh)*.26*(1.-a);
  float rain=smoothstep(.45,1.,c)*(1.-a)*.35;float al=a+(1.-a)*(1.-(1.-sa)*(1.-rain));vec3 rgb=col*a+vec3(.02,.035,.06)*(al-a);rgb+=vec3(.5,.6,1.)*fl*.25*(1.-a);o=vec4(min(rgb,vec3(1.)),min(1.,al));}`;
 export interface CloudStorm { id: number; lon: number; lat: number; r: number; power: number; /** 0 unsichtbar, 1 voll ausgebildet */ a: number; /** 0 nur Wolke, 1 gemeldet mit Blitzen */ rep: number }
 export function createClouds() {

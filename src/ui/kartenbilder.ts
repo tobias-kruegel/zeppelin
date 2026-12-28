@@ -1,0 +1,23 @@
+// Fertig gerechnete Bilder für die Karte (scripts/karte.mjs). Zwei Bögen enthalten alles in klein und sind sofort da.
+// Kommt die Karte näher heran, holt sie für die sichtbaren Städte die große Aufnahme nach.
+import bogenS from '../assets/karte/bogen_s.webp';
+import bogenD from '../assets/karte/bogen_d.webp';
+import BOGEN from '../assets/karte/bogen.json';
+const GROSS = import.meta.glob('../assets/karte/[shl]_*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+type Bild = HTMLCanvasElement;
+const klein = new Map<string, Bild>(), halb = new Map<string, Bild>(), gross = new Map<string, Bild | null>(), fertig = new Map<string, Bild>(); let warten = 2, neu = () => {};
+/** Wird gerufen, sobald die Bögen geladen sind */
+export const bildDa = (f: () => void) => { neu = f; };
+/** Zahl der Bilder, die noch unterwegs sind */
+export const offen = () => warten;
+const canvas = (n: number, f: (x: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; f(x); return c; };
+const lade = async (u: string) => { const i = new Image(); i.src = u; await i.decode(); return i; };
+for (const [u, b] of [[bogenS, BOGEN.s], [bogenD, BOGEN.d]] as const) lade(u).then(i => { b.namen.forEach((n, k) => klein.set(n, canvas(b.z, x => x.drawImage(i, k % b.sp * b.z, Math.floor(k / b.sp) * b.z, b.z, b.z, 0, 0, b.z, b.z)))); }).catch(() => console.warn('Kartenbilder fehlen')).finally(() => { warten--; neu(); });
+/** Ein Bild in passender Größe. px: Kantenlänge auf dem Schirm */
+const hol = (n: string, px: number): Bild | null => { const k = klein.get(n) ?? null; if (px <= 300 || !k) return k; const g = gross.get(n); if (g) return g; if (g === undefined) { gross.set(n, null); warten++; lade(GROSS[`../assets/karte/${n.replace(':', '_')}.webp`]).then(i => { gross.set(n, canvas(i.naturalWidth, x => x.drawImage(i, 0, 0))); }).catch(() => {}).finally(() => { warten--; }); } return k; };
+/** Stadt mit dem eigenen Lufthafen (0 = keiner) */
+export const sprite = (id: string, lvl: number, px: number): Bild | null => { const s = hol('s:' + id, px); if (!s || !lvl) return s; const h = hol('h:' + lvl, px); if (!h) return s; const key = `${id}${lvl}|${s.width}|${h.width}`; let f = fertig.get(key); if (!f) fertig.set(key, f = canvas(s.width, x => { x.drawImage(s, 0, 0); x.drawImage(h, 0, 0, s.width, s.width); })); return f; };
+/** Luftschiff von oben, Bug nach rechts */
+export const shipSprite = () => klein.get('l:schiff') ?? null;
+/** Dörfer, Wälder, Schiffe. art: "name" oder "name:stil", v: Spielart */
+export const deko = (art: string, v: number, px: number): Bild | null => { const n = `d:${art}|${v}`, k = klein.get(n) ?? null; if (!k || px > 100) return k; let h = halb.get(n); if (!h) halb.set(n, h = canvas(k.width / 2, x => x.drawImage(k, 0, 0, k.width / 2, k.width / 2))); return h; };

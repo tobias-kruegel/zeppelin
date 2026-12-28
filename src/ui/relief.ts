@@ -18,10 +18,13 @@ vec2 uv(vec2 g){return vec2(g.x/360.+.5,.5-g.y/180.);}
 bool wet(vec3 c){return (c.r<.045&&c.g<.07)||c.b>c.r*1.25&&c.b>c.g*1.02&&c.r<.35;}
 float E(vec2 g){return cub(ele,uv(g)).r;}
 vec3 vor(vec2 p){vec2 i=floor(p),q=fract(p);float a=9.,b=9.;vec2 id=i;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 e=vec2(x,y);vec2 r=e+vec2(h(i+e),h(i+e+71.))*.8+.1-q;float d=max(abs(r.x*1.1+r.y*.25),abs(r.y-r.x*.2));if(d<a){b=a;a=d;id=i+e;}else if(d<b)b=d;}return vec3(b-a,h(id+5.),h(id+13.));}
+// Farben wie auf einer alten Reliefkarte: gedeckt, warm, mit weichem Licht. Zeichnung und Schatten bleiben erhalten
+vec3 alt(vec3 c){c=max(c,0.);float l=dot(c,vec3(.3,.55,.15));c=mix(vec3(l),c,.46);c=.265+.68*pow(c,vec3(.82));return min(c*vec3(1.045,1.,.865),vec3(.93,.91,.85));}
+vec3 altSee(vec3 c){float l=dot(c,vec3(.3,.55,.15));c=mix(vec3(l),c,.30);return vec3(.335,.425,.435)+c*vec3(.80,.72,.62);}
 void main(){vec2 g=geo(gl_FragCoord.xy,v,s.xy);float px=degrees(1./v.z),kx=max(.25,cos(radians(g.y)));vec2 gk=pl(g);int c=int(clamp(log2(.5/px)+2.,3.,9.));
  float lv=max(0.,log2(px*4096./360.));vec3 C=lv>.5?textureLod(col,uv(g),lv).rgb:cub(col,uv(g)).rgb;C=max(C,0.);float zo=smoothstep(.09,.012,px);
  if(s.z<.5){ // Meer: Tiefe aus der Farbe, dazu Dünung und Glanz
-  if(!wet(C))C=vec3(.09,.25,.42);C=max(C,vec3(.03,.105,.185));float sh=smoothstep(.10,.42,C.g);vec3 d=mix(vec3(.012,.050,.105),vec3(.05,.21,.29),sh)+ (C-vec3(.03,.10,.22))*.35;float w=f(gk*.7,5),w2=f(gk*vec2(7.,11.)+w*2.,5);d*=.86+.3*w;d+=vec3(.012,.018,.02)*(w2-.45)*zo;float r=f(gk*vec2(38.,60.)+w2*3.,4);d+=vec3(.05,.06,.065)*pow(r,3.)*zo*.7;d=mix(d,vec3(.72,.80,.86),smoothstep(76.,82.,abs(g.y)+3.*w));o=vec4(d,1);return;}
+  if(!wet(C))C=vec3(.09,.25,.42);C=max(C,vec3(.03,.105,.185));float sh=smoothstep(.10,.42,C.g);vec3 d=mix(vec3(.012,.050,.105),vec3(.05,.21,.29),sh)+ (C-vec3(.03,.10,.22))*.35;float w=f(gk*.7,5),w2=f(gk*vec2(7.,11.)+w*2.,5);d*=.86+.3*w;d+=vec3(.012,.018,.02)*(w2-.45)*zo;float r=f(gk*vec2(38.,60.)+w2*3.,4);d+=vec3(.05,.06,.065)*pow(r,3.)*zo*.7;d=mix(d,vec3(.72,.80,.86),smoothstep(76.,82.,abs(g.y)+3.*w));o=vec4(altSee(d),1);return;}
  if(wet(C)){vec3 q=vec3(0);float m=0.;for(int i=0;i<16;i++){float a=float(i)*2.4,r=(.10+.045*float(i));vec3 t=textureLod(col,uv(g+vec2(cos(a)/kx,sin(a))*r),0.).rgb;if(!wet(t)){float k=1./(r*r);q+=t*k;m+=k;}}C=m>0.?q/m:vec3(.30,.34,.20);}
  float e0=E(g),st=.09;float ex=E(g+vec2(st/kx,0))-E(g-vec2(st/kx,0)),ey=E(g+vec2(0,st))-E(g-vec2(0,st));vec2 dz=vec2(ex,ey);float ro=clamp(length(dz)*5.+smoothstep(.12,.5,e0)*.65,0.,1.);
  float ee=max(px*1.3,.0035);vec2 F=vec2(3.1,3.1);float A=ro*.27+.016;
@@ -39,7 +42,7 @@ void main(){vec2 g=geo(gl_FragCoord.xy,v,s.xy);float px=degrees(1./v.z),kx=max(.
  float fk=gr*(1.-ro*.85)*(1.-fo);C=mix(C,mix(C,fd,.42),fk*zo);C=mix(C,mix(C,dark*(.8+.5*wf),.58),fo*mix(.45,.92,zo));C*=.90+.22*wf*zo;
  // Fels und Schnee der hohen Lagen
  float hi=smoothstep(.20,.42,e0+z*.35-.02)*ro;C=mix(C,mix(vec3(.36,.33,.29),vec3(.52,.49,.44),f(gk*30.,4)),hi*.62*(1.-snow));float sn=smoothstep(.37-.0035*max(0.,abs(g.y)-46.),.53,e0+z*.55+.05*(wo-.5))*smoothstep(28.,38.,abs(g.y)+e0*22.);C=mix(C,vec3(.93,.95,.98),max(sn*.95,snow*.5));
- C*=(mix(.46,1.,smoothstep(0.,1.,clamp(li*1.02,0.,1.)))*sha+min(max(li-1.,0.),.8)*.62*sha)*ao;C+=vec3(.012,.018,.028)*(1.-sha*clamp(li,0.,1.));C=mix(C*vec3(.80,.90,1.16),C,mix(.35,1.,sha*clamp(li,0.,1.)));C+=vec3(.008,.014,.026);o=vec4(C,1);}`;
+ C*=(mix(.46,1.,smoothstep(0.,1.,clamp(li*1.02,0.,1.)))*sha+min(max(li-1.,0.),.8)*.62*sha)*ao;C+=vec3(.012,.018,.028)*(1.-sha*clamp(li,0.,1.));C=mix(C*vec3(.80,.90,1.16),C,mix(.35,1.,sha*clamp(li,0.,1.)));C+=vec3(.008,.014,.026);o=vec4(alt(C),1);}`;
 const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 export function program(cv: HTMLCanvasElement, FS: string, alpha: boolean) {
   const gl = cv.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false, alpha, premultipliedAlpha: true }); if (!gl) return null; const p = gl.createProgram()!; const sh = (t: number, s: string) => { const x = gl.createShader(t)!; gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(x)); gl.attachShader(p, x); };
