@@ -107,9 +107,11 @@ export function legProblem(g: Game, s: Ship, a: string, b: string): string | nul
   for (const c of [a, b]) { const l = portLevel(g, c); if (!l) return `${city(c).name} hat keinen Landeplatz.`; if (sp.V > PORTS[l].maxV) return `${city(c).name}: ${PORTS[l].name} ist zu klein für dieses Schiff.`; } return null;
 }
 export function createRoute(g: Game, stops: string[]): Route | string { if (stops.length < 2) return 'Eine Linie braucht mindestens zwei Orte.'; for (let i = 0; i < stops.length; i++) { if (!portLevel(g, stops[i])) return `${city(stops[i]).name} hat noch keinen Landeplatz.`; if (i && stops[i] === stops[i - 1]) return 'Zweimal derselbe Ort hintereinander geht nicht.'; } const r: Route = { id: g.nid++, name: stops.map(s => city(s).name).join(' – '), stops: [...stops], price: 1, wait: {}, earned: 0, trips: 0 }; g.routes.push(r); for (const v of g.rivals) if (!v.owned && v.links.some(l => stops.some((c, i) => i > 0 && l.includes(c) && l.includes(stops[i - 1])))) v.rel -= 9; return r; }
+/** Warum ein Schiff eine Linie nicht fahren kann, sonst null */
+export function routeProblem(g: Game, s: Ship, r: Route): string | null { if (H.frachter(s) && !has(g, 'fracht')) return `Die ${s.design.name} trägt nur Fracht. Auf Linien gibt es die erst mit der Technik „${tech('fracht').name}“, bis dahin fährt sie Frachtaufträge.`; for (let i = 1; i < r.stops.length; i++) { const p = legProblem(g, s, r.stops[i - 1], r.stops[i]); if (p) return p; } return null; }
 export function assign(g: Game, s: Ship, routeId: number | null): string | null {
-  if (routeId == null) { s.route = null; return null; } const r = g.routes.find(x => x.id === routeId)!; if (H.frachter(s) && !has(g, 'fracht')) return `Die ${s.design.name} trägt nur Fracht. Auf Linien gibt es die erst mit der Technik „${tech('fracht').name}“, bis dahin fährt sie Frachtaufträge.`;
-  for (let i = 1; i < r.stops.length; i++) { const p = legProblem(g, s, r.stops[i - 1], r.stops[i]); if (p) return p; }
+  if (routeId == null) { s.route = null; return null; } const r = g.routes.find(x => x.id === routeId)!;
+  const p = routeProblem(g, s, r); if (p) return p;
   s.route = routeId; s.leg = 0; s.dir = 1; return null;
 }
 export function removeRoute(g: Game, id: number) { g.routes = g.routes.filter(r => r.id !== id); for (const s of g.ships) if (s.route === id) s.route = null; }
