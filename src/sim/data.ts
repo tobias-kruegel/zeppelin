@@ -172,5 +172,7 @@ export const CRISES: CrisisDef[] = [
 export const RIVALS = [
   { id: 'midi', name: 'Aéronefs du Midi', home: 'par', color: '#c9a227', from: 1908 }, { id: 'albion', name: 'Albion Airship Company', home: 'lon', color: '#5f8f4e', from: 1916 }, { id: 'hudson', name: 'Hudson Sky Line', home: 'ney', color: '#a85a8c', from: 1922 },
 ];
+/** Alter beim Eintritt, passend zur Aufnahme des Porträts, in der Reihenfolge von CAPTAINS */
+export const EINTRITT = [52, 28, 28, 53, 52, 36, 52, 54, 45, 42, 38, 28, 49, 46, 44, 44, 48, 55, 47, 37, 54, 28, 47, 44];
 export const CAPTAINS = ['Anton Brandt', 'Clara Hohenegg', 'Emil Rautner', 'Friederike Lohse', 'Gustav Petersen', 'Hanna Wiesinger', 'Ignaz Moosbrugger', 'Johanna Terbrügge', 'Karl Oswald', 'Luise Achterberg', 'Matthias Sonnleitner', 'Nora Falkenried', 'Otto Zangerl', 'Paula Grünwald', 'Quirin Haller', 'Rosa Steinhauer', 'Sepp Unterberger', 'Therese Vogt', 'Ulrich Danner', 'Viktoria Reiff', 'Wilhelm Kästner', 'Yvonne Marbach', 'Zacharias Thoma', 'Elsa Brühl'];
 export const SHIP_NAMES = ['Bodensee', 'Schwaben', 'Aurora', 'Nordstern', 'Silbermöwe', 'Alpenglühen', 'Hansa', 'Meridian', 'Morgenröte', 'Albatros', 'Polaris', 'Windsbraut', 'Fernweh', 'Atlantis', 'Kosmos', 'Himmelsbote', 'Sturmvogel', 'Lichtenstein', 'Wega', 'Horizont'];

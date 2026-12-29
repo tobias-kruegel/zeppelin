@@ -11,5 +11,5 @@ addEventListener('load', e => { const i = e.target as HTMLElement; if (i?.tagNam
 export const pic = (n: string) => ALL[`../assets/bilder/${n}.webp`] ?? '';
 export const img = (n: string, c = 'ph') => { const u = pic(n); return u ? `<img class="${c}" data-n="${n}" src="${u}" alt="" loading="lazy" decoding="async">` : ''; };
 const first = CAPTAINS.map(c => c.split(' ')[0]);
-/** Porträt nach Vorname, ab 50 Jahren die ältere Aufnahme */
-export const face = (name: string, age: number) => img(`kopf_${Math.max(0, first.indexOf(name.split(' ')[0]))}_${age >= 50 ? 1 : 0}`, 'face');
+/** Porträt nach Vorname: ausgebesserte historische Aufnahme, Herkunft in THIRD_PARTY.md */
+export const face = (name: string) => img(`kopf_${Math.max(0, first.indexOf(name.split(' ')[0]))}`, 'face');

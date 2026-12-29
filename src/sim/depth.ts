@@ -1,6 +1,6 @@
 import { engineOf } from './design';
 // Die tieferen Spielebenen: Kapitäne, Ausstattung, Hafenanlagen, Gunst, Rohstoffe, Werke, Konjunktur, Vertrauen, Rivalen, Umsteiger, Leitlinien
-import { CAPTAINS, HOME, RIVALS, city } from './data';
+import { CAPTAINS, EINTRITT, HOME, RIVALS, city } from './data';
 import { BUILDINGS, ECON, GOODS, MODULES, POLICIES, SLOTS, TALENTS, TRAITS, WORKS, type Good } from './extras';
 import { specs } from './design';
 import * as G from './game';
@@ -10,7 +10,7 @@ const { clamp } = { clamp: (v: number, a: number, b: number) => Math.min(b, Math
 export interface Wish { id: number; city: string; kind: 'linie' | 'gaeste' | 'anlage' | 'fracht'; to?: string; build?: string; need: number; got: number; until: number; favor: number; pay: number }
 export interface Film { name: string; L: number; D: number; shape: string; engines: number; kw: number; tag: string; land: 'berge' | 'huegel' | 'meer'; hour: number; people: number; saved: number; place: string; cause: string; p: [number, number] }
 /** Ein Ereignis für das kleine Fenster: Film (start, gewitter, feuer) am Ort p oder ein Bild */
-export interface Szene extends Partial<Film> { art: 'start' | 'gewitter' | 'feuer' | 'bild'; p: [number, number]; titel?: string; text?: string; bild?: string; leise?: boolean }
+export interface Szene extends Partial<Film> { art: 'taufe' | 'start' | 'gewitter' | 'feuer' | 'bild'; p: [number, number]; titel?: string; text?: string; bild?: string; leise?: boolean }
 export const zeigen = (g: Game, s: Szene) => { g.x.szenen.push(s); if (g.x.szenen.length > 6) g.x.szenen.shift(); };
 export const bauart = (g: Game, s: Ship) => ({ name: s.design.name, L: s.design.L, D: s.design.D, shape: s.design.shape, engines: s.design.engines, kw: engineOf(s.design).kw, tag: 'LZ ' + (Math.max(0, g.used.indexOf(s.design.name)) + 1), hour: clamp(g.hour % 24, 8, 18.4) });
 export interface Depth {
@@ -29,7 +29,7 @@ export const traitDef = (id: string) => [...TRAITS, ...TALENTS].find(t => t.id =
 export function newCaptain(g: Game, lo = 18, hi = 58): Captain {
   const taken = new Set([...g.ships.map(s => s.captain.name), ...g.x.crew.map(c => c.name), ...g.x.applicants.map(c => c.name)]), free = CAPTAINS.filter(n => !taken.has(n)); const f = CAPTAINS[Math.floor(G.rnd(g) * CAPTAINS.length)].split(' ')[0], l = CAPTAINS[Math.floor(G.rnd(g) * CAPTAINS.length)].split(' ')[1];
   const good = TRAITS.filter(t => !t.bad), bad = TRAITS.filter(t => t.bad), traits = [good[Math.floor(G.rnd(g) * good.length)].id]; if (G.rnd(g) < .4) traits.push(bad[Math.floor(G.rnd(g) * bad.length)].id); else if (G.rnd(g) < .3) { const t = good[Math.floor(G.rnd(g) * good.length)].id; if (!traits.includes(t)) traits.push(t); }
-  const skill = Math.round(lo + G.rnd(g) * (hi - lo)); return { name: free.length ? free[Math.floor(G.rnd(g) * free.length)] : `${f} ${l}`, skill, wage: Math.round((9 + skill * .16) * (traits.includes('teuer') ? 1.6 : 1)), traits, talents: [], tired: 0, picks: 0, born: Math.round(G.yearOf(g) - 27 - skill * .3 - G.rnd(g) * 9) };
+  const skill = Math.round(lo + G.rnd(g) * (hi - lo)); const name = free.length ? free[Math.floor(G.rnd(g) * free.length)] : `${f} ${l}`, alter = EINTRITT[CAPTAINS.findIndex(n => n.split(' ')[0] === name.split(' ')[0])]; return { name, skill, wage: Math.round((9 + skill * .16) * (traits.includes('teuer') ? 1.6 : 1)), traits, talents: [], tired: 0, picks: 0, born: Math.round(G.yearOf(g) - alter + 2 - G.rnd(g) * 4) };
 }
 export function learn(g: Game, c: Captain, v: number) { const k = v * (pol(g, 'schule') ? 2 : 1) * G.K(g, 'lernen') * (g.ships.some(s => trait(s.captain, 'lehrer')) ? 1.25 : 1), a = c.skill; c.skill = Math.min(100, a + k * Math.max(.02, Math.pow(1 - a / 104, 1.5))); for (const m of [40, 60, 80, 95]) if (a < m && c.skill >= m) { c.picks++; G.note(g, `${c.name} hat dazugelernt und kann ein Talent wählen.`, 'gut'); } }
 export const talentChoice = (c: Captain) => { const h = [...c.name].reduce((a, x) => a + x.charCodeAt(0), 0); const free = TALENTS.filter(t => !c.talents.includes(t.id)); return [0, 3, 5].map(i => free[(h + i + c.talents.length) % free.length]).filter((t, i, a) => a.indexOf(t) === i); };
