@@ -1,6 +1,7 @@
 // Fenster „Neue Linie“: Streckenbild, Halte, Kennzahlen und Ziele zum Anklicken
 import { city } from '../sim/data';
 import * as G from '../sim/game';
+import { frachter } from '../sim/gebraucht';
 import type { Game, Ship } from '../sim/game';
 import { img, pic } from './bilder';
 import { de, esc, mark, t1 } from './fmt';
@@ -38,7 +39,7 @@ const wert = (n: Zeichen, w: string, t: string) => `<div>${z(n)}<b>${w}</b><smal
 
 export function planung(g: Game, draft: string[]) {
   const n = draft.length, letzter = draft[n - 1], legs = draft.slice(1).map((c, i) => [draft[i], c] as const), km = legs.reduce((a, [x, y]) => a + G.dist(x, y), 0), fehlt = [...new Set(draft.filter(c => !G.portLevel(g, c)))];
-  const problem = (s: Ship) => { for (const [a, b] of legs) { const p = G.legProblem(g, s, a, b); if (p) return p; } return null; }, frei = g.ships.filter(s => s.route == null && s.charter == null), wahl = frei.length ? frei : g.ships, taugt = wahl.filter(s => !problem(s));
+  const problem = (s: Ship) => { for (const [a, b] of legs) { const p = G.legProblem(g, s, a, b); if (p) return p; } return null; }, linie = g.ships.filter(s => !frachter(s) || G.has(g, 'fracht')), frei = linie.filter(s => s.route == null && s.charter == null), wahl = frei.length ? frei : linie, taugt = wahl.filter(s => !problem(s));
   const std = taugt.length ? km / Math.max(12, ...taugt.map(s => G.shipSpecs(s).cruise)) : 0;
   const ziele = Object.keys(g.ports).filter(c => G.portLevel(g, c) && !draft.includes(c)).map(c => ({ c, km: n ? G.dist(letzter, c) : 0, pax: n ? G.demand(g, letzter, c).pax : 0, da: g.ships.filter(s => s.status !== 'fahrt' && s.at === c).length })).sort((a, b) => n ? b.pax - a.pax : b.da - a.da || city(b.c).pop - city(a.c).pop);
   const zwei = n > 2;

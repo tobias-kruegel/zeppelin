@@ -1,6 +1,7 @@
 // Schiffe und Linien zusammenbringen: Leiste der freien Schiffe, Besatzung einer Linie, Auswahlfenster und Ziehen mit der Maus
 import { city } from '../sim/data';
 import * as G from '../sim/game';
+import { beschaedigt, frachter } from '../sim/gebraucht';
 import type { Game, Route, Ship } from '../sim/game';
 import { face, img } from './bilder';
 import { de, esc, mark } from './fmt';
@@ -15,11 +16,11 @@ const auf = (g: Game, r: Route) => g.ships.filter(s => s.route === r.id), kmVon 
 export const ertrag = (g: Game, r: Route, ss: Ship[]) => ss.reduce((a, s) => a + G.tripEstimate(g, s, r), 0) / Math.max(1, ss.length * .6);
 const mehr = (g: Game, r: Route, s: Ship) => { const ss = auf(g, r).filter(x => x !== s); return ertrag(g, r, [...ss, s]) - ertrag(g, r, ss); };
 const geld = (v: number) => v < 100 ? 'bringt hier kaum mehr ein' : `etwa +${mark(v)} im Monat`;
-const wo = (g: Game, s: Ship) => { const r = g.routes.find(x => x.id === s.route); return s.charter != null ? 'fährt gerade einen Auftrag' : r ? `fährt ${r.name}` : s.status === 'werft' ? 'liegt in der Werft' : s.status === 'fahrt' ? `unterwegs nach ${city(s.to).name}` : `in ${city(s.at).name}`; };
+const wo = (g: Game, s: Ship) => { const r = g.routes.find(x => x.id === s.route); return s.charter != null ? 'fährt gerade einen Auftrag' : beschaedigt(s) ? `beschädigt in ${city(s.at).name}` : r ? `fährt ${r.name}` : s.status === 'werft' ? 'liegt in der Werft' : s.status === 'fahrt' ? `unterwegs nach ${city(s.to).name}` : `in ${city(s.at).name}`; };
 const plakette = (g: Game, s: Ship, weg: boolean) => `<span class="schiffchen" draggable="true" data-key="s${s.id}" data-schiff="${s.id}"><button class="card" data-act="zu-schiff" data-id="${s.id}" title="Linie für ${esc(s.design.name)} wählen">${face(s.captain.name)}<span><b>${esc(s.design.name)}</b><small>${weg ? `${Math.round(s.cond)} % Zustand` : wo(g, s)}</small></span></button>${weg ? `<button class="kreuz klein" data-act="zu-ab" data-id="${s.id}" aria-label="${esc(s.design.name)} von der Linie nehmen" title="Von der Linie nehmen">${z('zu')}</button>` : ''}</span>`;
 
 export function leiste(g: Game) {
-  if (!g.ships.length || !g.routes.length) return ''; const frei = g.ships.filter(s => s.route == null), n = Math.max(1, Math.floor((breite() - 330) / 242)), hand = g.ships.find(s => s.id === zuteilung.hand);
+  if (!g.ships.length || !g.routes.length) return ''; const frei = g.ships.filter(s => s.route == null && (!frachter(s) || G.has(g, 'fracht'))), n = Math.max(1, Math.floor((breite() - 330) / 242)), hand = g.ships.find(s => s.id === zuteilung.hand);
   return `<div class="card leinen ${hand && hand.route != null ? 'ziel-an' : ''}" data-key="leiste" data-linie="0"><div class="wort"><b>${frei.length ? `${frei.length} ${frei.length === 1 ? 'Schiff' : 'Schiffe'} ohne Linie` : 'Alle Schiffe sind eingeteilt'}</b><small>${hand && hand.route != null ? 'Hier ablegen, um es von der Linie zu nehmen' : frei.length ? 'Auf eine Linie ziehen oder anklicken' : 'Zum Umsetzen ein Schiff ziehen oder anklicken'}</small></div>${frei.slice(0, n).map(s => plakette(g, s, false)).join('')}${frei.length > n ? `<small class="soft">und ${frei.length - n} weitere</small>` : ''}</div>`;
 }
 /** Hinweis auf der Linienkarte, während ein Schiff gezogen wird */
@@ -41,7 +42,7 @@ export function zuteilungHtml(g: Game) {
     return huelle('Schiffe zuteilen', `${esc(r.name)}, ${de(kmVon(r))} km. Ein Klick teilt zu, ein zweiter nimmt das Schiff wieder ab.`, l.sort((a, b) => +(!!a.p && !a.an) - +(!!b.p && !b.an)).map(x => zeile({ act: 'zu-setz', id: `${x.s.id}:${r.id}`, bild: face(x.s.captain.name), titel: esc(x.s.design.name), sub: x.an ? 'fährt auf dieser Linie' : esc(wo(g, x.s)), wert: geld(x.m), knopf: x.an ? 'Zugeteilt' : x.s.route != null ? 'Umsetzen' : 'Zuteilen', an: x.an, nein: x.an ? null : x.p })).join('') || '<p class="soft">Du hast noch kein Schiff. In der Werft beginnt alles.</p>');
   }
   const s = g.ships.find(x => x.id === o.id); if (!s) return ''; const l = g.routes.map(r => ({ r, an: s.route === r.id, p: G.routeProblem(g, s, r), m: mehr(g, r, s), n: auf(g, r).filter(x => x !== s).length }));
-  return huelle(`Linie für ${esc(s.design.name)}`, `${esc(s.design.name)} schafft ${de(G.shipSpecs(s).range)} km am Stück und trägt ${de(s.design.pax)} Gäste.`, l.sort((a, b) => +(!!a.p && !a.an) - +(!!b.p && !b.an)).map(x => zeile({ act: 'zu-setz', id: `${s.id}:${x.r.id}`, bild: `<span class="paar">${img('ort_' + x.r.stops[0])}${img('ort_' + x.r.stops.at(-1))}</span>`, titel: esc(x.r.name), sub: `${de(kmVon(x.r))} km, ${x.n ? `${x.n} ${x.n === 1 ? 'anderes Schiff' : 'andere Schiffe'}` : 'sonst kein Schiff'}`, wert: geld(x.m), knopf: x.an ? 'Zugeteilt' : 'Zuteilen', an: x.an, nein: x.an ? null : x.p })).join('') || '<p class="soft">Es gibt noch keine Linie.</p>', `<button data-act="line-new">${z('plus')}Neue Linie planen</button>`);
+  return huelle(`Linie für ${esc(s.design.name)}`, `${esc(s.design.name)} schafft ${de(G.shipSpecs(s).range)} km am Stück und trägt ${frachter(s) ? `${s.design.freight.toLocaleString('de-DE')} t Fracht` : `${de(s.design.pax)} Gäste`}.`, l.sort((a, b) => +(!!a.p && !a.an) - +(!!b.p && !b.an)).map(x => zeile({ act: 'zu-setz', id: `${s.id}:${x.r.id}`, bild: `<span class="paar">${img('ort_' + x.r.stops[0])}${img('ort_' + x.r.stops.at(-1))}</span>`, titel: esc(x.r.name), sub: `${de(kmVon(x.r))} km, ${x.n ? `${x.n} ${x.n === 1 ? 'anderes Schiff' : 'andere Schiffe'}` : 'sonst kein Schiff'}`, wert: geld(x.m), knopf: x.an ? 'Zugeteilt' : 'Zuteilen', an: x.an, nein: x.an ? null : x.p })).join('') || '<p class="soft">Es gibt noch keine Linie.</p>', `<button data-act="line-new">${z('plus')}Neue Linie planen</button>`);
 }
 /** Knopf auf der Seite Flotte: zeigt die jetzige Linie und öffnet die Auswahl */
 export function linienKnopf(g: Game, s: Ship) {
