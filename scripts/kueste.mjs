@@ -1,0 +1,12 @@
+// Küsten und Seen der Karte: Umrisse und die Frage, ob ein Punkt an Land liegt. Für scripts/wege.mjs und die Tests
+import fs from 'node:fs'; import { feature } from 'topojson-client'; import { FAHRWASSER } from '../src/ui/orte.ts';
+const lese = f => JSON.parse(fs.readFileSync(new URL(f, import.meta.url))), topo = lese('../node_modules/world-atlas/land-50m.json');
+/** Umrisse über die Datumsgrenze hinweg fortlaufend zählen, sonst kippen Land und Meer in Sibirien */
+const fort = r => { let d = 0; const o = r.map((p, i) => { if (i) { const u = p[0] - r[i - 1][0]; if (u > 180) d -= 360; else if (u < -180) d += 360; } return [p[0] + d, p[1]]; }), m = o.reduce((s, p) => s + p[0], 0) / o.length, v = m > 180 ? -360 : m < -180 ? 360 : 0; return v ? o.map(p => [p[0] + v, p[1]]) : o; };
+export const ringe = [], land = feature(topo, topo.objects.land); for (const f of land.features ?? [land]) for (const p of f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates) ringe.push(...p.map(fort).filter(r => r.some(q => q[1] > -60)));
+export const seen = lese('../src/assets/seen.json').flatMap(o => o.r);
+export const cos = y => Math.cos(y * Math.PI / 180), abst = (a, b) => Math.hypot((a[0] - b[0]) * cos((a[1] + b[1]) / 2), a[1] - b[1]);
+const kasten = r => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, y] of r) { a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); d = Math.max(d, y); } return { r, a, b, c, d }; }, RL = ringe.map(kasten), RS = seen.map(kasten);
+const drin = (Q, x, y) => { let n = 0; for (const { r, a, b, c, d } of Q) if (x >= a && x <= b && y >= c && y <= d) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) n++; return n % 2 === 1; };
+/** Land der Karte ohne Seen und Fahrwasser */
+export const istLand = (x, y, fahr = true) => { x = ((x + 540) % 360) - 180; if (![0, 360, -360].some(d => drin(RL, x + d, y)) || drin(RS, x, y)) return false; if (fahr) for (const f of FAHRWASSER) for (let n = 1; n < f.length; n++) { const [ax, ay, ab] = f[n - 1], [bx, by, bb] = f[n], c = cos(y), ux = (bx - ax) * c, uy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * c * ux + (y - ay) * uy) / (ux * ux + uy * uy))); if (Math.hypot((x - ax) * c - ux * t, y - ay - uy * t) < Math.max(.03, (ab + (bb - ab) * t) / 2 + .012)) return false; } return true; };
