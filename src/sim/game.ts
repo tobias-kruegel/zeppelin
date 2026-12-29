@@ -5,11 +5,12 @@ import { CABINS, CITIES, CRISES, EPOCHS, HALLS, HOME, PHASES, PORTS, RIVALS, SHI
 import * as D from './depth';
 import * as B from './baum';
 import { afterFire, eventDay } from './events';
+import * as H from './gebraucht';
 import * as S from './spannung';
 import { balance, cabinOf, engineOf, hallFits, specs, type Design, type Specs } from './design';
 
 export interface Captain { name: string; skill: number; wage: number; traits: string[]; talents: string[]; /** Müdigkeit 0 bis 100 */ tired: number; /** offene Talentwahlen */ picks: number; born: number }
-export interface Ship { id: number; design: Design; techs: string[]; built: number; cond: number; status: 'dock' | 'fahrt' | 'werft'; at: string; route: number | null; leg: number; dir: 1 | -1; from: string; to: string; km: number; done: number; wait: number; captain: Captain; auto: 'fragen' | 'vorsicht' | 'zuegig'; load: { pax: number; mail: number; freight: number }; late: number; earned: number; trips: number; calm: number; charter: number | null; overhaulAt: number; hoursTotal: number; /** vorgemerkter Umbau */ plan?: Design | null }
+export interface Ship { id: number; design: Design; techs: string[]; built: number; cond: number; status: 'dock' | 'fahrt' | 'werft'; at: string; route: number | null; leg: number; dir: 1 | -1; from: string; to: string; km: number; done: number; wait: number; captain: Captain; auto: 'fragen' | 'vorsicht' | 'zuegig'; load: { pax: number; mail: number; freight: number }; late: number; earned: number; trips: number; calm: number; charter: number | null; overhaulAt: number; hoursTotal: number; /** vorgemerkter Umbau */ plan?: Design | null; /** aus zweiter Hand */ gebraucht?: boolean; /** offene Schäden, damit fährt es nicht */ schaden?: string[]; /** Reparatur bestellt, wartet auf eine Halle */ repWartet?: boolean; /** übrige Manntage der Reparatur */ arbeit?: number }
 export interface Hall { id: number; type: string; ready: number; job: Job | null; service: number | null; refit?: Refit | null }
 export interface Refit { ship: number; design: Design; techs: string[]; done: number; work: number }
 export interface Job { design: Design; techs: string[]; done: number; work: number; rush: boolean; paid: number }
@@ -17,7 +18,7 @@ export interface Route { id: number; name: string; stops: string[]; price: numbe
 export interface Port { level: number; next: number; ready: number }
 export interface Storm { id: number; lat: number; lon: number; r: number; power: number; /** Zug in Grad je 6 Stunden */ vx: number; vy: number; until: number; born?: number }
 export interface Crisis { id: number; def: string; ship: number; storm?: number }
-export interface Charter { id: number; kind: 'auftrag' | 'atlantik' | 'weltfahrt' | 'pol' | 'schau'; title: string; text: string; stops: string[]; needKm: number; pay: number; rep: number; until: number; ship: number | null; step: number; minT: number }
+export interface Charter { id: number; kind: 'auftrag' | 'fracht' | 'atlantik' | 'weltfahrt' | 'pol' | 'schau'; title: string; text: string; stops: string[]; needKm: number; pay: number; rep: number; until: number; ship: number | null; step: number; minT: number; /** Eilfracht: Tage ab Zusage */ frist?: number; bis?: number; /** zerbrechlich */ zart?: boolean; /** Zustand des Schiffs beim Beladen */ start?: number }
 export interface Rival { id: string; cash: number; ships: number; links: [string, string][]; owned: boolean; /** Verhältnis zu dir, -100 bis 100 */ rel: number; war: number; pact: number }
 export interface Note { h: number; text: string; tone: 'gut' | 'schlecht' | 'info' }
 export type Book = Record<'fahrten' | 'gas' | 'loehne' | 'unterhalt' | 'bau' | 'schiffe' | 'zinsen' | 'forschung' | 'praemien' | 'markt' | 'werke' | 'steuern', number>;
@@ -70,7 +71,7 @@ export const shipCostK = (g: Game) => (1 - .05 * (g.x.works.motoren ?? 0)) * (D.
 export function newGame(seed = 1900): Game {
   const g: Game = { v: 4, x: D.newDepth(), seed, hour: 6, cash: 620e3, loan: 0, rep: 8, techs: [], research: null, engineers: 3, meteo: 0, halls: [{ id: 1, type: 'holz', ready: 0, job: null, service: null }], ships: [], routes: [], ports: { [HOME]: { level: 1, next: 0, ready: 0 } }, storms: [], crises: [], charters: [], rivals: RIVALS.map(r => ({ id: r.id, cash: 0, ships: 0, links: [], owned: false, rel: 0, war: 0, pact: 0 })), notes: [], nid: 10,
     stats: { pax: 0, mail: 0, freight: 0, trips: 0, lost: 0, maxLeg: 0, maxV: 0, marks: [], shipsBuilt: 0 }, epoch: 0, goalsDone: [], month: emptyBook(), books: [], used: [], broke: 0, over: false, lastTrial: -1e9, flow: 0 };
-  for (let i = 0; i < 3; i++) g.x.applicants.push(D.newCaptain(g)); note(g, 'Ein Graf, eine Holzhalle und 620.000 Mark: Deine Reederei ist gegründet.', 'gut'); return g;
+  for (let i = 0; i < 3; i++) g.x.applicants.push(D.newCaptain(g)); H.handelEroeffnen(g); note(g, 'Ein Graf, eine Holzhalle und 620.000 Mark: Deine Reederei ist gegründet.', 'gut'); return g;
 }
 /** Ältere Spielstände: Was gerade läuft, wird im Verhältnis k kürzer. Bis Fassung 2 galt noch das alte Tempo, in Fassung 3 war es dreimal langsamer */
 function straffen(g: Game, k: number) {
@@ -97,6 +98,7 @@ export const portLevel = (g: Game, id: string) => g.ports[id]?.level ?? 0;
 export function startService(g: Game, s: Ship): string | null {
   if (s.status !== 'dock' || s.at !== HOME) { s.overhaulAt = Math.max(s.overhaulAt, s.cond + 1); return 'Das Schiff kommt nach der laufenden Fahrt zur Überholung heim.'; }
   const h = g.halls.find(h => h.ready <= g.hour && !h.job && h.service == null && hallFits(h.type, s.design)); if (!h) return 'Keine passende Halle ist frei.';
+  if (H.beschaedigt(s)) { const p = H.reparaturPreis(s); if (g.cash < p) return 'Für die Reparatur reicht das Geld nicht.'; h.service = s.id; s.status = 'werft'; s.repWartet = false; s.arbeit = H.reparaturArbeit(s); pay(g, 'unterhalt', -p); note(g, `${s.design.name} liegt zur Reparatur in der Halle.`); return null; }
   h.service = s.id; s.status = 'werft'; pay(g, 'unterhalt', -shipSpecs(s).cost * .0009 * (100 - s.cond)); return null;
 }
 // ---------- Strecken ----------
@@ -106,7 +108,7 @@ export function legProblem(g: Game, s: Ship, a: string, b: string): string | nul
 }
 export function createRoute(g: Game, stops: string[]): Route | string { if (stops.length < 2) return 'Eine Linie braucht mindestens zwei Orte.'; for (let i = 0; i < stops.length; i++) { if (!portLevel(g, stops[i])) return `${city(stops[i]).name} hat noch keinen Landeplatz.`; if (i && stops[i] === stops[i - 1]) return 'Zweimal derselbe Ort hintereinander geht nicht.'; } const r: Route = { id: g.nid++, name: stops.map(s => city(s).name).join(' – '), stops: [...stops], price: 1, wait: {}, earned: 0, trips: 0 }; g.routes.push(r); for (const v of g.rivals) if (!v.owned && v.links.some(l => stops.some((c, i) => i > 0 && l.includes(c) && l.includes(stops[i - 1])))) v.rel -= 9; return r; }
 export function assign(g: Game, s: Ship, routeId: number | null): string | null {
-  if (routeId == null) { s.route = null; return null; } const r = g.routes.find(x => x.id === routeId)!;
+  if (routeId == null) { s.route = null; return null; } const r = g.routes.find(x => x.id === routeId)!; if (H.frachter(s) && !has(g, 'fracht')) return `Die ${s.design.name} trägt nur Fracht. Auf Linien gibt es die erst mit der Technik „${tech('fracht').name}“, bis dahin fährt sie Frachtaufträge.`;
   for (let i = 1; i < r.stops.length; i++) { const p = legProblem(g, s, r.stops[i - 1], r.stops[i]); if (p) return p; }
   s.route = routeId; s.leg = 0; s.dir = 1; return null;
 }
@@ -141,11 +143,11 @@ function arrive(g: Game, s: Ship) {
   const r = g.routes.find(x => x.id === s.route);
   if (s.charter == null && (s.load.pax || s.load.mail || s.load.freight)) { const inc = legIncome(g, s, s.from, s.to, r?.price ?? 1, s.load) * (s.late > (D.pol(g, 'takt') ? 24 : 10) ? .8 : 1); pay(g, 'fahrten', inc); s.earned += inc; if (s.late <= 24) S.gutGefahren(g, inc); { const c = city(s.at); S.pop(g, [c.lon, c.lat], `+${Math.round(inc).toLocaleString('de-DE')} M`); } if (r) { r.earned += inc; r.trips++; } g.stats.pax += s.load.pax; g.flow += s.load.pax; g.stats.mail += s.load.mail; g.stats.freight += s.load.freight; g.stats.maxLeg = Math.max(g.stats.maxLeg, s.km); addRep(g, s.late > (D.pol(g, 'takt') ? 24 : 10) ? -.12 : (.035 + s.km / 40000) * (D.mod(s, 'musik') ? 3 : 1) * K(g, 'ruhm') * (s.captain.traits.includes('liebling') ? 1.7 : 1)); }
   s.load = { pax: 0, mail: 0, freight: 0 };
-  if (s.charter != null) { const c = g.charters.find(x => x.id === s.charter); if (!c) { s.charter = null; return; } c.step++; if (c.step >= c.stops.length) finishCharter(g, s, c); }
+  if (s.charter != null) { const c = g.charters.find(x => x.id === s.charter); if (!c) { s.charter = null; return; } if (c.kind === 'fracht' && c.stops[c.step] !== s.at) return; c.step++; if (c.step >= c.stops.length) finishCharter(g, s, c); }
 }
-function finishCharter(g: Game, s: Ship, c: Charter) { const fee = c.pay * (D.pol(g, 'entdecker') ? 1.4 : 1); pay(g, 'praemien', fee); addRep(g, c.rep); erfahrung(g, c.kind === 'auftrag' ? 15 : 150); D.learn(g, s.captain, c.kind === 'auftrag' ? 1 : 8); if (c.kind !== 'auftrag') g.stats.marks.push(c.kind); s.earned += fee; s.charter = null; g.charters = g.charters.filter(x => x !== c); S.zaehle(g, 'auftrag'); note(g, `${s.design.name} meldet: „${c.title}“ geschafft! ${Math.round(fee).toLocaleString('de-DE')} Mark Prämie.`, 'gut'); }
-export function charterProblem(g: Game, s: Ship, c: Charter): string | null { const sp = shipSpecs(s); if (s.charter != null) return 'Das Schiff hat schon einen Auftrag.'; if (sp.range < c.needKm) return `Reichweite ${Math.round(sp.range)} km, nötig sind ${Math.round(c.needKm)} km.`; if (s.design.mail + s.design.freight + s.design.pax * .1 < c.minT) return `Nutzlast zu klein, nötig sind ${c.minT} t.`; if (s.cond < 45) return 'Erst überholen: Zustand unter 45 %.'; if (dist(s.status === 'fahrt' ? s.to : s.at, c.stops[0]) > sp.range) return 'Der Startort ist außer Reichweite.'; return null; }
-export function takeCharter(g: Game, s: Ship, c: Charter) { const p = charterProblem(g, s, c); if (p) return p; c.ship = s.id; c.step = 0; s.charter = c.id; return null; }
+function finishCharter(g: Game, s: Ship, c: Charter) { if (c.kind === 'fracht') { const v = H.frachtFertig(g, s, c), o = city(s.at); erfahrung(g, 8); D.learn(g, s.captain, .6); s.earned += v; s.charter = null; g.charters = g.charters.filter(x => x !== c); S.zaehle(g, 'auftrag'); S.pop(g, [o.lon, o.lat], `+${Math.round(v).toLocaleString('de-DE')} M`); return; } const fee = c.pay * (D.pol(g, 'entdecker') ? 1.4 : 1); pay(g, 'praemien', fee); addRep(g, c.rep); erfahrung(g, c.kind === 'auftrag' ? 15 : 150); D.learn(g, s.captain, c.kind === 'auftrag' ? 1 : 8); if (c.kind !== 'auftrag') g.stats.marks.push(c.kind); s.earned += fee; s.charter = null; g.charters = g.charters.filter(x => x !== c); S.zaehle(g, 'auftrag'); note(g, `${s.design.name} meldet: „${c.title}“ geschafft! ${Math.round(fee).toLocaleString('de-DE')} Mark Prämie.`, 'gut'); }
+export function charterProblem(g: Game, s: Ship, c: Charter): string | null { const sp = shipSpecs(s); if (s.charter != null) return 'Das Schiff hat schon einen Auftrag.'; if (H.beschaedigt(s)) return 'Erst reparieren lassen.'; if (c.kind === 'fracht' && s.design.freight < c.minT) return `Laderaum ${s.design.freight.toLocaleString('de-DE')} t, nötig sind ${c.minT.toLocaleString('de-DE')} t.`; if (c.zart && s.cond < 60) return 'Zerbrechliche Fracht nur ab Zustand 60 %.'; if (sp.range < c.needKm) return `Reichweite ${Math.round(sp.range)} km, nötig sind ${Math.round(c.needKm)} km.`; if (s.design.mail + s.design.freight + s.design.pax * .1 < c.minT) return `Nutzlast zu klein, nötig sind ${c.minT} t.`; if (s.cond < 45) return 'Erst überholen: Zustand unter 45 %.'; if (dist(s.status === 'fahrt' ? s.to : s.at, c.stops[0]) > sp.range) return 'Der Startort ist außer Reichweite.'; return null; }
+export function takeCharter(g: Game, s: Ship, c: Charter) { const p = charterProblem(g, s, c); if (p) return p; c.ship = s.id; c.step = 0; if (c.frist) c.bis = g.hour + c.frist * 24; s.charter = c.id; return null; }
 
 // ---------- Krisen ----------
 export const pos = (s: Ship): [number, number] => { const a = city(s.status === 'fahrt' ? s.from : s.at); if (s.status !== 'fahrt') return [a.lon, a.lat]; const b = city(s.to); return geoInterpolate([a.lon, a.lat], [b.lon, b.lat])(clamp(s.done / s.km, 0, 1)) as [number, number]; };
@@ -184,11 +186,12 @@ export function tick(g: Game) {
 function moveShip(g: Game, s: Ship, hd: number) {
   if (g.crises.some(c => c.ship === s.id) || s.status === 'werft' || g.x.s.rennen?.ship === s.id) return; if (s.wait > 0) { s.wait--; return; } const sp = shipSpecs(s), day = hd >= 5 && hd < 21, fly = day || has(g, 'nacht');
   if (s.status === 'dock') {
+    if (H.beschaedigt(s)) { if (s.repWartet) startService(g, s); return; }
     if (!fly || (!has(g, 'nacht') && hd > 13)) return;
     if (s.captain.traits.includes('aberglaube') && dateOf(g).getUTCDate() === 13) return;
     if (D.built(g, s.at, 'warte') && g.storms.some(st => kmBetween(pos(s), [st.lon, st.lat]) < st.r + 120)) { s.wait = 3; s.late += 1; return; }
     const ch = g.charters.find(c => c.id === s.charter);
-    if (ch) { const n = ch.stops[ch.step]; if (s.at === n) { ch.step++; if (ch.step >= ch.stops.length) finishCharter(g, s, ch); return; } depart(g, s, n, null); return; }
+    if (ch) { const n = ch.stops[ch.step]; if (s.at === n) { ch.step++; if (ch.step >= ch.stops.length) finishCharter(g, s, ch); return; } depart(g, s, n, null); if (ch.kind === 'fracht' && ch.step) { s.load.freight = ch.minT; ch.start = s.cond; } return; }
     if (s.plan) { if (s.at === HOME) { if (startRefit(g, s)) return; } else if (canComeHome(s)) { depart(g, s, HOME, null); return; } }
     if (s.cond < s.overhaulAt) { if (s.at === HOME) { if (startService(g, s) === null) return; if (s.cond < 30) return; } else if (dist(s.at, HOME) <= sp.range) { depart(g, s, HOME, null); return; } }
     const r = g.routes.find(x => x.id === s.route); if (!r) return; let i = r.stops.indexOf(s.at); if (r.stops[s.leg] === s.at) i = s.leg;
@@ -220,7 +223,7 @@ function day(g: Game) {
   const d = dateOf(g);
   for (const h of g.halls) {
     if (h.ready === g.hour) note(g, `${hallType(h).name} ist fertig.`, 'gut'); if (h.ready > g.hour) continue; const t = hallType(h);
-    if (h.service != null) { const s = g.ships.find(x => x.id === h.service); if (!s) h.service = null; else if (refitDay(g, h, s, t.workers)) { /* Umbau läuft */ } else { s.cond = Math.min(100, s.cond + STRAFF * (2 + t.workers * 3000 / Math.pow(shipSpecs(s).V, 1) * .25) * K(g, 'ueberholung')); if (s.cond >= 100) { h.service = null; s.status = 'dock'; note(g, `${s.design.name} ist überholt.`); } } }
+    if (h.service != null) { const s = g.ships.find(x => x.id === h.service); if (!s) h.service = null; else if (refitDay(g, h, s, t.workers)) { /* Umbau läuft */ } else if (H.reparaturTag(g, s, t.workers)) { /* Schäden zuerst */ } else { s.cond = Math.min(100, s.cond + STRAFF * (2 + t.workers * 3000 / Math.pow(shipSpecs(s).V, 1) * .25) * K(g, 'ueberholung')); if (s.cond >= 100) { h.service = null; s.status = 'dock'; note(g, `${s.design.name} ist überholt.`); } } }
     const j = h.job; if (j) { const sp = shipSpecs(j), step = (D.pol(g, 'werftwelt') ? 1.25 : 1) * K(g, 'bau') * (g.hour - (g.x.flags.treue ?? -1e9) < 8766 ? 1.08 : 1) * t.workers * (j.rush ? 1.5 : 1) / j.work, part = Math.min(step, 1 - j.done), alu = j.design.frame === 'holz' ? 0 : sp.parts.frame * 5 * part, st = sp.parts.hull * 25 * part, metal = alu * 2400 + st * 420, bill = Math.max(0, sp.cost * shipCostK(g) * part * .7 - metal) + (g.cash > -20000 ? D.use(g, 'alu', alu) + D.use(g, 'stoff', st) : 0); if (g.cash > -20000) { pay(g, 'schiffe', -bill * (j.rush ? 1.25 : 1)); j.done = Math.min(1, j.done + step); if (j.done >= 1) launch(g, h, j); } }
   }
   for (const [id, p] of Object.entries(g.ports)) if (p.next && p.ready <= g.hour) { p.level = p.next; p.next = 0; note(g, `${PORTS[p.level].name} in ${city(id).name} ist bereit.`, 'gut'); D.zeigen(g, { art: 'bild', p: [city(id).lon, city(id).lat], titel: `${PORTS[p.level].name} fertig`, text: city(id).name, bild: 'hafen_' + p.level }); }
@@ -231,7 +234,7 @@ function day(g: Game) {
   pay(g, 'unterhalt', -(Object.values(g.ports).reduce((a, p) => a + PORTS[p.level].upkeep, 0) + g.halls.reduce((a, h) => a + (h.ready <= g.hour ? hallType(h).cost * .00009 : 0), 0)));
   if (g.loan) pay(g, 'zinsen', -g.loan * .055 / 365);
   if (!D.pol(g, 'leise')) g.rep = Math.max(0, g.rep - g.rep * .0004); g.flow *= 1 - 1 / 365;
-  D.depthDay(g); rivals(g); charters(g); goals(g); eventDay(g); S.spannungTag(g);
+  D.depthDay(g); rivals(g); charters(g); goals(g); eventDay(g); S.spannungTag(g); H.handelTag(g);
   if (d.getUTCDate() === 1) { g.books.push({ m: d.toISOString().slice(0, 7), book: g.month, cash: g.cash }); if (g.books.length > 720) g.books.shift(); g.month = emptyBook(); }
   if (g.cash < 0) { g.broke++; if (g.broke === 30) note(g, 'Seit 30 Tagen im Minus. Die Bank gibt dir noch zwei Monate.', 'schlecht'); if (g.broke > 90) { g.over = true; note(g, 'Die Bank schließt die Reederei.', 'schlecht'); } } else g.broke = 0;
 }
@@ -240,7 +243,7 @@ function launch(g: Game, h: Hall, j: Job) {
   const s: Ship = { id: g.nid++, design: j.design, techs: j.techs, built: g.hour, cond: 100, status: 'dock', at: HOME, route: null, leg: 0, dir: 1, from: HOME, to: HOME, km: 1, done: 0, wait: 0, captain: cap, auto: 'fragen', load: { pax: 0, mail: 0, freight: 0 }, late: 0, earned: 0, trips: 0, calm: 0, charter: null, overhaulAt: 55, hoursTotal: 0 };
   g.ships.push(s); g.stats.shipsBuilt++; erfahrung(g, 40); g.stats.maxV = Math.max(g.stats.maxV, sp.V); addRep(g, 2); note(g, `Leinen los! ${j.design.name} verlässt die Halle, das Kommando hat ${cap.name}.`, 'gut'); if (g.stats.shipsBuilt === 1) D.zeigen(g, { art: 'taufe', p: [city(HOME).lon, city(HOME).lat], name: j.design.name, text: `Die ${j.design.name} bekommt ihren Namen` }); D.zeigen(g, { art: 'start', p: [city(HOME).lon, city(HOME).lat], ...D.bauart(g, s) });
 }
-export function sellShip(g: Game, s: Ship) { if (s.status === 'fahrt' || s.charter != null) return 'Erst muss das Schiff am Boden und ohne Auftrag sein.'; const v = shipSpecs(s).cost * .35 * s.cond / 100 * Math.max(.2, 1 - (g.hour - s.built) / 24 / 365 / 18); pay(g, 'schiffe', v); g.ships = g.ships.filter(x => x !== s); g.x.crew.push(s.captain); for (const h of g.halls) if (h.service === s.id) h.service = null; note(g, `${s.design.name} verkauft für ${Math.round(v).toLocaleString('de-DE')} Mark.`); return null; }
+export function sellShip(g: Game, s: Ship) { if (s.status === 'fahrt' || s.charter != null) return 'Erst muss das Schiff am Boden und ohne Auftrag sein.'; const v = shipSpecs(s).cost * .35 * s.cond / 100 * Math.max(.2, 1 - (g.hour - s.built) / 24 / 365 / 18) * (H.beschaedigt(s) ? Math.max(.3, 1 - s.schaden!.length * .2) : 1); pay(g, 'schiffe', v); g.ships = g.ships.filter(x => x !== s); g.x.crew.push(s.captain); for (const h of g.halls) if (h.service === s.id) h.service = null; note(g, `${s.design.name} verkauft für ${Math.round(v).toLocaleString('de-DE')} Mark.`); return null; }
 // ---------- Forschung, Geld ----------
 export function techCost(g: Game, id: string) { const t = tech(id); return Math.round(t.cost / STRAFF * (1 + Math.max(0, t.year - yearOf(g)) * .22)); }
 /** Ingenieurtage je Tag */
@@ -260,8 +263,8 @@ function rivals(g: Game) {
 function charters(g: Game) {
   for (const c of g.charters.slice()) if (c.until < g.hour && c.ship == null) g.charters = g.charters.filter(x => x !== c);
   const y = yearOf(g), add = (c: Omit<Charter, 'id' | 'ship' | 'step'>) => g.charters.push({ ...c, id: g.nid++, ship: null, step: 0 }); const open = (k: Charter['kind']) => !g.stats.marks.includes(k) && !g.charters.some(c => c.kind === k);
-  if (g.ships.length && rnd(g) < .05 && g.charters.filter(c => c.kind === 'auftrag').length < 4) {
-    const best = Math.max(...g.ships.map(s => shipSpecs(s).range)), load = Math.max(...g.ships.map(s => s.design.mail + s.design.freight + s.design.pax * .1)); const l = CITIES.filter(c => { const d = dist(HOME, c.id); return d > 40 && d < best * .95; }); if (l.length) { const c = pick(g, l), d = dist(HOME, c.id), t = Math.max(.2, Math.floor(load * (.4 + rnd(g) * .5) * 10) / 10); const k = pick(g, [['Eilfracht nach', 'Eine Maschinenfabrik wartet auf Ersatzteile.'], ['Festzug über', 'Das Stadtfest wünscht sich ein Luftschiff.'], ['Ärztekisten für', 'Ein Krankenhaus braucht dringend Nachschub.'], ['Filmaufnahmen in', 'Ein Lichtspielhaus will die Stadt von oben zeigen.'], ['Hochzeitsfahrt nach', 'Ein Fabrikant spart an nichts.']]); add({ kind: 'auftrag', title: `${k[0]} ${c.name}`, text: k[1], stops: [HOME, c.id, HOME], needKm: d, pay: Math.round((2500 + d * 9 + t * d * 1.3) * (1 + rnd(g)) / 100) * 100, rep: 1 + Math.round(rnd(g) * 2), until: g.hour + 24 * 45, minT: t }); } }
+  const fahrend = g.ships.filter(s => !H.frachter(s)); if (fahrend.length && rnd(g) < .05 && g.charters.filter(c => c.kind === 'auftrag').length < 4) {
+    const best = Math.max(...fahrend.map(s => shipSpecs(s).range)), load = Math.max(...fahrend.map(s => s.design.mail + s.design.freight + s.design.pax * .1)); const l = CITIES.filter(c => { const d = dist(HOME, c.id); return d > 40 && d < best * .95; }); if (l.length) { const c = pick(g, l), d = dist(HOME, c.id), t = Math.max(.2, Math.floor(load * (.4 + rnd(g) * .5) * 10) / 10); const k = pick(g, [['Eilfracht nach', 'Eine Maschinenfabrik wartet auf Ersatzteile.'], ['Festzug über', 'Das Stadtfest wünscht sich ein Luftschiff.'], ['Ärztekisten für', 'Ein Krankenhaus braucht dringend Nachschub.'], ['Filmaufnahmen in', 'Ein Lichtspielhaus will die Stadt von oben zeigen.'], ['Hochzeitsfahrt nach', 'Ein Fabrikant spart an nichts.']]); add({ kind: 'auftrag', title: `${k[0]} ${c.name}`, text: k[1], stops: [HOME, c.id, HOME], needKm: d, pay: Math.round((2500 + d * 9 + t * d * 1.3) * (1 + rnd(g)) / 100) * 100, rep: 1 + Math.round(rnd(g) * 2), until: g.hour + 24 * 45, minT: t }); } }
   if (y >= 1919 && open('atlantik') && has(g, 'funk')) add({ kind: 'atlantik', title: 'Erste Atlantiküberquerung', text: 'Friedrichshafen, New York und zurück. Die ganze Welt schaut zu.', stops: [HOME, 'ney', HOME], needKm: dist(HOME, 'ney'), pay: 900e3, rep: 14, until: 1e12, minT: 1 });
   if (y >= 1926 && open('weltfahrt') && g.stats.marks.includes('atlantik')) add({ kind: 'weltfahrt', title: 'Rund um die Welt', text: 'Über Sibirien nach Tokio, über den Pazifik nach Los Angeles, über New York nach Hause.', stops: [HOME, 'tok', 'los', 'ney', HOME], needKm: dist(HOME, 'tok'), pay: 2.2e6, rep: 18, until: 1e12, minT: 2 });
   if (y >= 1924 && open('pol')) add({ kind: 'pol', title: 'Forschungsfahrt in die Arktis', text: 'Mit Messgeräten über Island ins Eis und zurück.', stops: [HOME, 'osl', 'rey', HOME], needKm: 2700, pay: 380e3, rep: 9, until: 1e12, minT: 1.5 });

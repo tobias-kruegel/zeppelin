@@ -4,6 +4,7 @@ import { hallFits, specs } from './design';
 import type { Eff } from './baum';
 import * as D from './depth';
 import * as G from './game';
+import { frachter } from './gebraucht';
 import type { Game, Ship } from './game';
 
 export type SchubEff = Eff | 'gewitter';
@@ -78,11 +79,11 @@ export function einloesen(g: Game) { const s = g.x.s.serie; if (!einloesbar(g)) 
 
 // ---------- Wettfahrten ----------
 export const FELDER = 12;
-const flott = (g: Game, km: number) => g.ships.filter(s => s.status === 'dock' && s.charter == null && s.cond > 42 && !g.crises.some(c => c.ship === s.id) && G.shipSpecs(s).range >= km).sort((a, b) => G.shipSpecs(b).cruise * D.speedK(g, b) - G.shipSpecs(a).cruise * D.speedK(g, a));
+const flott = (g: Game, km: number) => g.ships.filter(s => s.status === 'dock' && s.charter == null && s.cond > 42 && !s.schaden?.length && !g.crises.some(c => c.ship === s.id) && G.shipSpecs(s).range >= km).sort((a, b) => G.shipSpecs(b).cruise * D.speedK(g, b) - G.shipSpecs(a).cruise * D.speedK(g, a));
 export const startklar = (g: Game, a: Angebot) => flott(g, a.km);
 const europa = (id: string) => { const c = city(id); return c.lon > -11 && c.lon < 32 && c.lat > 36; };
 function anbieten(g: Game) {
-  const s = g.x.s, y = G.yearOf(g), reach = Math.min(max(g, x => x.cond > 42 && x.charter == null ? G.shipSpecs(x).range : 0) * .92, 700 + g.epoch * 900); const start = pick(g, [HOME, HOME, ...Object.keys(g.ports).filter(c => G.portLevel(g, c))]), ziele = CITIES.filter(c => { const d = G.dist(start, c.id); return c.id !== start && d > 110 && d < reach; }); if (!ziele.length) return; const to = pick(g, ziele).id, km = G.dist(start, to), rv = g.rivals.filter(r => !r.owned && r.links.length), m = mass(g), von = city(start).name, nach = city(to).name;
+  const s = g.x.s, y = G.yearOf(g), reach = Math.min(max(g, x => x.cond > 42 && x.charter == null && !x.schaden?.length ? G.shipSpecs(x).range : 0) * .92, 700 + g.epoch * 900); const start = pick(g, [HOME, HOME, ...Object.keys(g.ports).filter(c => G.portLevel(g, c))]), ziele = CITIES.filter(c => { const d = G.dist(start, c.id); return c.id !== start && d > 110 && d < reach; }); if (!ziele.length) return; const to = pick(g, ziele).id, km = G.dist(start, to), rv = g.rivals.filter(r => !r.owned && r.links.length), m = mass(g), von = city(start).name, nach = city(to).name;
   const arten: Gegner[] = ['uhr', 'front', ...(rv.length ? ['rivale', 'rivale'] as const : []), ...(km < 900 && europa(start) && europa(to) && y < 1936 ? ['zug', 'zug'] as const : []), ...(km > 2400 ? ['dampfer', 'dampfer'] as const : []), ...(y > 1927 ? ['flugzeug', 'flugzeug'] as const : [])].filter(a => a !== s.zaehlArt) as Gegner[];
   const art = pick(g, arten), r = art === 'rivale' ? pick(g, rv) : null, rn = r ? RIVALS.find(x => x.id === r.id)!.name : ''; s.zaehlArt = art; const wer = pick(g, ['Doktor Amsel', 'Schwester Agathe', 'Professor Lindqvist', 'Doktor Paravicini']);
   const T: Record<Gegner, [string, string, string]> = {
@@ -118,11 +119,13 @@ export function rennenEnde(g: Game): { titel: string; text: string; ok: boolean;
 // ---------- Nächste Schritte ----------
 export interface Schritt { text: string; act: string; id: string; tab?: boolean }
 export function besteLinie(g: Game, s: Ship) { let b: G.Route | null = null, t = 0; for (const r of g.routes) { if (r.stops.some((c, i) => i > 0 && G.legProblem(g, s, r.stops[i - 1], c))) continue; const n = g.ships.filter(x => x.route === r.id).length, v = G.tripEstimate(g, s, r) / (1 + n * .8); if (v > t) { t = v; b = r; } } return b; }
-export function nochEins(g: Game, hall: number): string | null { const h = g.halls.find(x => x.id === hall), l = g.ships.at(-1)?.design; if (!h || !l) return 'Baue erst ein Schiff im Konstruktionsbüro.'; return G.orderShip(g, hall, { ...l, mods: [...(l.mods ?? [])], name: G.starterDesign(g).name }); }
+export function nochEins(g: Game, hall: number): string | null { const h = g.halls.find(x => x.id === hall), l = g.ships.filter(s => !s.gebraucht).at(-1)?.design; if (!h || !l) return 'Baue erst ein Schiff im Konstruktionsbüro.'; return G.orderShip(g, hall, { ...l, mods: [...(l.mods ?? [])], name: G.starterDesign(g).name }); }
 export function schritte(g: Game): Schritt[] {
-  const a: Schritt[] = []; const frei = g.ships.filter(s => s.route == null && s.charter == null && s.status !== 'werft')[0]; if (frei) { const r = besteLinie(g, frei); a.push(r ? { text: `${frei.design.name} fährt ohne Linie. Auf ${r.name} schicken`, act: 'schicken', id: `${frei.id}:${r.id}` } : { text: `${frei.design.name} wartet auf eine Linie`, act: 'tab', id: 'linien', tab: true }); }
+  const a: Schritt[] = []; const kaputt = g.ships.find(s => s.schaden?.length && s.status === 'dock' && !s.repWartet); if (kaputt) a.push({ text: `${kaputt.design.name} ist beschädigt. In der Halle reparieren`, act: 'repair', id: String(kaputt.id) });
+  const nurFracht = (s: Ship) => frachter(s) && !G.has(g, 'fracht'), ladung = g.charters.find(c => c.kind === 'fracht' && c.ship == null && g.ships.some(s => frachter(s) && s.route == null && !G.charterProblem(g, s, c))); if (ladung) a.push({ text: `Frachtauftrag wartet: ${ladung.title}`, act: 'auftraege', id: '' });
+  const frei = g.ships.filter(s => s.route == null && s.charter == null && s.status !== 'werft' && !s.schaden?.length && !nurFracht(s))[0]; if (frei) { const r = besteLinie(g, frei); a.push(r ? { text: `${frei.design.name} fährt ohne Linie. Auf ${r.name} schicken`, act: 'schicken', id: `${frei.id}:${r.id}` } : { text: `${frei.design.name} wartet auf eine Linie`, act: 'tab', id: 'linien', tab: true }); }
   if (!g.research) { const t = TECHS.filter(t => G.techOpen(g, t.id)).sort((x, y) => G.techCost(g, x.id) - G.techCost(g, y.id))[0]; if (t) a.push({ text: `Forschung ruht. ${t.name} beginnen`, act: 'research', id: t.id }); }
-  const h = g.halls.find(h => h.ready <= g.hour && !h.job && h.service == null), l = g.ships.at(-1)?.design; if (h) { if (!g.stats.shipsBuilt && !l) a.push({ text: 'Die Halle ist leer. Dein erstes Schiff entwerfen', act: 'office', id: String(h.id) }); else if (l && hallFits(h.type, l) && specs(l, G.buildTechs(g)).cost * 1.25 * G.shipCostK(g) < g.cash) a.push({ text: `Halle frei. Noch ein Schiff wie ${l.name} bauen`, act: 'nocheins', id: String(h.id) }); }
+  const h = g.halls.find(h => h.ready <= g.hour && !h.job && h.service == null), l = g.ships.filter(s => !s.gebraucht).at(-1)?.design; if (h) { if (!g.stats.shipsBuilt && !l) a.push({ text: 'Die Halle ist leer. Dein erstes Schiff entwerfen', act: 'office', id: String(h.id) }); else if (l && hallFits(h.type, l) && specs(l, G.buildTechs(g)).cost * 1.25 * G.shipCostK(g) < g.cash) a.push({ text: `Halle frei. Noch ein Schiff wie ${l.name} bauen`, act: 'nocheins', id: String(h.id) }); }
   const p = G.patente(g); if (p) a.push({ text: p > 1 ? `${p} Patente vergeben` : 'Ein Patent vergeben', act: 'tab', id: 'technik', tab: true }); if (D.openPolicies(g).length) a.push({ text: 'Eine Leitlinie wählen', act: 'tab', id: 'reederei', tab: true }); if (D.allCaptains(g).some(c => c.picks)) a.push({ text: 'Ein Kapitän kann ein Talent wählen', act: 'tab', id: 'mannschaft', tab: true }); return a;
 }
 /** Merkt sich eine Entscheidung. Künftig handeln alle Kapitäne in diesem Fall ebenso. */

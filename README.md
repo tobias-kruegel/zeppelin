@@ -17,13 +17,14 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 | --- | --- |
 | `npm test` | Berechnung der Schiffe gegen echte Vorbilder, Wirtschaft über alle Epochen (rund 45 Sekunden) |
 | `npm run build` | Typprüfung und fertige Dateien in `dist/` |
-| `npm run e2e` | Spielt die wichtigsten Wege in Edge durch, während `npm run dev` läuft. Einzeln: `node scripts/e2e.mjs spiel`, `flug`, `karte`, `wetter`, `seiten`, `platz`, `fenster`, `umbau` oder `film` |
+| `npm run e2e` | Spielt die wichtigsten Wege in Edge durch, während `npm run dev` läuft. Einzeln: `node scripts/e2e.mjs spiel`, `flug`, `karte`, `wetter`, `seiten`, `platz`, `fenster`, `umbau`, `gebraucht` oder `film` |
 | `node scripts/e2e-flug.mjs sturm` (oder `schau`) | Fliegt einen Auftrag mit Autopilot bis zum Ziel |
 
 ## Aufbau
 
 - `src/sim/`: Spielregeln ohne Oberfläche. Der Spielstand ist ein einfaches JSON-Objekt, ein Takt ist eine Stunde.
 - `src/ui/`: Karte, Fenster, Konstruktionsbüro und Umbau (`entwurf.ts`), Ereignisfenster (`kino.ts`) und die Bestimmung der Umgebung (`umfeld.ts`)
+- `src/sim/gebraucht.ts`, `src/ui/gebraucht.ts`: Gebrauchtmarkt der Werft mit Schäden, Reparatur und Frachtaufträgen
 - `src/ui/teile.ts`: Tabs und Blätterleiste, mit denen jede Seite ohne Rollen auskommt
 - `src/hangar/`: Werfthalle in 3D
 - `src/studio/`: 3D-Ansicht ganzer Schiffe und Modelle der Bauteile für die Bildwerkstatt
