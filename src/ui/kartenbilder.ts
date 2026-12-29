@@ -15,8 +15,10 @@ const lade = async (u: string) => { const i = new Image(); i.src = u; await i.de
 for (const [u, b] of [[bogenS, BOGEN.s], [bogenD, BOGEN.d]] as const) lade(u).then(i => { b.namen.forEach((n, k) => klein.set(n, canvas(b.z, x => x.drawImage(i, k % b.sp * b.z, Math.floor(k / b.sp) * b.z, b.z, b.z, 0, 0, b.z, b.z)))); }).catch(() => console.warn('Kartenbilder fehlen')).finally(() => { warten--; neu(); });
 /** Ein Bild in passender Größe. px: Kantenlänge auf dem Schirm */
 const hol = (n: string, px: number): Bild | null => { const k = klein.get(n) ?? null; if (px <= 300 || !k) return k; const g = gross.get(n); if (g) return g; if (g === undefined) { gross.set(n, null); warten++; lade(GROSS[`../assets/karte/${n.replace(':', '_')}.webp`]).then(i => { gross.set(n, canvas(i.naturalWidth, x => x.drawImage(i, 0, 0))); }).catch(() => {}).finally(() => { warten--; }); } return k; };
+/** Mitte und halbe Breite des Hafengeländes im Stadtbild, z: Vergrößerung */
+export const HAFEN = { x: .764, y: .645, r: .141, z: 1.25 };
 /** Stadt mit dem eigenen Lufthafen (0 = keiner) */
-export const sprite = (id: string, lvl: number, px: number): Bild | null => { const s = hol('s:' + id, px); if (!s || !lvl) return s; const h = hol('h:' + lvl, px); if (!h) return s; const key = `${id}${lvl}|${s.width}|${h.width}`; let f = fertig.get(key); if (!f) fertig.set(key, f = canvas(s.width, x => { x.drawImage(s, 0, 0); x.drawImage(h, 0, 0, s.width, s.width); })); return f; };
+export const sprite = (id: string, lvl: number, px: number): Bild | null => { const s = hol('s:' + id, px); if (!s || !lvl) return s; const h = hol('h:' + lvl, px); if (!h) return s; const key = `${id}${lvl}|${s.width}|${h.width}`; let f = fertig.get(key); if (!f) fertig.set(key, f = canvas(s.width, x => { x.drawImage(s, 0, 0); const w = s.width, z = HAFEN.z; x.drawImage(h, HAFEN.x * w * (1 - z), HAFEN.y * w * (1 - z), w * z, w * z); })); return f; };
 /** Luftschiff von oben, Bug nach rechts */
 export const shipSprite = () => klein.get('l:schiff') ?? null;
 /** Dörfer, Wälder, Schiffe. art: "name" oder "name:stil", v: Spielart */
