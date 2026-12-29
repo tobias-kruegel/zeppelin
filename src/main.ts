@@ -1,7 +1,7 @@
 import { baumEingaben, fliege, kamera, zeigeKnoten, zoom } from './ui/baum';
 import '@fontsource/jost/400.css'; import '@fontsource/jost/500.css'; import '@fontsource/jost/600.css'; import '@fontsource/jost/700.css'; import './ui/style.css';
 import { SUBTITLE, TITLE } from './config/identity';
-import { HALLS, HOME, city, tech } from './sim/data';
+import { HALLS, HOME, STRAFF, city, tech } from './sim/data';
 import * as G from './sim/game';
 import * as D from './sim/depth';
 import { answer, eventDef } from './sim/events';
@@ -58,7 +58,7 @@ const entwurfZu = () => { officeState.open = false; refitState.ship = null; };
 function render() {
   if (!playing) return; if (!g.halls.some(h => h.id === u.hall && h.ready <= g.hour)) u.hall = g.halls[0].id; const plan = entwurf(), d = G.dateOf(g), inHall = u.tab === 'werft' && !plan, page = isPage(u) || !!plan; mapUi.sel = u.tab === null ? u.city : null; mapUi.draft = u.drafting ? u.draft : []; mapUi.ship = u.tab === 'flotte' ? u.ship : null;
   document.body.classList.toggle('seite', page); document.body.classList.toggle('zeitlupe', !!g.crises[0] && karten.krise === g.crises[0].id && speed > 0); const frei = !page && u.tab === null && !u.city; $('#map').hidden = inHall || page; $('#hangar').hidden = !inHall; if (inHall) showHangar(); else hangar?.stop(); const fs = u.tab === 'flotte' ? fleetShip(g, u) : null; if (fs) mapUi.ship = fs.id; if (plan ? buero.ansicht !== 'modell' : !fs) studio?.stop();
-  const notes = [...(toast && performance.now() - toastT < 5200 ? [{ text: toast, tone: toastTon }] : []), ...(page ? [] : g.notes.filter(n => g.hour - n.h < [40, 40, 90, 240][speed]).slice(0, 2))];
+  const notes = [...(toast && performance.now() - toastT < 5200 ? [{ text: toast, tone: toastTon }] : []), ...(page ? [] : g.notes.filter(n => g.hour - n.h < [40, 40, 90, 240][speed] / STRAFF).slice(0, 2))];
   morph($('#ui'), `${page && !plan ? `<div class="scene" data-key="scene" data-n="raum_${u.tab}" style="background-image:url(${pic('raum_' + u.tab)})"></div>` : ''}<div class="top" data-key="top"><div class="stat"><small>${d.toLocaleDateString('de-DE', { weekday: 'long', timeZone: 'UTC' })}</small><b>${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</b></div><div class="stat"><small>Kasse</small><b class="${g.cash < 0 ? 'neg' : ''}">${mark(g.cash)}</b></div><div class="stat"><small>Ruf</small><b>${de(g.rep)}</b></div><div class="speed" role="group" aria-label="Spieltempo">${ICON.map((p, i) => `<button data-act="speed" data-id="${i}" aria-label="${SPN[i]}" title="${SPN[i]}" aria-pressed="${speed === i}"><svg viewBox="0 0 18 18">${p}</svg></button>`).join('')}<button data-act="menu" style="padding:0 10px">Menü</button></div></div>
 <div class="notes" aria-live="polite">${notes.map(n => `<p class="${n.tone}">${esc(n.text)}</p>`).join('')}</div>${plan || panel(g, u)}<nav class="dock" data-key="dock" aria-label="Bereiche">${([['', 'Karte'], ...TABS] as [string, string][]).map(([k, n]) => `<button data-act="tab" data-id="${k}" aria-current="${(u.tab ?? '') === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${SIGN[k]}</svg><span>${n}</span></button>`).join('')}</nav>${kartenHtml(g, page || inHall)}${frei ? kompass(g) : ''}${jubelHtml()}${dialog()}`);
   const kopf = document.querySelector<HTMLElement>('.page:not(.p-buero):not(.p-flotte)>header')?.offsetHeight; if (kopf && Math.abs(kopf - mass.kopf) > 1) { mass.kopf = kopf; return render(); }
@@ -114,7 +114,7 @@ const input = (e: Event) => { const t = e.target as HTMLInputElement, d = t.data
 addEventListener('resize', () => render()); baumEingaben($('#ui')); $('#ui').addEventListener('input', input); $('#ui').addEventListener('change', input);
 addEventListener('keydown', e => { if (!playing || busy || (e.target as Element).matches?.('input,select,textarea')) return; if (e.key === ' ' && !(e.target as Element).matches?.('button')) { speed = speed ? 0 : back; e.preventDefault(); } else if ('123'.includes(e.key)) speed = back = +e.key; else if (e.key === 'Escape') { if (officeState.open) officeState.open = false; else if (refitState.ship != null) refitState.ship = null; else if (menu) menu = false; else if (umlernen) umlernen = false; else acts.close(''); } else return; render(); });
 // ---------- Takt ----------
-const RATE = [0, 4, 14, 48]; let last = performance.now(), ui = 0, saved = 0;
+/** Spielstunden je Sekunde. Wer das ändert, muss STRAFF in sim/data.ts mitziehen */ const RATE = [0, 4, 14, 48].map(r => r / STRAFF), ZEITLUPE = 1.2 / STRAFF; let last = performance.now(), ui = 0, saved = 0;
 function loop(n: number) { requestAnimationFrame(loop); const dt = Math.min(.1, (n - last) / 1000); last = n; if (!playing || busy) return; if (g.x.film) { const n = g.x.film.name; g.x.szenen = g.x.szenen.filter(s => s.name !== n); kino.push({ ...g.x.film, art: 'feuer' }); g.x.film = null; save(); } if (g.x.szenen.length) for (const s of g.x.szenen.splice(0)) kino.push(s); const stop = officeState.open || refitState.ship != null || menu || g.over || confirmSell != null || umlernen; pausiert = !speed || !!stop; if (!stop) takt(dt); if ((ui += dt) > .2) { ui = 0; if (speed || toast) render(); if (n - saved > 15000) { saved = n; save(); } } if (!$('#map').hidden) map.draw(g, frac); }
 /** Stunden vergehen lassen. Zwischenfälle halten das Spiel nicht an, es läuft dann in Zeitlupe weiter */
 function takt(dt: number) {
@@ -123,7 +123,7 @@ function takt(dt: number) {
   const c = g.crises.find(x => x.id === karten.krise); if (c && speed && !karten.halt) { karten.rest -= dt; if (karten.rest <= 0) { kapitaen(c); karten.ruhe = 0; render(); } }
   if (g.x.event && karten.brieftId !== g.x.event.id) { karten.brieftId = g.x.event.id; karten.brief = false; if (speed) chime(true); } if (!g.x.event) karten.brieftId = '';
   const a = g.x.s.angebot; if (a?.bereit && S.startklar(g, a).length) { S.rennenStarten(g); chime(true); render(); }
-  if (speed) { frac += dt * (c ? Math.min(RATE[speed], 1.2) : RATE[speed]); while (frac >= 1 && !g.x.film) { G.tick(g); frac--; if (g.crises.length && !c) { frac = Math.min(frac, .99); break; } } }
+  if (speed) { frac += dt * (c ? Math.min(RATE[speed], ZEITLUPE) : RATE[speed]); while (frac >= 1 && !g.x.film) { G.tick(g); frac--; if (g.crises.length && !c) { frac = Math.min(frac, .99); break; } } }
   zaehler = zaehler ? jubelPruefen(g, zaehler) : stand(g); void seite;
 }
 /** Niemand greift ein: Der Kapitän nimmt den sicheren Weg */

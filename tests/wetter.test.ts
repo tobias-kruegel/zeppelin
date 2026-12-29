@@ -14,3 +14,8 @@ test('Züge und Schiffe fahren mit Reisegeschwindigkeit in der Spielzeit und hal
   const w = { p: [], s: [], len: 5, x0: 0, x1: 0, y0: 0, y1: 0 }, zug: Fahrt = { w, ph: 0, kmh: 60, halt: 2, art: 0 }, T = 5 * GRAD_KM / 60;
   expect((lage(zug, 3).u - lage(zug, 2).u) * GRAD_KM).toBeCloseTo(60); expect(lage(zug, T + 1)).toEqual({ u: 5, d: 1 }); expect((lage(zug, T + 4).u - lage(zug, T + 5).u) * GRAD_KM).toBeCloseTo(60); expect(lage(zug, T + 4).d).toBe(-1); expect(lage(zug, 2 * T + 3)).toEqual({ u: 0, d: -1 }); expect(lage(zug, 2 * T + 4 + 1).u).toBeCloseTo(lage(zug, 1).u);
 });
+test('Laufende Arbeiten alter Spielstände werden mit dem ruhigeren Tempo kürzer, aber nur einmal', () => {
+  const g: any = G.newGame(4); g.v = 2; g.hour = 240; g.halls[0].job = { design: G.starterDesign(g), techs: [], done: .4, work: 900, rush: false, paid: .3 }; g.halls.push({ id: 9, type: 'holz', ready: 240 + 90 * 24, job: null, service: null }); g.ports.mue = { level: 0, next: 1, ready: 240 + 15 * 24 }; g.x.build.fri = [{ id: 'gasthalle', ready: 100 }]; g.research = { id: 'kiel', pts: 300 };
+  const n = G.migrate(JSON.parse(JSON.stringify(g))), pruefe = (n: G.Game) => { expect(n.halls[0].job!.work).toBe(300); expect(n.halls[0].job!.done).toBe(.4); expect(n.halls[1].ready).toBe(240 + 30 * 24); expect(n.ports.mue.ready).toBe(240 + 5 * 24); expect(n.x.build.fri[0].ready).toBe(100); expect(n.research!.pts).toBe(100); };
+  pruefe(n); pruefe(G.migrate(JSON.parse(JSON.stringify(n))));
+});

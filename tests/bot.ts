@@ -1,6 +1,6 @@
 import * as G from '../src/sim/game';
 import { balance, hallFits, specs, type Design } from '../src/sim/design';
-import { CITIES, CRISES, ENGINES, FRAMES, HALLS, SHAPES, CABINS, TECHS, PORTS } from '../src/sim/data';
+import { CITIES, CRISES, ENGINES, FRAMES, HALLS, SHAPES, CABINS, TECHS, PORTS, STRAFF } from '../src/sim/data';
 import * as D from '../src/sim/depth';
 import * as S from '../src/sim/spannung';
 import { answer, eventCtx, eventDef } from '../src/sim/events';
@@ -21,7 +21,7 @@ export function bot(g: G.Game) {
   if (g.cash > 2.5e6 && g.hour % 1440 === 0) for (const w of WORKS) if ((g.x.works[w.id] ?? 0) < 3 && !D.buildWork(g, w.id)) break;
   if (g.cash < 60e3) G.borrow(g, 100e3); else if (g.loan && g.cash > 900e3) G.borrow(g, -g.loan);
   if (g.cash < 100e3 && g.engineers > 4) G.hire(g, -1);
-  if (!g.research) { const t = TECHS.filter(t => G.techOpen(g, t.id)).sort((a, b) => G.techCost(g, a.id) - G.techCost(g, b.id))[0]; if (t && G.techCost(g, t.id) < t.cost * 1.8) G.research(g, t.id); }
+  if (!g.research) { const t = TECHS.filter(t => G.techOpen(g, t.id)).sort((a, b) => G.techCost(g, a.id) - G.techCost(g, b.id))[0]; if (t && G.techCost(g, t.id) < t.cost / STRAFF * 1.8) G.research(g, t.id); }
   if (g.cash > 200e3 && g.engineers < G.maxEngineers(g) && g.hour % 240 === 0) G.hire(g, 1);
   for (const s of g.ships) if ((g.hour - s.built) / 8766 > 13 && s.charter == null && g.cash > 300e3 && g.ships.length > 2) { if (s.status === 'dock' && g.ships.length > 2) { const r = s.route; if (!G.sellShip(g, s) && r) G.removeRoute(g, r); break; } }
   const hall = last(g, HALLS); if (!g.halls.some(h => h.type === hall.id) && g.halls.length < 6 && g.cash + Math.max(0, G.creditLimit(g) - g.loan) * .8 > hall.cost + 150e3) { if (g.cash < hall.cost + 100e3) G.borrow(g, hall.cost + 100e3 - g.cash); G.buildHall(g, hall.id); }

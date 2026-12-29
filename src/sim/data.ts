@@ -127,16 +127,20 @@ export const CABINS: Cabin[] = [
   { id: 'offen', name: 'Offene Gondel', kg: 100, cost: 900, fare: 1, maxH: 9 }, { id: 'salon', name: 'Salon', kg: 145, cost: 3200, fare: 1.4, maxH: 22, req: 'salon' },
   { id: 'kabine', name: 'Schlafkabinen', kg: 260, cost: 8000, fare: 1.45, maxH: 140, req: 'kabine' }, { id: 'decks', name: 'Decks im Rumpf', kg: 340, cost: 14000, fare: 1.75, maxH: 200, req: 'decks' },
 ];
+/** Ein Spieltag dauert auf dem Schirm dreimal so lange wie früher. Bau, Umbau, Überholung und Forschung brauchen dafür nur ein Drittel der Tage, die Wartezeit am Schirm bleibt also gleich */
+export const STRAFF = 3;
+/** Kürzt eine Dauer oder Arbeitsmenge im gleichen Verhältnis */
+export const gestrafft = (tage: number) => Math.ceil(tage / STRAFF);
 export interface HallType { id: string; name: string; L: number; D: number; workers: number; cost: number; days: number; req?: string }
 export const HALLS: HallType[] = [
   { id: 'holz', name: 'Holzhalle', L: 140, D: 14, workers: 35, cost: 90e3, days: 90 }, { id: 'stahl', name: 'Stahlhalle', L: 185, D: 20.5, workers: 60, cost: 320e3, days: 150, req: 'stahl' },
   { id: 'gross', name: 'Großhalle', L: 250, D: 33, workers: 110, cost: 1.3e6, days: 240, req: 'gross' }, { id: 'riesig', name: 'Riesenhalle', L: 330, D: 52, workers: 180, cost: 4.8e6, days: 330, req: 'riesig' },
-];
+].map(x => ({ ...x, days: gestrafft(x.days) }));
 export interface PortType { name: string; cost: number; upkeep: number; maxV: number; turn: number; days: number; req?: string }
 export const PORTS: PortType[] = [
   { name: 'kein Landeplatz', cost: 0, upkeep: 0, maxV: 0, turn: 0, days: 0 }, { name: 'Landeplatz', cost: 14000, upkeep: 9, maxV: 32000, turn: 6, days: 14 },
   { name: 'Ankermast', cost: 85000, upkeep: 45, maxV: 125000, turn: 8, days: 45, req: 'mast' }, { name: 'Luftschiffhafen', cost: 600e3, upkeep: 240, maxV: 1e9, turn: 12, days: 120, req: 'gross' },
-];
+].map(x => ({ ...x, days: gestrafft(x.days) }));
 export const PHASES = [
   { id: 'gerippe', name: 'Gerippe', share: .42 }, { id: 'zellen', name: 'Gaszellen', share: .13 }, { id: 'huelle', name: 'Bespannung', share: .2 },
   { id: 'motoren', name: 'Motoren', share: .1 }, { id: 'gondel', name: 'Gondel und Ausbau', share: .1 }, { id: 'probe', name: 'Füllung und Abnahme', share: .05 },

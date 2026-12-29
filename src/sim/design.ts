@@ -1,7 +1,7 @@
 // Entwurf eines Luftschiffs und die Rechnung dahinter. Geprüft an LZ 1, LZ 10, LZ 127 und LZ 129 (tests/design.test.ts).
 import { faktor, type Eff } from './baum';
 import { MODULES } from './extras';
-import { CABINS, ENGINES, FRAMES, HALLS, SHAPES } from './data';
+import { CABINS, ENGINES, FRAMES, HALLS, SHAPES, STRAFF } from './data';
 export interface Design { name: string; L: number; D: number; shape: string; frame: string; gas: 'H2' | 'He'; engine: string; engines: number; cabin: string; pax: number; mail: number; freight: number; fuel: number; /** Bordausstattung */ mods?: string[] }
 export interface Specs {
   V: number; lift: number; empty: number; useful: number; reserve: number; crew: number; kmh: number; cruise: number; range: number; hours: number; burn: number; cost: number; gasCost: number; work: number; strength: number;
@@ -22,7 +22,7 @@ export function specs(d: Design, techs: readonly string[] = []): Specs {
   const kmh = v * 3.6, cruise = kmh * .82, burn = kw * .56 * e.sfc / 1000, hours = burn > 0 ? d.fuel / burn * (has('blaugas') ? 1.25 : 1) * (d.mods?.includes('tanks') ? 1.18 : 1) * (has('entdecker') ? 1.08 : 1) * K('reichweite') : 0, range = hours * cruise * .85;
   const strength = f.strength * (has('kiel') ? 1.15 : 1) * (has('leitwerk') ? 1.1 : 1) * K('festigkeit') * Math.min(1.1, Math.max(.7, 1.3 - slim * .045));
   const cost = Math.max(1, Math.pow(V / 20000, .35)) * (25000 + frame * f.cost + area * 21 + d.engines * e.cost + d.pax * c.cost + (d.mail + d.freight) * 1500) + M.reduce((a, m) => a + m.cost, 0) * size;
-  const gasCost = V * (d.gas === 'H2' ? H2_PRICE : HE_PRICE), work = 900 * Math.pow(V / 1000, .58);
+  const gasCost = V * (d.gas === 'H2' ? H2_PRICE : HE_PRICE), work = 900 * Math.pow(V / 1000, .58) / STRAFF;
   const problems: string[] = [], warnings: string[] = [];
   if (reserve < 0) problems.push(`Zu schwer: ${(-reserve).toFixed(1).replace('.', ',')} t mehr als der Auftrieb trägt.`);
   if (slim > 13) problems.push('Zu schlank: Der Rumpf würde knicken. Länge höchstens 13-mal Durchmesser.');

@@ -1,4 +1,5 @@
 // Daten für die tieferen Spielebenen: Bordausstattung, Kapitäne, Hafenanlagen, Rohstoffe, Werke, Leitlinien
+import { gestrafft } from './data';
 export interface Module { id: string; name: string; t: number; cost: number; req?: string; text: string }
 /** t = Gewicht in Tonnen bei 20.000 m³, wächst mit der Schiffsgröße */
 export const MODULES: Module[] = [
@@ -37,7 +38,7 @@ export const BUILDINGS: Building[] = [
   { id: 'hotel', name: 'Luftschiffhotel', cost: 95000, days: 90, upkeep: 40, req: 'salon', text: 'Jeder ankommende Gast lässt Geld da. Die Gunst der Stadt wächst schneller.' },
   { id: 'nebel', name: 'Nebelfeuer', cost: 44000, days: 40, upkeep: 15, req: 'peilung', text: 'Landungen im Nebel gelingen ohne Schaden.' },
   { id: 'dock', name: 'Wartungsdock', cost: 130000, days: 100, upkeep: 55, req: 'gross', text: 'Schiffe werden bei jedem Halt ausgebessert.' },
-];
+].map(x => ({ ...x, days: gestrafft(x.days) }));
 export const SLOTS = [0, 2, 4, 8];
 export type Good = 'alu' | 'stoff' | 'benzin' | 'gas' | 'helium';
 export const GOODS: { id: Good; name: string; unit: string; price: number; vol: number; text: string }[] = [
