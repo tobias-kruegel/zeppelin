@@ -1,0 +1,52 @@
+// Fenster „Neue Linie“: Streckenbild, Halte, Kennzahlen und Ziele zum Anklicken
+import { city } from '../sim/data';
+import * as G from '../sim/game';
+import type { Game, Ship } from '../sim/game';
+import { img, pic } from './bilder';
+import { de, esc, mark, t1 } from './fmt';
+import { raster } from './teile';
+import { z, type Zeichen } from './zeichen';
+
+const W = 400, H = 128;
+const LUFTSCHIFF = '<path d="M-19 0C-13-8 11-8 19 0 11 8-13 8-19 0z" fill="#f4efe2" stroke="#4a3420" stroke-width="1.300"/><path d="M-14-3.500C-5-5.500 6-5.500 15-2.500M-14 3.500C-5 5.500 6 5.500 15 2.500M-18.500 0H18.500" fill="none" stroke="#4a342066" stroke-width=".8"/><path d="M-12-4l-9-6v7zM-12 4l-9 6v-7z" fill="#b5382a" stroke="#4a3420" stroke-width="1"/><path d="M0 7h9l-1.500 3.500h-6z" fill="#4a3420"/>';
+const ROSE = '<g transform="translate(366 32)" fill="none" stroke="#6b4a2a" stroke-width="1" opacity=".6"><circle r="17"/><circle r="13" stroke-dasharray="1 3"/><path d="M0-21L4 0 0 21-4 0z" fill="#6b4a2a55"/><path d="M-21 0L0-4 21 0 0 4z"/></g>';
+
+/** Die Halte maßstäblich auf Papier. Das Luftschiff fährt die zuletzt gewählte Strecke ab. */
+function streckenbild(stops: string[]) {
+  let innen = '';
+  if (!stops.length) innen = `<path d="M34 96C110 30 230 34 300 82" class="weg"/><g transform="translate(176 48)"><g class="schwebt">${LUFTSCHIFF}</g></g><circle cx="34" cy="96" r="5" class="nadel"/><circle cx="300" cy="82" r="5" class="nadel offen"/>`;
+  else {
+    const mitte = stops.reduce((a, c) => a + city(c).lat, 0) / stops.length * Math.PI / 180; let lon = city(stops[0]).lon;
+    const roh = stops.map(c => { lon += ((city(c).lon - lon + 540) % 360 + 360) % 360 - 180; return [lon * Math.cos(mitte), -city(c).lat]; });
+    const xs = roh.map(p => p[0]), ys = roh.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), bx = Math.max(...xs) - x0, by = Math.max(...ys) - y0, k = Math.min(270 / (bx || 1e-9), 52 / (by || 1e-9), 1e4);
+    const P = roh.map(p => stops.length < 2 ? [W / 2, 74] : [W / 2 - 8 + (p[0] - x0 - bx / 2) * k, 74 + (p[1] - y0 - by / 2) * k]), f = (n: number) => n.toFixed(1);
+    const bogen = (a: number[], b: number[]) => `M${f(a[0])} ${f(a[1])}Q${f((a[0] + b[0]) / 2)} ${f((a[1] + b[1]) / 2 - Math.min(26, Math.hypot(b[0] - a[0], b[1] - a[1]) * .22))} ${f(b[0])} ${f(b[1])}`;
+    innen = P.slice(1).map((p, i) => `<path d="${bogen(P[i], p)}" class="weg"/>`).join('');
+    // Beschriften, wo Platz ist: Start und Ziel zuerst, darunter oder darüber
+    const belegt: number[][] = P.map(p => [p[0] - 6, p[1] - 6, p[0] + 6, p[1] + 6]), namen = new Set<string>();
+    for (const i of [0, P.length - 1, ...P.keys()]) {
+      const n = city(stops[i]).name, b = n.length * 3.9; if (namen.has(n)) continue; const x = Math.min(W - 8 - b, Math.max(8 + b, P[i][0]));
+      for (const y of [P[i][1] + 20, P[i][1] - 11]) { const r = [x - b, y - 11, x + b, y + 3]; if (belegt.some(q => q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1])) continue; belegt.push(r); namen.add(n); innen += `<text x="${f(x)}" y="${f(y)}" text-anchor="middle">${n}</text>`; break; }
+    }
+    innen += P.map((p, i) => stops.indexOf(stops[i]) < i ? '' : `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="5" class="nadel${i ? '' : ' erster'}"/>`).join('');
+    if (P.length > 1) { const [a, b] = P.slice(-2); innen += `<g class="faehrt" data-key="${stops.at(-2)}-${stops.at(-1)}" style="offset-path:path('${bogen(a, b)}')"><g transform="scale(${b[0] < a[0] ? -.72 : .72} .72)">${LUFTSCHIFF}</g></g>`; }
+    else innen += `<g transform="translate(${W / 2} 44)"><g class="schwebt">${LUFTSCHIFF}</g></g>`;
+  }
+  return `<div class="strecke" style="background-image:url(${pic('flaeche_papier')})"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="M-200 32H600M-200 64H600M-200 96H600M-50 0V128M0 0V128M400 0V128M450 0V128M50 0V128M100 0V128M150 0V128M200 0V128M250 0V128M300 0V128M350 0V128" stroke="#6b4a2a" stroke-opacity=".16"/>${ROSE}${innen}</svg></div>`;
+}
+const wert = (n: Zeichen, w: string, t: string) => `<div>${z(n)}<b>${w}</b><small>${t}</small></div>`;
+
+export function planung(g: Game, draft: string[]) {
+  const n = draft.length, letzter = draft[n - 1], legs = draft.slice(1).map((c, i) => [draft[i], c] as const), km = legs.reduce((a, [x, y]) => a + G.dist(x, y), 0), fehlt = [...new Set(draft.filter(c => !G.portLevel(g, c)))];
+  const problem = (s: Ship) => { for (const [a, b] of legs) { const p = G.legProblem(g, s, a, b); if (p) return p; } return null; }, frei = g.ships.filter(s => s.route == null && s.charter == null), wahl = frei.length ? frei : g.ships, taugt = wahl.filter(s => !problem(s));
+  const std = taugt.length ? km / Math.max(12, ...taugt.map(s => G.shipSpecs(s).cruise)) : 0;
+  const ziele = Object.keys(g.ports).filter(c => G.portLevel(g, c) && !draft.includes(c)).map(c => ({ c, km: n ? G.dist(letzter, c) : 0, pax: n ? G.demand(g, letzter, c).pax : 0, da: g.ships.filter(s => s.status !== 'fahrt' && s.at === c).length })).sort((a, b) => n ? b.pax - a.pax : b.da - a.da || city(b.c).pop - city(a.c).pop);
+  const zwei = n > 2;
+  const platz = innerHeight - 184 - 58 - 116 - 128 - 40 - (n > 1 ? 0 : 38) - (n ? (zwei ? Math.ceil(n / 2) : n) * 50 + 12 : 0) - (n > 1 ? 122 : 0);
+  return `<header><h1 class="mz">${z('linie')}Neue Linie</h1><button class="kreuz" data-act="close" aria-label="Fenster schließen" title="Schließen">${z('zu')}</button></header><div class="body planung">${streckenbild(draft)}
+${n ? `<ol class="halte${zwei ? ' zwei' : ''}">${draft.map((c, i) => `<li class="${G.portLevel(g, c) ? '' : 'fehlt'}"><i>${i + 1}</i>${img('ort_' + c, 'mini')}<span><b>${city(c).name}</b><small>${G.portLevel(g, c) ? i ? `${de(G.dist(draft[i - 1], c))} km${zwei ? '' : ' ab ' + city(draft[i - 1]).name}` : zwei ? 'Start' : 'Start der Linie' : 'Hier fehlt noch ein Landeplatz'}</small></span><button class="kreuz klein" data-act="line-cut" data-id="${i}" aria-label="${city(c).name} entfernen" title="Halt entfernen">${z('zu')}</button></li>`).join('')}</ol>` : ''}
+${n > 1 ? `<div class="werte">${wert('strecke', `${de(km)} km`, 'Strecke')}${wert('uhr', std ? `${t1(std)} Std.` : '–', 'Fahrzeit')}${wert('gaeste', fehlt.length ? '–' : t1(legs.reduce((a, [x, y]) => a + G.demand(g, x, y).pax, 0)), 'Gäste am Tag')}${wert('karte', mark(legs.reduce((a, [x, y]) => a + G.fare(g, G.dist(x, y)), 0)), 'Fahrpreis')}</div>
+<div class="schiffe">${wahl.length ? wahl.slice(0, 3).map(s => { const p = problem(s); return `<span class="${p ? 'nein' : 'ja'}" title="${esc(p ?? (frei.length ? 'Frei und geeignet' : 'Geeignet, fährt schon eine Linie'))}">${z(p ? 'achtung' : 'zeppelin')}${esc(s.design.name)}${p ? ' schafft das nicht' : frei.length ? ' ist frei' : ' passt'}</span>`; }).join('') + (wahl.length > 3 ? `<span>und ${wahl.length - 3} weitere</span>` : '') : `<span class="nein">${z('zeppelin')}Noch kein Schiff im Dienst</span>`}</div>` : ''}
+<h2>${n ? n > 1 ? 'Noch einen Halt anhängen' : 'Wohin soll die Linie gehen?' : 'Wo beginnt die Linie?'}</h2>${raster('ziel', ziele, o => `<button class="card ziel" data-key="z${o.c}" data-act="line-add" data-id="${o.c}">${img('ort_' + o.c)}<span><b>${city(o.c).name}</b><small>${n ? `${de(o.km)} km, ${t1(o.pax)} Gäste` : o.da ? o.da === 1 ? '1 Schiff vor Ort' : o.da + ' Schiffe vor Ort' : `${de(city(o.c).pop * 1000)} Einw.`}</small></span></button>`, { b: 118, h: 78, W: 392, H: Math.max(ziele.length > 3 ? 131 : 79, platz), max: 92, klasse: 'ziele' }) || `<p class="soft sm">${n > 1 ? 'Alle Orte mit Landeplatz sind schon dabei.' : 'Dafür brauchst du einen zweiten Landeplatz. Wähle auf der Karte eine Stadt und baue dort.'}</p>`}${n > 1 ? '' : '<p class="soft sm tipp">Du kannst die Orte auch auf der Karte anklicken.</p>'}</div>
+<footer class="fuss"><button class="main" data-act="line-save" ${n < 2 || fehlt.length ? 'disabled' : ''}>${z(fehlt.length ? 'achtung' : 'start')}${!n ? 'Erst den Start wählen' : fehlt.length ? `Landeplatz fehlt: ${fehlt.map(c => city(c).name).join(', ')}` : n < 2 ? 'Noch ein Ziel wählen' : 'Linie eröffnen'}</button><div><button data-act="line-back" ${n ? '' : 'disabled'}>${z('zurueck')}Letzten Halt zurück</button><button data-act="line-stop">${z('zu')}Abbrechen</button></div></footer>`;
+}
