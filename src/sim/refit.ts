@@ -25,7 +25,7 @@ export function quote(g: Game, s: Ship, d: Design): Quote {
   for (const t of retrofits(g, s)) add(`Neue Technik: ${t}`, b.cost * .03, .03);
   if (changed) add('Überholung', b.cost * .01 + a.cost * .0009 * (100 - s.cond), .02);
   const gas = d.gas !== o.gas ? b.gasCost : Math.max(0, b.gasCost - a.gasCost); if (gas > 1) items.push([d.gas !== o.gas ? 'Neue Gasfüllung' : 'Gas nachfüllen', Math.round(gas)]);
-  const problems = [...b.problems], warnings = [...b.warnings], fit = g.halls.filter(h => h.ready <= g.hour && hallFits(h.type, d)); if (!changed) problems.unshift('Noch nichts geändert.'); if (!fit.length) problems.push('Keine deiner Hallen ist groß genug für dieses Schiff.');
+  const problems = [...b.problems], warnings = [...b.warnings], fit = g.halls.filter(h => h.ready <= g.hour && hallFits(h.type, d)); if (!changed) problems.unshift('Noch nichts geändert.'); if (s.schaden?.length) problems.unshift('Erst müssen die Schäden repariert werden.'); if (!fit.length) problems.push('Keine deiner Hallen ist groß genug für dieses Schiff.');
   if (d.L < o.L || d.L > maxLength(g, s) || d.D !== o.D || d.frame !== o.frame) problems.push('Durchmesser und Gerippe stehen fest, die Länge kann höchstens um ein Viertel wachsen.');
   const r = g.routes.find(x => x.id === s.route); if (r) for (let i = 1; i < r.stops.length; i++) { const p = legProblem(g, { design: d, techs: T } as Ship, r.stops[i - 1], r.stops[i]); if (p) { warnings.unshift(`Danach fällt die Linie weg. ${p}`); break; } }
   const work = b.work * Math.min(.85, w), workers = Math.max(1, ...fit.map(h => HALLS.find(t => t.id === h.type)!.workers)); return { items, cost: items.reduce((x, i) => x + i[1], 0), work, days: Math.max(2, Math.ceil(work / workers)), problems, warnings };

@@ -5,6 +5,7 @@ import { BUILDINGS, ECON, GOODS, MODULES, POLICIES, SLOTS, TALENTS, TRAITS, WORK
 import { specs } from './design';
 import * as G from './game';
 import { neueSpannung, zaehle, type Spannung } from './spannung';
+import { neuerHandel, type Handel } from './gebraucht';
 import type { Captain, Game, Rival, Route, Ship } from './game';
 const { clamp } = { clamp: (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)) };
 export interface Wish { id: number; city: string; kind: 'linie' | 'gaeste' | 'anlage' | 'fracht'; to?: string; build?: string; need: number; got: number; until: number; favor: number; pay: number }
@@ -16,9 +17,9 @@ export const bauart = (g: Game, s: Ship) => ({ name: s.design.name, L: s.design.
 export interface Depth {
   policies: string[]; crew: Captain[]; applicants: Captain[]; favor: Record<string, number>; build: Record<string, { id: string; ready: number }[]>; wishes: Wish[];
   price: Record<Good, number>; stock: Record<Good, number>; works: Record<string, number>; econ: { level: number; until: number }; trust: number; race: Record<string, number>; transfers: number;
-  event: { id: string; ship?: number; rival?: string; city?: string; bis?: number } | null; later: { h: number; id: string; ship?: number; rival?: string; city?: string }[]; flags: Record<string, number>; nextEvent: number; film: Film | null; szenen: Szene[]; /** Erfahrung der Reederei */ xp: number; /** Stufen der Verfeinerungen und Meisterschaften */ skills: Record<string, number>; /** zählt Änderungen am Baum */ skillsN: number; /** Ziele, Glückssträhne, Wettfahrten */ s: Spannung;
+  event: { id: string; ship?: number; rival?: string; city?: string; bis?: number } | null; later: { h: number; id: string; ship?: number; rival?: string; city?: string }[]; flags: Record<string, number>; nextEvent: number; film: Film | null; szenen: Szene[]; /** Erfahrung der Reederei */ xp: number; /** Stufen der Verfeinerungen und Meisterschaften */ skills: Record<string, number>; /** zählt Änderungen am Baum */ skillsN: number; /** Ziele, Glückssträhne, Wettfahrten */ s: Spannung; /** Gebrauchte Schiffe */ handel: Handel;
 }
-export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { alu: 1, stoff: 1, benzin: 1, gas: 1, helium: 1.1 }, stock: { alu: 0, stoff: 0, benzin: 0, gas: 0, helium: 0 }, works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null, szenen: [], xp: 0, skills: {}, skillsN: 0, s: neueSpannung() });
+export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { alu: 1, stoff: 1, benzin: 1, gas: 1, helium: 1.1 }, stock: { alu: 0, stoff: 0, benzin: 0, gas: 0, helium: 0 }, works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null, szenen: [], xp: 0, skills: {}, skillsN: 0, s: neueSpannung(), handel: neuerHandel() });
 export const pol = (g: Game, id: string) => g.x.policies.includes(id);
 export const openPolicies = (g: Game) => { for (let e = 0; e <= g.epoch; e++) if (!POLICIES.some(p => p.epoch === e && pol(g, p.id))) return POLICIES.filter(p => p.epoch === e); return []; };
 export function choosePolicy(g: Game, id: string) { if (!openPolicies(g).some(p => p.id === id)) return 'Diese Leitlinie steht jetzt nicht zur Wahl.'; g.x.policies.push(id); G.note(g, `Neue Leitlinie: ${POLICIES.find(p => p.id === id)!.name}.`, 'gut'); return null; }
