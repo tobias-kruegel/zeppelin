@@ -287,3 +287,5 @@ button.card.zeil{flex:none;display:flex;flex-direction:row;align-items:center;ga
 .dazu{display:block}@media(max-height:800px){.dazu{display:none}}
 .stufen{display:inline-flex;gap:4px}.stufen i{width:9px;height:9px;border-radius:50%;border:1px solid #e0b45c}.stufen i.an{background:#e0b45c}
 .builds .stand{grid-column:3;grid-row:1;white-space:nowrap}.builds .card .row.sb{justify-content:flex-start;gap:8px}
+
+.trend{display:inline-block;width:17px;height:17px;margin-left:7px;vertical-align:-2px;color:var(--soft)}.trend svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.trend.mehr{color:var(--green)}.trend.weniger{color:var(--red)}

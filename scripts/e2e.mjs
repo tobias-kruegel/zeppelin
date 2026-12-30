@@ -15,6 +15,13 @@ if (only === 'alles' || only === 'karte') { // Grenzlinie bei Straßburg gegen F
   await ev(() => { zep.u.city = 'par'; zep.render(); }); ok('Das Stadtfenster nennt das Wahrzeichen', /Wahrzeichen\s*Eiffelturm/.test(await p.innerText('#ui'))); await ev(() => { zep.u.city = null; });
   await ev(() => { zep.map.view(9.8, 48.6, 4200); zep.u.tab = 'reederei'; zep.render(); });
 }
+if (only === 'alles' || only === 'karte') { // Auswahl, Entfernungen und Geldpfeil. Die Nordsee ist frei von Städten
+  await ev(() => { zep.u.tab = null; zep.u.city = null; zep.render(); zep.map.view(6, 52, 3000); }); await wait(300); const q = await ev(() => zep.map.project('fri')); await p.mouse.click(q[0], q[1]); ok('Ein Klick wählt die Stadt', await ev(() => zep.u.city) === 'fri');
+  const see = await ev(() => { const a = zep.map.project('ams'), b = zep.map.project('lon'); return [(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - 60]; }); await p.mouse.move(...see); await p.mouse.down(); await p.mouse.move(see[0] + 20, see[1], { steps: 4 }); await p.mouse.up(); ok('Ziehen behält die Auswahl', await ev(() => zep.u.city) === 'fri');
+  await shot('ui-karte-entfernungen'); await p.mouse.click(see[0] + 20, see[1]); ok('Ein Klick auf die freie Karte hebt die Auswahl auf', await ev(() => zep.u.city === null && !document.querySelector('#ui .panel')));
+  const art = d => p.evaluate(d => { zep.g.cash += d; zep.render(); return document.querySelector('.trend').className; }, d); ok('Der Geldpfeil zeigt weniger, gleich und mehr', /weniger/.test(await art(-5000)) && /gleich/.test(await art(5000)) && /mehr/.test(await art(5000))); await art(-5000);
+  await ev(() => { zep.map.view(9.8, 48.6, 4200); zep.u.tab = 'reederei'; zep.render(); });
+}
 if (only === 'alles' || only === 'karte') { // Der Server fällt aus, die Bilder müssen trotzdem da sein
   await p.waitForFunction('zep.loaded.n === zep.loaded.all', null, { timeout: 20000 }); const cut = r => r.abort(); await p.route('**/*', cut); const n0 = errs.length, broken = []; let seen = 0;
   for (const id of ['zue', 'mue', 'fri', 'par', 'lon', 'chi']) { await p.evaluate(i => { zep.u.tab = null; zep.u.city = i; zep.render(); }, id); for (const t of await p.$$eval('#ui .tabs [data-act="teil"]', a => a.map(x => x.dataset.id))) { await act('teil', t); const r = await ev(async () => { const im = [...document.querySelectorAll('#ui img')]; im.forEach(i => i.loading = 'eager'); await Promise.all(im.map(i => i.decode().catch(() => 0))); return im.map(i => i.naturalWidth > 0); }); seen += r.length; if (r.includes(false)) broken.push(id + ' ' + t); } }
