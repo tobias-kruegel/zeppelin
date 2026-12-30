@@ -18,7 +18,7 @@ const hol = (n: string, px: number): Bild | null => { const k = klein.get(n) ?? 
 /** Mitte und halbe Breite des Hafengeländes im Stadtbild, z: Vergrößerung */
 export const HAFEN = { x: .764, y: .645, r: .141, z: 1.25 };
 /** Stadt mit dem eigenen Lufthafen (0 = keiner) */
-export const sprite = (id: string, lvl: number, px: number): Bild | null => { const s = hol('s:' + id, px); if (!s || !lvl) return s; const h = hol('h:' + lvl, px); if (!h) return s; const key = `${id}${lvl}|${s.width}|${h.width}`; let f = fertig.get(key); if (!f) fertig.set(key, f = canvas(s.width, x => { x.drawImage(s, 0, 0); const w = s.width, z = HAFEN.z; x.drawImage(h, HAFEN.x * w * (1 - z), HAFEN.y * w * (1 - z), w * z, w * z); })); return f; };
+export const sprite = (id: string, lvl: number, px: number): Bild | null => { const s = hol('s:' + id, px); if (!s || !lvl) return s; lvl = Math.min(lvl, 3); const h = hol('h:' + lvl, px); if (!h) return s; const key = `${id}${lvl}|${s.width}|${h.width}`; let f = fertig.get(key); if (!f) fertig.set(key, f = canvas(s.width, x => { x.drawImage(s, 0, 0); const w = s.width, z = HAFEN.z; x.drawImage(h, HAFEN.x * w * (1 - z), HAFEN.y * w * (1 - z), w * z, w * z); })); return f; };
 /** Luftschiff von oben, Bug nach rechts */
 export const shipSprite = () => klein.get('l:schiff') ?? null;
 /** Dörfer, Wälder, Schiffe. art: "name" oder "name:stil", v: Spielart */

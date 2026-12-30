@@ -6,10 +6,11 @@ import type { Game, Route, Ship } from '../sim/game';
 import { face, img } from './bilder';
 import { de, esc, mark } from './fmt';
 import { breite } from './teile';
+import { linienAusbau } from './ausbau';
 import { z } from './zeichen';
 
 /** Offenes Auswahlfenster: Schiffe für eine Linie oder Linien für ein Schiff. „hand“ ist das Schiff, das gerade gezogen wird. */
-export const zuteilung = { offen: null as { art: 'linie' | 'schiff'; id: number } | null, hand: null as number | null };
+export const zuteilung = { offen: null as { art: 'linie' | 'schiff' | 'ausbau'; id: number } | null, hand: null as number | null };
 export const LEISTE = 84;
 const auf = (g: Game, r: Route) => g.ships.filter(s => s.route === r.id), kmVon = (r: Route) => r.stops.slice(1).reduce((a, c, i) => a + G.dist(r.stops[i], c), 0);
 /** Was die Schiffe einer Linie zusammen etwa im Monat einfahren. Mehrere teilen sich die Reisenden. */
@@ -32,10 +33,11 @@ export function besatzung(g: Game, r: Route) {
   const ss = auf(g, r); return `<div class="crew">${ss.slice(0, ss.length > 2 ? 1 : 2).map(s => plakette(g, s, true)).join('')}${ss.length > 2 ? `<button class="small" data-act="zu-linie" data-id="${r.id}">und ${ss.length - 1} weitere</button>` : ''}${ss.length ? '' : `<p class="bad sm mz">${z('achtung')}Noch kein Schiff, die Linie ruht</p>`}</div>`;
 }
 
-const zeile = (o: { act: string; id: string; bild: string; titel: string; sub: string; wert: string; knopf: string; an: boolean; nein: string | null }) => `<button class="card zeil ${o.an ? 'an' : ''} ${o.nein ? 'geht-nicht' : ''}" data-key="${o.id}" data-act="${o.act}" data-id="${o.id}" ${o.nein ? 'disabled' : ''}>${o.bild}<span class="wer"><b>${o.titel}</b><small>${o.nein ? esc(o.nein) : o.sub}</small></span>${o.nein ? '' : `<span class="wert"><b>${o.wert}</b></span><span class="tat">${z(o.an ? 'haken' : 'plus')}${o.knopf}</span>`}</button>`;
-const huelle = (titel: string, sub: string, inhalt: string, fuss = '') => `<div class="veil" data-key="zuteilung"><section class="dialog zuteilen" role="dialog" aria-label="${titel}"><header><div><h1 class="mz">${z('zeppelin')}${titel}</h1><p class="soft">${sub}</p></div><button class="kreuz" data-act="zu-zu" aria-label="Fenster schließen" title="Schließen">${z('zu')}</button></header><div class="zeilen">${inhalt}</div><div class="row">${fuss}<span class="sp"></span><button class="main" data-act="zu-zu">${z('haken')}Fertig</button></div></section></div>`;
+export const zeile = (o: { act: string; id: string; bild: string; titel: string; sub: string; wert: string; knopf: string; an: boolean; nein: string | null }) => `<button class="card zeil ${o.an ? 'an' : ''} ${o.nein ? 'geht-nicht' : ''}" data-key="${o.id}" data-act="${o.act}" data-id="${o.id}" ${o.nein ? 'disabled' : ''}>${o.bild}<span class="wer"><b>${o.titel}</b><small>${o.nein ? esc(o.nein) : o.sub}</small></span>${o.nein ? '' : `<span class="wert"><b>${o.wert}</b></span><span class="tat">${z(o.an ? 'haken' : 'plus')}${o.knopf}</span>`}</button>`;
+export const huelle = (titel: string, sub: string, inhalt: string, fuss = '') => `<div class="veil" data-key="zuteilung"><section class="dialog zuteilen" role="dialog" aria-label="${titel}"><header><div><h1 class="mz">${z('zeppelin')}${titel}</h1><p class="soft">${sub}</p></div><button class="kreuz" data-act="zu-zu" aria-label="Fenster schließen" title="Schließen">${z('zu')}</button></header><div class="zeilen">${inhalt}</div><div class="row">${fuss}<span class="sp"></span><button class="main" data-act="zu-zu">${z('haken')}Fertig</button></div></section></div>`;
 export function zuteilungHtml(g: Game) {
   const o = zuteilung.offen; if (!o) return '';
+  if (o.art === 'ausbau') { const r = g.routes.find(x => x.id === o.id); return r ? linienAusbau(g, r) : ''; }
   // Die Reihenfolge bleibt beim Klicken gleich, nur Unpassendes steht unten
   if (o.art === 'linie') {
     const r = g.routes.find(x => x.id === o.id); if (!r) return ''; const l = g.ships.map(s => ({ s, an: s.route === r.id, p: G.routeProblem(g, s, r), m: mehr(g, r, s) }));
