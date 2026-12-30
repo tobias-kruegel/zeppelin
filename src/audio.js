@@ -8,6 +8,8 @@ export const isMuted=()=>muted;
 const env=(g,t,a,d,v)=>{g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)};
 export function click(){if(!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(180,t+.05);env(g,t,.002,.06,.05);o.connect(g).connect(master);o.start(t);o.stop(t+.1)}
 export function chime(good=true){if(!ac)return;const t=ac.currentTime;(good?[392,494,587]:[330,294,220]).forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;env(g,t+i*.11,.01,.7,.07);o.connect(g).connect(master);o.start(t+i*.11);o.stop(t+i*.11+.8)})}
+/** Eine Signalrakete steigt */
+export function pfiff(){if(!ac)return;const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.setValueAtTime(700,t);o.frequency.exponentialRampToValueAtTime(1900,t+1.1);env(g,t,.05,1.2,.03);o.connect(g).connect(master);o.start(t);o.stop(t+1.4)}
 export function hammer(){if(!ac)return;const t=ac.currentTime,p=.5+Math.random()*.6;for(const f of[1730,2590,3910]){const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f*p;env(g,t,.001,.16+Math.random()*.2,.008);o.connect(g).connect(master);o.start(t);o.stop(t+.5)}}
 export function thunder(far=1){if(!ac)return;const t=ac.currentTime+far*1.2,s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=nb;f.type='lowpass';f.frequency.setValueAtTime(900/(1+far),t);f.frequency.exponentialRampToValueAtTime(70,t+2.2);env(g,t,.03,2.6,.9/(1+far));s.connect(f).connect(g).connect(master);s.start(t);s.stop(t+2.9)}
 /** Motoren und Wind während des Flugs */
