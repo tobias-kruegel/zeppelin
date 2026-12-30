@@ -101,7 +101,7 @@ function abwurf(c,m,G){
 /** Durch das Tal im Nebel, von Signalfeuer zu Signalfeuer */
 function pass(c,m){
  const{S,smoke}=c,W=c.orte,H=m.hilfen;let i=0,durch=0,rauch=0;const zielVon=j=>({x:W[j].x,z:W[j].z,y:W[j].y+90,r:0,label:j===W.length-1?'Hinter dem Pass':`Feuer ${j+1}`,task:'Folge den Signalfeuern durch das Tal. Bleib unter 350 Metern über den Feuern, sonst verlierst du sie im Nebel.'});
- const o={warp:3,wende:1.6,boden:1.6,ziele:[zielVon(0)],span:2600,get nr(){return i},
+ const o={warp:4,wende:1.6,boden:1.6,ziele:[zielVon(0)],span:2600,get nr(){return i},
   schritt(d,dt){rauch-=dt;if(rauch<0){rauch=.07;for(let j=i;j<Math.min(W.length,i+3);j++){const w=W[j];if(Math.hypot(w.x-S.x,w.z-S.z)>(H.schein?3400:2300))continue;for(const s of[-1,1]){const p=V(w.x+w.q[0]*s*85,w.y+3,w.z+w.q[1]*s*85);smoke.add(p,V((Math.random()-.5)*4,9,(Math.random()-.5)*4),11,3,1.5,0,1)}}}
    const w=W[i],dx=S.x-w.x,dz=S.z-w.z,l=dx*w.f[0]+dz*w.f[1],q=Math.abs(dx*w.q[0]+dz*w.q[1]),h=S.y-w.y;if(l>0&&l<900){if(q<240&&h<380){durch++;c.ton(true);c.sagt(['Das erste Feuer liegt hinter dir.','Weiter so, das Tal biegt ab.','Gut gehalten.'][i%3],2.5)}else{c.ton(false);c.sagt(h>=380?'Zu hoch, das Feuer war kaum zu sehen.':'Am Feuer vorbei. Zurück ins Tal!',3)}i++;if(i>=W.length){const p=clamp(Math.round(100*durch/W.length-c.schaden()*.6),5,100);c.ende(true,durch===W.length?'Alle Feuer gefunden! Hinter dem Pass liegt das Tal in der Sonne.':'Durch! Hinter dem Pass reißt der Nebel auf.',{punkte:p});return}o.ziele=[zielVon(i)]}
    else if(h>380&&Math.hypot(dx,dz)<1500)c.sagt('Tiefer, sonst verschwindet das Feuer im Nebel.');if(o.zeit>420)c.ende(false,'Der Nebel wird zu dicht. Der Kapitän kehrt um.',{punkte:0})},

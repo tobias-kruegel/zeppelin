@@ -225,8 +225,8 @@ function moveShip(g: Game, s: Ship, hd: number) {
     s.leg = n; depart(g, s, r.stops[n], r); return;
   }
   if (!fly) { return; }
-  const p = pos(s); const wind = Karte.rueckenwind(g, s); const v = Math.max(12, sp.cruise * D.speedK(g, s) + wind) * (s.cond < 40 ? .8 : 1) * (has(g, 'peilung') ? 1.05 : 1); s.done += v; s.hoursTotal++; D.tire(g, s); wear(s, D.wearK(g, s) * (.016 + (s.cond < 50 ? .01 : 0)) / Math.sqrt(sp.strength));
-  if (Karte.unterwegs(g, s)) return; if (s.done >= s.km) { arrive(g, s); return; }
+  const p = pos(s); const wind = Karte.rueckenwind(g, s, p); const v = Math.max(12, sp.cruise * D.speedK(g, s) + wind) * (s.cond < 40 ? .8 : 1) * (has(g, 'peilung') ? 1.05 : 1); s.done += v; s.hoursTotal++; D.tire(g, s); wear(s, D.wearK(g, s) * (.016 + (s.cond < 50 ? .01 : 0)) / Math.sqrt(sp.strength));
+  if (Karte.unterwegs(g, s, p)) return; if (s.done >= s.km) { arrive(g, s); return; }
   if (g.hour < s.calm) return;
   for (const st of g.storms) if (kmBetween(p, [st.lon, st.lat]) < st.r * stormLife(st, g.hour)) { if (rnd(g) < 1 - (has(g, 'weltwetter') ? .25 : 1) * (D.mod(s, 'wetterfunk') ? .6 : 1)) { s.late += 2; s.wait = 2; s.calm = g.hour + 20; return; } raise(g, s, 'sturm', st.id); return; }
   if (rnd(g) < .0032 * (1.7 - s.cond / 100) * (1.3 - s.captain.skill / 200) * D.tiredFactor(s.captain) * K(g, 'zwischenfall') * modK(s.design, 'zwischenfall') * (1 - .3 * D.bauK(g, s.to, 'leuchtfeuer'))) { const y = yearOf(g), winter = [10, 11, 0, 1, 2].includes(dateOf(g).getUTCMonth()); const l = CRISES.filter(c => c.weight > 0 && (!c.from || y >= c.from) && (!c.until || y < c.until) && (c.id !== 'eis' || winter) && (!c.need || (c.need === 'H2' ? s.design.gas === 'H2' : s.load[c.need] > 0)) && (c.id !== 'nebel' || s.done / s.km > .6)); let t = rnd(g) * l.reduce((a, c) => a + c.weight, 0); for (const c of l) if ((t -= c.weight) <= 0) { raise(g, s, c.id); break; } }
