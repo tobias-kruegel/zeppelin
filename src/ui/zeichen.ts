@@ -2,6 +2,7 @@
 const Z = {
   zeppelin: '<path d="M2 11c3-5 15-5 19 0-4 5-16 5-19 0zM18 8l3-3v12l-3-3M9 15v3h5v-3"/>',
   linie: '<path d="M5 19a2 2 0 1 0 0-.01M19 5a2 2 0 1 0 0-.01M7 19h7a3.500 3.500 0 0 0 0-7h-4a3.500 3.500 0 0 1 0-7h7"/>',
+  stift: '<path d="M4 20l1-5L16 4l4 4L9 19zM13.500 6.500l4 4"/>', hoch: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', zu: '<path d="M6 6l12 12M18 6L6 18"/>', zurueck: '<path d="M9 6l-5 5 5 5M4 11h10a5 5 0 0 1 0 10h-3"/>',
   start: '<path d="M6 21V4M6 5c5-3 8 3 13 0v9c-5 3-8-3-13 0"/>', strecke: '<path d="M4 18l5-12 6 12 5-12M3 21h18"/>',
   uhr: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.500 2"/>',

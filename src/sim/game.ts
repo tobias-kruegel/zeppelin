@@ -17,7 +17,7 @@ export interface Ship { id: number; design: Design; techs: string[]; built: numb
 export interface Hall { id: number; type: string; ready: number; job: Job | null; service: number | null; refit?: Refit | null; /** Einrichtung der Halle */ teile?: { id: string; ready: number }[] }
 export interface Refit { ship: number; design: Design; techs: string[]; done: number; work: number }
 export interface Job { design: Design; techs: string[]; done: number; work: number; rush: boolean; paid: number }
-export interface Route { id: number; name: string; stops: string[]; price: number; wait: Record<string, { pax: number; mail: number; freight: number }>; earned: number; trips: number; /** Ausbau der Linie */ teile?: string[] }
+export interface Route { id: number; name: string; stops: string[]; price: number; wait: Record<string, { pax: number; mail: number; freight: number }>; earned: number; trips: number; /** Ausbau der Linie */ teile?: string[]; /** Fahrten bis zur letzten Änderung der Strecke */ seit?: number }
 export interface Port { level: number; next: number; ready: number }
 export interface Storm { id: number; lat: number; lon: number; r: number; power: number; /** Zug in Grad je 6 Stunden */ vx: number; vy: number; until: number; born?: number }
 export interface Crisis { id: number; def: string; ship: number; storm?: number }
@@ -126,7 +126,26 @@ export function legProblem(g: Game, s: Ship, a: string, b: string): string | nul
   const sp = shipSpecs(s), d = dist(a, b); if (d > sp.range) return `${city(a).name}–${city(b).name}: ${Math.round(d)} km, das Schiff schafft ${Math.round(sp.range)} km.`;
   for (const c of [a, b]) { const l = portLevel(g, c); if (!l) return `${city(c).name} hat keinen Landeplatz.`; if (sp.V > PORTS[l].maxV) return `${city(c).name}: ${PORTS[l].name} ist zu klein für dieses Schiff.`; } return null;
 }
-export function createRoute(g: Game, stops: string[]): Route | string { if (stops.length < 2) return 'Eine Linie braucht mindestens zwei Orte.'; for (let i = 0; i < stops.length; i++) { if (!portLevel(g, stops[i])) return `${city(stops[i]).name} hat noch keinen Landeplatz.`; if (i && stops[i] === stops[i - 1]) return 'Zweimal derselbe Ort hintereinander geht nicht.'; } const r: Route = { id: g.nid++, name: stops.map(s => city(s).name).join(' – '), stops: [...stops], price: 1, wait: {}, earned: 0, trips: 0 }; g.routes.push(r); for (const v of g.rivals) if (!v.owned && v.links.some(l => stops.some((c, i) => i > 0 && l.includes(c) && l.includes(stops[i - 1])))) v.rel -= 9; return r; }
+const halteProblem = (g: Game, stops: string[]): string | null => { if (stops.length < 2) return 'Eine Linie braucht mindestens zwei Orte.'; for (let i = 0; i < stops.length; i++) { if (!portLevel(g, stops[i])) return `${city(stops[i]).name} hat noch keinen Landeplatz.`; if (i && stops[i] === stops[i - 1]) return 'Zweimal derselbe Ort hintereinander geht nicht.'; } return null; };
+const linienName = (stops: string[]) => stops.map(s => city(s).name).join(' – '), faehrt = (stops: string[], a: string, b: string) => stops.some((c, i) => i > 0 && (c === a && stops[i - 1] === b || c === b && stops[i - 1] === a));
+/** Reedereien ärgern sich über Strecken, die sie selbst fahren. „alt“ sind die Halte vor einer Änderung */
+const verstimmen = (g: Game, stops: string[], alt: string[] = []) => { for (const v of g.rivals) if (!v.owned && v.links.some(([a, b]) => faehrt(stops, a, b) && !faehrt(alt, a, b))) v.rel -= 9; };
+export function createRoute(g: Game, stops: string[]): Route | string { const p = halteProblem(g, stops); if (p) return p; const r: Route = { id: g.nid++, name: linienName(stops), stops: [...stops], price: 1, wait: {}, earned: 0, trips: 0 }; g.routes.push(r); verstimmen(g, stops); return r; }
+/** Was eine neue Strecke kostet: Der vorhandene Ausbau wird für die zusätzlichen Kilometer ergänzt */
+export const aendernPreis = (g: Game, r: Route, stops: string[]) => Math.max(0, (r.teile ?? []).reduce((a, t) => a + linienTeilPreis(g, { ...r, stops }, t) - linienTeilPreis(g, r, t), 0));
+/** Schiffe der Linie, die eine andere Strecke nicht fahren könnten, mit Grund */
+export const aendernVerlierer = (g: Game, r: Route, stops: string[]) => g.ships.filter(s => s.route === r.id).flatMap(s => { const p = routeProblem(g, s, { ...r, stops }); return p ? [{ s, p }] : []; });
+/** Neue Halte für eine bestehende Linie. Preis, Ausbau, Einnahmen und Wartende bleiben, laufende Fahrten gehen zu Ende. */
+export function changeRoute(g: Game, id: number, stops: string[]): string | { weg: Ship[] } {
+  const r = g.routes.find(x => x.id === id); if (!r) return 'Diese Linie gibt es nicht.'; const p = halteProblem(g, stops); if (p) return p; const preis = aendernPreis(g, r, stops); if (preis && g.cash < preis) return 'Dafür reicht das Geld nicht.';
+  const weg = aendernVerlierer(g, r, stops).map(x => x.s), alt = r.stops; if (preis) pay(g, 'bau', -preis); verstimmen(g, stops, alt); r.stops = [...stops]; r.name = linienName(stops); r.seit = r.trips;
+  for (const s of g.ships) if (s.route === id) {
+    if (weg.includes(s)) { s.route = null; continue; }
+    // Platz auf der neuen Strecke suchen und möglichst in dieselbe Richtung weiterfahren
+    const ort = s.status === 'fahrt' ? s.to : s.at, i = alt[s.leg] === ort ? s.leg : alt.indexOf(ort), dann = i < 0 ? undefined : alt[i + s.dir] ?? alt[i - s.dir]; s.leg = Math.max(0, stops.indexOf(ort)); s.dir = dann !== undefined && s.leg > 0 && stops[s.leg - 1] === dann ? -1 : 1;
+  }
+  note(g, `Neue Strecke: ${r.name}.`); return { weg };
+}
 /** Warum ein Schiff eine Linie nicht fahren kann, sonst null */
 export function routeProblem(g: Game, s: Ship, r: Route): string | null { if (H.frachter(s) && !has(g, 'fracht')) return `Die ${s.design.name} trägt nur Fracht. Auf Linien gibt es die erst mit der Technik „${tech('fracht').name}“, bis dahin fährt sie Frachtaufträge.`; for (let i = 1; i < r.stops.length; i++) { const p = legProblem(g, s, r.stops[i - 1], r.stops[i]); if (p) return p; } return null; }
 export function assign(g: Game, s: Ship, routeId: number | null): string | null {
