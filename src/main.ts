@@ -16,6 +16,7 @@ import { FRIST, befehleHtml, jubelHtml, jubelPruefen, karten, kartenHtml, kompas
 import { DAUER, createRennhud } from './ui/rennen';
 import { engineOf, specs, type Design } from './sim/design';
 import { createMap } from './ui/map';
+import { kasseMerken, kassePfeil } from './ui/kasse';
 import { fleetShip, isPage, panel, type Tab, type UiState } from './ui/panels';
 import { img, loaded, pic, preload } from './ui/bilder';
 import { buero, type Teil } from './ui/entwurf';
@@ -37,7 +38,7 @@ const opt = Object.assign({ mute: false, qf: -1, qh: -1, still: false }, JSON.pa
 let g: G.Game = G.newGame(), playing = false, speed = 0, back = 1, frac = 0, busy = false, menu = false, toast = '', toastT = 0, pausiert = false, zaehler: ReturnType<typeof stand> | null = null, confirmSell: number | null = null, umlernen = false;
 const u: UiState = { tab: 'reederei', city: null, ship: null, draft: [], drafting: false, hall: 1, tech: 'dreieck' };
 const mapUi = { sel: null as string | null, draft: u.draft, hover: null, ship: null as number | null, plant: false };
-const map = createMap($('#map') as HTMLCanvasElement, mapUi, id => { click(); if (u.drafting) addStop(id); else { u.tab = null; u.city = id; } render(); }, id => { click(); u.tab = 'flotte'; u.ship = id; render(); });
+const map = createMap($('#map') as HTMLCanvasElement, mapUi, id => { click(); if (u.drafting) addStop(id); else { u.tab = null; u.city = id; } render(); }, id => { click(); u.tab = 'flotte'; u.ship = id; render(); }, () => { if (u.tab !== null || !u.city) return; click(); u.city = null; render(); });
 let hangar: ReturnType<typeof createHangar> | null = null, flight: Awaited<ReturnType<typeof createFlight>> | null = null;
 let toastTon = 'schlecht'; const say = (t: string, ton = 'schlecht') => { toast = t; toastTon = ton; toastT = performance.now(); render(); };
 /** Merkt sich Kasse und Ruf und nennt danach den Unterschied */
@@ -65,7 +66,7 @@ function render() {
   if (!playing) return; if (!g.halls.some(h => h.id === u.hall && h.ready <= g.hour)) u.hall = g.halls[0].id; const plan = entwurf(), d = G.dateOf(g), inHall = u.tab === 'werft' && !plan, page = isPage(u) || !!plan; mapUi.sel = u.tab === null ? u.city : null; mapUi.draft = u.drafting ? u.draft : []; mapUi.plant = u.drafting; mapUi.ship = u.tab === 'flotte' ? u.ship : null;
   document.body.classList.toggle('seite', page); document.body.classList.toggle('zeitlupe', !!g.crises[0] && karten.krise === g.crises[0].id && speed > 0); const frei = !page && u.tab === null && !u.city; $('#map').hidden = inHall || page; $('#hangar').hidden = !inHall; if (inHall) showHangar(); else hangar?.stop(); const fs = u.tab === 'flotte' ? fleetShip(g, u) : null; if (fs) mapUi.ship = fs.id; if (plan ? buero.ansicht !== 'modell' : !fs) studio?.stop();
   const notes = [...(toast && performance.now() - toastT < 5200 ? [{ text: toast, tone: toastTon }] : []), ...(page ? [] : g.notes.filter(n => g.hour - n.h < [40, 40, 90, 240][speed] / STRAFF).slice(0, 2))];
-  morph($('#ui'), `${page && !plan ? `<div class="scene" data-key="scene" data-keep data-n="raum_${u.tab}" style="background-image:url(${pic('raum_' + u.tab)})"></div>` : ''}<div class="top" data-key="top"><div class="stat"><small>${d.toLocaleDateString('de-DE', { weekday: 'long', timeZone: 'UTC' })}</small><b>${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</b></div><div class="stat"><small>Kasse</small><b class="${g.cash < 0 ? 'neg' : ''}">${mark(g.cash)}</b></div><div class="stat"><small>Ruf</small><b>${de(g.rep)}</b></div><div class="speed" role="group" aria-label="Spieltempo">${ICON.map((p, i) => `<button data-act="speed" data-id="${i}" aria-label="${SPN[i]}" title="${SPN[i]}" aria-pressed="${speed === i}"><svg viewBox="0 0 18 18">${p}</svg></button>`).join('')}<button data-act="menu" style="padding:0 10px">Menü</button></div></div>
+  morph($('#ui'), `${page && !plan ? `<div class="scene" data-key="scene" data-keep data-n="raum_${u.tab}" style="background-image:url(${pic('raum_' + u.tab)})"></div>` : ''}<div class="top" data-key="top"><div class="stat"><small>${d.toLocaleDateString('de-DE', { weekday: 'long', timeZone: 'UTC' })}</small><b>${d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</b></div><div class="stat"><small>Kasse</small><b class="${g.cash < 0 ? 'neg' : ''}">${mark(g.cash)}${kassePfeil(g)}</b></div><div class="stat"><small>Ruf</small><b>${de(g.rep)}</b></div><div class="speed" role="group" aria-label="Spieltempo">${ICON.map((p, i) => `<button data-act="speed" data-id="${i}" aria-label="${SPN[i]}" title="${SPN[i]}" aria-pressed="${speed === i}"><svg viewBox="0 0 18 18">${p}</svg></button>`).join('')}<button data-act="menu" style="padding:0 10px">Menü</button></div></div>
 <div class="notes" aria-live="polite">${notes.map(n => `<p class="${n.tone}">${esc(n.text)}</p>`).join('')}</div>${plan || panel(g, u)}<nav class="dock" data-key="dock" aria-label="Bereiche">${([['', 'Karte'], ...TABS] as [string, string][]).map(([k, n]) => `<button data-act="tab" data-id="${k}" aria-current="${(u.tab ?? '') === k}"><svg viewBox="0 0 24 24" aria-hidden="true">${SIGN[k]}</svg><span>${n}</span></button>`).join('')}</nav>${kartenHtml(g, page || inHall)}${!page && !inHall && !speed ? `<button class="steht" data-key="steht" data-act="speed" data-id="${back}"><svg viewBox="0 0 18 18" aria-hidden="true">${ICON[1]}</svg><span>Das Spiel ist angehalten<small>Hier klicken, dann geht es weiter</small></span></button>` : ''}${frei ? kompass(g) : ''}${jubelHtml()}${dialog()}`);
   const kopf = document.querySelector<HTMLElement>('.page:not(.p-buero):not(.p-flotte)>header')?.offsetHeight; if (kopf && Math.abs(kopf - mass.kopf) > 1) { mass.kopf = kopf; return render(); }
   atmo.zeig(document.querySelector<HTMLElement>('.scene'), !opt.still);
@@ -133,7 +134,7 @@ function takt(dt: number) {
   const c = g.crises.find(x => x.id === karten.krise); if (c && speed && !karten.halt) { karten.rest -= dt; if (karten.rest <= 0) { kapitaen(c); karten.ruhe = 0; render(); } }
   if (g.x.event && karten.brieftId !== g.x.event.id) { karten.brieftId = g.x.event.id; karten.brief = false; if (speed) chime(true); } if (!g.x.event) karten.brieftId = '';
   const a = g.x.s.angebot; if (a?.bereit && S.startklar(g, a).length) { S.rennenStarten(g); chime(true); render(); }
-  if (speed) { frac += dt * (c ? Math.min(RATE[speed], ZEITLUPE) : RATE[speed]); while (frac >= 1 && !g.x.film) { G.tick(g); frac--; if (g.crises.length && !c) { frac = Math.min(frac, .99); break; } } }
+  if (speed) { frac += dt * (c ? Math.min(RATE[speed], ZEITLUPE) : RATE[speed]); while (frac >= 1 && !g.x.film) { G.tick(g); kasseMerken(g); frac--; if (g.crises.length && !c) { frac = Math.min(frac, .99); break; } } }
   zaehler = zaehler ? jubelPruefen(g, zaehler) : stand(g); void seite;
 }
 /** Niemand greift ein: Der Kapitän nimmt den sicheren Weg */

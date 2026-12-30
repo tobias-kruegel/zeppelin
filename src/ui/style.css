@@ -279,3 +279,4 @@ button.card.zeil{flex:none;display:flex;flex-direction:row;align-items:center;ga
 .paar{flex:none;display:flex;width:104px;height:46px;border-radius:8px;overflow:hidden}.paar .ph{flex:1;width:50%;height:100%;object-fit:cover}.punkt{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;color:var(--brass);background:#ffffff14}.leerlauf{border-style:dashed!important}.fleetship .zeil .tat{min-width:0}.fleetship .paar{width:72px}
 @media(max-width:860px){.leinen{height:auto;flex-wrap:wrap}.zeil .wert{display:none}}
 .zeil .wer small{white-space:normal;overflow-wrap:anywhere}button.card.zeil.geht-nicht:disabled{opacity:.7}
+.trend{display:inline-block;width:17px;height:17px;margin-left:7px;vertical-align:-2px;color:var(--soft)}.trend svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.trend.mehr{color:var(--green)}.trend.weniger{color:var(--red)}
