@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import * as G from '../src/sim/game';
+import * as K from '../src/sim/karte';
+import { anflug, landungFertig } from '../src/sim/fliegen';
+/** Eine kleine Reederei mit einem Schiff zwischen Friedrichshafen und Frankfurt */
+function spiel() { const g = G.newGame(5); g.cash = 9e5; G.orderShip(g, 1, G.starterDesign(g)); G.buildPort(g, 'fra'); while (!g.ships.length) lauf(g, 1); G.assign(g, g.ships[0], (G.createRoute(g, ['fri', 'fra']) as G.Route).id); lauf(g, 1500); return g; }
+const lauf = (g: G.Game, n: number) => { for (let i = 0; i < n; i++) { G.tick(g); g.crises = []; g.storms = []; g.x.event = null; for (const s of g.ships) s.cond = 90; } };
+const bis = (g: G.Game, f: () => boolean) => { let n = 0; while (!f()) { lauf(g, 1); if (++n > 4000) throw new Error('kommt nicht so weit'); } return n; };
+const faehrt = (g: G.Game) => bis(g, () => g.ships[0].status === 'fahrt' && g.ships[0].done > 20 && g.ships[0].done < 120);
+const fund = (g: G.Game, art: K.FundArt = 'fest'): K.Fund => { const f = { id: g.nid++, art, name: 'Probe', p: [10, 50.4] as K.P, bis: g.hour + 900, geld: 5000, ruf: 2 }; g.x.s.karte.funde = [f]; g.x.s.karte.fundAb = 1e9; return f; };
+describe('Kurs auf der Karte', () => {
+  it('ein gezogener Kurs ist länger, beginnt beim Schiff und führt ans Ziel', () => { const g = spiel(); faehrt(g); const s = g.ships[0], vor = G.pos(s), p = K.planen(g, s, [10.6, 48.8]); expect(p.fehler).toBeUndefined(); expect(p.mehr).toBeGreaterThan(20); const kasse = g.cash; expect(K.kursSetzen(g, s, p)).toBeNull(); expect(G.kmBetween(vor, G.pos(s))).toBeLessThan(1); expect(g.cash).toBeLessThan(kasse); const ziel = s.to; bis(g, () => s.status === 'dock'); expect(s.at).toBe(ziel); bis(g, () => s.status === 'fahrt'); expect(s.bahn).toBeUndefined(); });
+  it('große Umwege und Schiffe in der Werft lehnt die Karte ab', () => { const g = spiel(); faehrt(g); const s = g.ships[0]; expect(K.planen(g, s, [-30, 40]).fehler).toBeTruthy(); s.status = 'werft'; expect(K.planen(g, s, [10, 49]).fehler).toBeTruthy(); });
+  it('gezogene Kurse zählen nicht als weiteste Etappe', () => { const g = spiel(); faehrt(g); const s = g.ships[0], m = g.stats.maxLeg; K.kursSetzen(g, s, K.planen(g, s, [10.9, 48.9])); expect(s.km).toBeGreaterThan(m); bis(g, () => s.status === 'dock'); expect(g.stats.maxLeg).toBeCloseTo(m, 3); });
+  it('der Wind hebt sich im Mittel auf und bleibt mäßig', () => { let u = 0, v = 0, m = 0, n = 0; for (let h = 0; h < 9000; h += 37) for (let i = -170; i < 180; i += 23) for (let j = -60; j < 80; j += 11) { const w = K.windAt(i, j, h); u += w[0]; v += w[1]; m = Math.max(m, Math.hypot(...w)); n++; } expect(Math.abs(u / n)).toBeLessThan(.6); expect(Math.abs(v / n)).toBeLessThan(.6); expect(m).toBeLessThan(16); });
+  it('ein Kurs über die Datumsgrenze bleibt heil', () => { const b: K.P[] = [[175, 10], [-175, 12]]; expect(K.bahnKm(b)).toBeLessThan(1200); expect(Math.abs(K.punkt(b, K.bahnKm(b) / 2)[0])).toBeGreaterThan(178); });
+});
+describe('Funde', () => {
+  it('ein Schiff fährt hin, wartet, der Kapitän handelt, und es fährt zurück', () => { const g = spiel(), s = g.ships[0], f = fund(g); bis(g, () => s.status === 'dock' && s.at === 'fra'); const p = K.planen(g, s, f.p, 'f' + f.id); expect(p.fehler).toBeUndefined(); expect(K.kursSetzen(g, s, p)).toBeNull(); bis(g, () => !!g.x.s.karte.da); expect(G.kmBetween(G.pos(s), f.p)).toBeLessThan(1); const v = g.month.praemien; bis(g, () => !g.x.s.karte.da); expect(g.month.praemien).toBeGreaterThan(v); expect(g.x.s.karte.funde.length).toBe(0); bis(g, () => s.status === 'dock'); expect(s.at).toBe('fra'); expect(s.ziel).toBeUndefined(); });
+  it('selbst geflogen lohnt es sich mehr, gescheitert gar nicht', () => { const lohn = (n: number | null) => { const g = spiel(), f = fund(g, 'schiffbruch'); g.x.s.karte.da = { ship: g.ships[0].id, id: 'f' + f.id, bis: g.hour + 9 }; return K.fundFertig(g, n)!.geld; }; expect(lohn(90)).toBeGreaterThan(lohn(20)); expect(lohn(20)).toBeGreaterThan(lohn(null)); expect(lohn(0)).toBe(0); });
+  it('Funde liegen in Reichweite, verfallen und überstehen das Speichern', () => { const g = spiel(); g.x.s.karte.funde = []; for (let i = 0; i < 6; i++) { const f = K.neuerFund(g); if (f) expect(K.erreichbar(g, f.p)).toBe(true); } expect(g.x.s.karte.funde.length).toBeGreaterThan(2); expect(new Set(g.x.s.karte.funde.map(f => f.name)).size).toBe(g.x.s.karte.funde.length); const h = G.migrate(JSON.parse(JSON.stringify(g))); expect(h.x.s.karte.funde).toEqual(g.x.s.karte.funde); h.x.s.karte.fundAb = 1e9; lauf(h, 24 * 30); expect(h.x.s.karte.funde.length).toBe(0); });
+  it('geht das Schiff verloren, bleibt nichts hängen', () => { const g = spiel(), f = fund(g); g.x.s.karte.da = { ship: 999, id: 'f' + f.id, bis: g.hour + 9 }; lauf(g, 30); expect(g.x.s.karte.da).toBeNull(); });
+});
+describe('Erkundung', () => {
+  it('rund um die Heimat ist die Karte klar, in der Ferne nicht', () => { const g = G.newGame(1), s = K.sicht(g), an = (lon: number, lat: number) => s[Math.floor((lat + 90) / K.RASTER) * K.BREIT + Math.floor((lon + 180) / K.RASTER)] === '1'; expect(an(9.5, 47.6)).toBe(true); expect(an(2.3, 48.8)).toBe(true); expect(an(-74, 40)).toBe(false); expect(an(139, 35)).toBe(false); });
+  it('eine Gegend bringt einmal Geld, Ruf und ein Jahr Wirkung', () => { const g = spiel(), o = K.GEGENDEN[0], c = g.cash; K.entdecken(g, g.ships[0], o); expect(g.cash).toBeGreaterThan(c); expect(g.x.s.schub.some(b => b.name === o.name)).toBe(true); expect(K.ziele(g).some(z => z.id === 'g' + o.id)).toBe(false); });
+  it('alte Spielstände bekommen Karte und Flugbuch', () => { const g = spiel(), o = JSON.parse(JSON.stringify(g)); delete o.x.s.karte; delete o.x.s.flug; const h = G.migrate(o); lauf(h, 48); expect(h.x.s.karte.sicht.length).toBe(K.BREIT * K.HOCH); expect(h.x.s.flug.landungen).toBe(0); });
+});
+describe('Selbst landen', () => {
+  it('gute Punkte bringen mehr, und der Rekord wird gemerkt', () => { const g = spiel(); faehrt(g); const s = g.ships[0]; s.load.pax = 10; s.done = s.km * .8; expect(anflug(g, () => 0)).toBe(s); const a = landungFertig(g, s, 100, 50, 0), b = landungFertig(g, s, 100, 90, 0); expect(b.geld).toBeGreaterThan(a.geld); expect(b.rekord).toBe(true); expect(g.x.s.flug.best).toBe(90); expect(landungFertig(g, s, 100, 0, 10).ruf).toBeLessThan(0); });
+});

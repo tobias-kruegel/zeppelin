@@ -1,0 +1,42 @@
+// Zeichnungen auf der Karte rund um Kurse, Wind, Funde und den Nebel über fernen Gegenden
+import { BREIT, HOCH, RASTER, bahnKm, punkt, sicht, windAt, ziele, type FundArt, type P, type Plan } from '../sim/karte';
+import type { Game, Ship } from '../sim/game';
+type C = CanvasRenderingContext2D; type Pr = ((p: P) => [number, number] | null) & { invert?: (p: P) => P | null };
+/** Was der Finger oder die Maus gerade zieht */
+export interface Zug { ship: number; x: number; y: number; ziel: string | null; plan: Plan | null }
+const de = (n: number, k = 0) => n.toLocaleString('de-DE', { maximumFractionDigits: k });
+/** Linie eines gezogenen Kurses in Bildpunkten */
+export function bahnZug(c: C, pr: Pr, b: P[], W: number, v: number[][]) { const L = bahnKm(b), n = Math.max(24, b.length * 3); let x = NaN; c.beginPath(); for (let i = 0; i <= n; i++) { const q = pr(punkt(b, L * i / n)), t = i / n; if (!q) continue; q[0] += v[0][0] + (v[1][0] - v[0][0]) * t; q[1] += v[0][1] + (v[1][1] - v[0][1]) * t; if (Number.isNaN(x) || Math.abs(q[0] - x) > W) c.moveTo(q[0], q[1]); else c.lineTo(q[0], q[1]); x = q[0]; } }
+export function kursLinie(c: C, pr: Pr, b: P[], W: number, v: number[][], neu: boolean, schlecht = false) { c.lineCap = 'round'; c.lineJoin = 'round'; bahnZug(c, pr, b, W, v); c.setLineDash([]); c.strokeStyle = '#141a1cb0'; c.lineWidth = neu ? 7 : 5; c.stroke(); c.setLineDash(neu ? [12, 9] : [7, 8]); c.strokeStyle = schlecht ? '#ff8468' : '#ffd27d'; c.lineWidth = neu ? 3.6 : 2.4; c.stroke(); c.setLineDash([]); c.lineCap = 'butt'; }
+/** Windpfeile über das ganze Bild, solange ein Kurs gezogen wird */
+export function windPfeile(c: C, pr: Pr, W: number, H: number, h: number) { const S = 84; c.lineCap = 'round'; c.lineJoin = 'round'; for (let y = S / 2; y < H; y += S) for (let x = S / 2 + (Math.round(y / S) % 2) * S / 2; x < W; x += S) { const p = pr.invert?.([x, y]); if (!p) continue; const w = windAt(p[0], p[1], h), v = Math.hypot(w[0], w[1]), l = 7 + v * 2.1; if (v < .8) continue; c.save(); c.translate(x, y); c.rotate(Math.atan2(-w[1], w[0])); c.beginPath(); c.moveTo(-l, 0); c.lineTo(l, 0); c.moveTo(l - 7, -5); c.lineTo(l, 0); c.lineTo(l - 7, 5); c.strokeStyle = '#122a3a90'; c.lineWidth = 4.5; c.stroke(); c.strokeStyle = `rgba(206,236,255,${(.45 + Math.min(.5, v / 18)).toFixed(2)})`; c.lineWidth = 2; c.stroke(); c.restore(); } c.lineCap = 'butt'; }
+/** Schild neben dem Finger: Umweg, Zeit, Gewitter */
+export function kursSchild(c: C, z: Zug, W: number, H: number) {
+  const p = z.plan; if (!p) return; const l: [string, string][] = []; if (p.name) l.push([p.name, '#ffffff']); if (p.fehler) l.push([p.fehler, '#ffab95']);
+  if (p.km) { const h = Math.round(p.dz); l.push([p.ausflug ? `Hin und zurück ${de(p.km)} km` : `${p.mehr < 0 ? '−' : '+'}${de(Math.abs(p.mehr))} km`, '#ffe9c0']); if (!p.fehler) { l.push([p.ausflug ? `Zurück in ${dauer(p.zeit)}` : h > 0 ? `${dauer(h)} später da` : h < 0 ? `${dauer(-h)} früher da` : 'Gleich schnell da', h > 0 && !p.ausflug ? '#ffe9c0' : '#a8f0c0']); if (p.sturm) l.push([p.sturm > 1 ? `Durch ${p.sturm} Gewitter` : 'Durch ein Gewitter', '#ffab95']); else if (p.sturmAlt) l.push(['Am Gewitter vorbei', '#a8f0c0']); } }
+  c.font = '600 15px Jost, sans-serif'; const w = Math.max(...l.map(([t]) => c.measureText(t).width)) + 24, hh = l.length * 21 + 14, x = Math.min(W - w - 8, z.x + 26), y = Math.max(8, Math.min(H - hh - 100, z.y - hh - 18)); c.beginPath(); c.roundRect(x, y, w, hh, 9); c.fillStyle = '#141a1cf0'; c.fill(); c.strokeStyle = p.fehler ? '#ff8468' : '#ffd27d'; c.lineWidth = 1.5; c.stroke(); c.textBaseline = 'middle'; l.forEach(([t, f], i) => { c.fillStyle = f; c.fillText(t, x + 12, y + 18 + i * 21); });
+}
+const dauer = (h: number) => h < 30 ? `${Math.round(h)} ${Math.round(h) === 1 ? 'Stunde' : 'Stunden'}` : `${de(h / 24, 1)} Tagen`.replace(/^1 Tagen/, '1 Tag');
+// ---------- Zeichen ----------
+const ZEICHEN: Record<FundArt | 'gegend', string> = {
+  schiffbruch: 'M-9 2h18l-3 6h-12z M0 2v-12 M0 -10l7 9h-7', ballon: 'M0 -11a8 8 0 0 1 8 8c0 4-4 6-5 9h-6c-1-3-5-5-5-9a8 8 0 0 1 8-8z M-2.5 8h5v3h-5z', fest: 'M-9 -5h18v12h-18z M-9 -5l9 7 9-7', bergdorf: 'M-11 8l8-15 4 7 3-5 7 13z M-5 -3l2 2 2-2', treibgut: 'M-8 -6h16v13h-16z M-8 -6l16 13 M8 -6l-16 13', gegend: 'M-4.500 -5a4.800 4.800 0 1 1 6.500 4.500c-1.600 .7-2 1.500-2 3.500 M0 7.500v.6' };
+const FARBE: Record<string, string> = { schiffbruch: '#b3341f', ballon: '#b3341f', fest: '#1f6d5a', bergdorf: '#2c5b86', treibgut: '#7a5a1e', gegend: '#3c3a36' };
+/** Funde und unbekannte Gegenden. Gibt die Trefferflächen zurück */
+export function zeichneZiele(c: C, pr: Pr, g: Game, W: number, H: number, still: boolean, an: string | null, k: number, text: (t: string, x: number, y: number, s: number, w?: number, col?: string, halo?: string) => void) {
+  const o: { id: string; x: number; y: number }[] = [], t = still ? 0 : performance.now() / 1000; for (const z of ziele(g)) {
+    const q = pr(z.p); if (!q || q[0] < -30 || q[0] > W + 30 || q[1] < -30 || q[1] > H + 30) continue; const f = z.fund, hell = an === z.id, r = (f ? 17 : 13) * (hell ? 1.2 : 1), x = q[0], y = q[1] - (f ? 24 + Math.sin(t * 2 + (f.id % 7)) * 2.500 : 0), rest = f ? Math.max(0, (f.bis - g.hour) / 24) : 0; o.push({ id: z.id, x, y });
+    if (f) { const w = (t * .5) % 1; c.beginPath(); c.ellipse(q[0], q[1], 6 + w * 20, (6 + w * 20) * .6, 0, 0, 7); c.strokeStyle = `rgba(255,214,125,${still ? .5 : (1 - w) * .9})`; c.lineWidth = 2.500; c.stroke(); c.beginPath(); c.moveTo(x - 6, y + r - 3); c.lineTo(x, q[1]); c.lineTo(x + 6, y + r - 3); c.fillStyle = '#f7ecd2'; c.fill(); }
+    c.save(); c.translate(x, y); c.beginPath(); c.arc(0, 0, r, 0, 7); c.fillStyle = f ? '#f7ecd2' : '#efe3c6d8'; c.shadowColor = '#000a'; c.shadowBlur = 8; c.shadowOffsetY = 3; c.fill(); c.shadowColor = 'transparent'; c.lineWidth = f ? 3 : 2; c.strokeStyle = hell ? '#e0a94a' : FARBE[f?.art ?? 'gegend']; c.stroke();
+    if (f && rest < 20) { c.beginPath(); c.arc(0, 0, r + 3.500, -1.571, -1.571 + 6.283 * Math.min(1, rest / 20)); c.strokeStyle = '#ffd27d'; c.lineWidth = 2.500; c.stroke(); } const m = r / 17 * .92; c.scale(m, m); c.lineWidth = 2.200; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = FARBE[f?.art ?? 'gegend']; c.stroke(new Path2D(ZEICHEN[f?.art ?? 'gegend'])); c.restore();
+    if (hell || f && k > 900 || !f && k > 1500) { c.font = '600 14px Jost, sans-serif'; text(z.name, x - c.measureText(z.name).width / 2, y - r - 13, 14, 600); } } return o;
+}
+/** Dunst über allem, wo noch kein eigenes Schiff war */
+export function createDunst() {
+  const cv = document.createElement('canvas'), x = cv.getContext('2d', { willReadFrequently: true })!, F = 9; let alt = '', s0 = ''; const rausch = (a: number, b: number) => Math.sin(a * .9 + 1.7 * Math.sin(b * .7)) * .5 + Math.sin(b * 1.3 + 1.1 * Math.sin(a * 1.9)) * .3 + Math.sin(a * 3.1 + b * 2.7) * .2;
+  return (c: C, pr: Pr, g: Game, W: number, H: number, key: string) => {
+    const s = sicht(g); if (key !== alt || s !== s0) { alt = key; s0 = s; const w = cv.width = Math.ceil(W / F) + 1, h = cv.height = Math.ceil(H / F) + 1, im = x.createImageData(w, h), lon: number[] = [], lat: number[] = []; for (let i = 0; i < w; i++) lon.push(pr.invert!([i * F, H / 2])![0]); for (let j = 0; j < h; j++) lat.push(pr.invert!([W / 2, j * F])![1]); const at = (a: number, b: number) => b < 0 || b >= HOCH ? 0 : s.charCodeAt(b * BREIT + (a + BREIT) % BREIT) - 48;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = (lon[i] + 180) / RASTER - .5, v = (lat[j] + 90) / RASTER - .5, a = Math.floor(u), b = Math.floor(v), f = u - a, e = v - b, hell = (at(a, b) * (1 - f) + at(a + 1, b) * f) * (1 - e) + (at(a, b + 1) * (1 - f) + at(a + 1, b + 1) * f) * e, r = rausch(lon[i], lat[j]), z = Math.min(1, Math.max(0, (hell + r * .16 - .28) / .5)), o = (j * w + i) * 4, m = 1 - z * z * (3 - 2 * z); im.data[o] = 214 + r * 6; im.data[o + 1] = 205 + r * 6; im.data[o + 2] = 182 + r * 5; im.data[o + 3] = m * (170 + r * 9); }
+      x.putImageData(im, 0, 0); }
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(cv, 0, 0, cv.width, cv.height, -F / 2, -F / 2, cv.width * F, cv.height * F);
+  };
+}

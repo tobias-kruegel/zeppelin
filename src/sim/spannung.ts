@@ -7,6 +7,7 @@ import * as G from './game';
 import { frachter } from './gebraucht';
 import type { Game, Ship } from './game';
 import { neuesFlugbuch, type Flugbuch } from './fliegen';
+import { GEGENDEN, erreichbar, neueKarte, type KartenStand } from './karte';
 
 export type SchubEff = Eff | 'gewitter';
 /** Eine befristete Wirkung: die Lage der Zeit oder ein Lohn */
@@ -18,9 +19,9 @@ export interface Rennen extends Omit<Angebot, 'bis' | 'bereit'> { ship: number; 
 export interface Pop { p: [number, number]; text: string; ton: 'gut' | 'schlecht' | 'gold' }
 export interface Spannung {
   schub: Schub[]; lageAb: number; vorhaben: Vorhaben | null; wahl: Vorhaben[] | null; wahlAb: number; erfuellt: number; serie: { n: number; topf: number; lampen: number; seit: number; best: number };
-  angebot: Angebot | null; angebotAb: number; rennen: Rennen | null; siege: number; befehle: Record<string, number>; zaehl: Record<string, number>; flug: Flugbuch; pops: Pop[]; letzteLage?: string; zaehlArt?: Gegner;
+  angebot: Angebot | null; angebotAb: number; rennen: Rennen | null; siege: number; befehle: Record<string, number>; zaehl: Record<string, number>; flug: Flugbuch; karte: KartenStand; pops: Pop[]; letzteLage?: string; zaehlArt?: Gegner;
 }
-export const neueSpannung = (): Spannung => ({ schub: [], lageAb: 24 * 160, vorhaben: null, wahl: null, wahlAb: 24 * 20, erfuellt: 0, serie: { n: 0, topf: 0, lampen: 3, seit: 0, best: 0 }, angebot: null, angebotAb: 24 * 25, rennen: null, siege: 0, befehle: {}, zaehl: {}, flug: neuesFlugbuch(), pops: [] });
+export const neueSpannung = (): Spannung => ({ schub: [], lageAb: 24 * 160, vorhaben: null, wahl: null, wahlAb: 24 * 20, erfuellt: 0, serie: { n: 0, topf: 0, lampen: 3, seit: 0, best: 0 }, angebot: null, angebotAb: 24 * 25, rennen: null, siege: 0, befehle: {}, zaehl: {}, flug: neuesFlugbuch(), karte: neueKarte(), pops: [] });
 const de = (v: number) => Math.round(v).toLocaleString('de-DE'), rund = (v: number, s: number) => Math.max(s, Math.round(v / s) * s), pick = <T>(g: Game, a: readonly T[]) => a[Math.floor(G.rnd(g) * a.length)];
 export const pop = (g: Game, p: [number, number], text: string, ton: Pop['ton'] = 'gut') => { const a = g.x.s.pops; a.push({ p, text, ton }); if (a.length > 14) a.shift(); };
 export const zaehle = (g: Game, k: string, n = 1) => { g.x.s.zaehl[k] = (g.x.s.zaehl[k] ?? 0) + n; };
@@ -52,6 +53,7 @@ export const VORHABEN: VDef[] = [
   { id: 'ruf', titel: 'In aller Munde', bild: 'tech_funk', text: n => `Steigere deinen Ruf auf ${de(n)}.`, stand: g => g.rep, ziel: g => Math.min(97, Math.ceil(g.rep + 3)), fest: true, wenn: g => g.rep < 90 }, { id: 'kasse', titel: 'Goldenes Halbjahr', bild: 'raum_kontor', text: n => `Bringe ${de(n)} M mehr in die Kasse.`, stand: g => g.cash, ziel: g => rund(mass(g) * 3.2, 5000), geld: true },
   { id: 'fern', titel: 'Weiter als je zuvor', bild: 'tech_blaugas', text: n => `Fahre mit Gästen eine Etappe von ${de(n)} km.`, stand: g => g.stats.maxLeg, ziel: g => rund(g.stats.maxLeg * 1.15 + 20, 10), fest: true, wenn: g => max(g, s => G.shipSpecs(s).range) > g.stats.maxLeg * 1.25 + 40 && g.stats.maxLeg > 0 && g.stats.maxLeg < 9000 },
   { id: 'heil', titel: 'Kein Kratzer', bild: 'tech_wartung', text: () => 'Halte alle drei Laternen der Glückssträhne ein halbes Jahr lang am Brennen.', stand: g => g.hour, ziel: () => 24 * 178, wenn: g => g.x.s.serie.lampen === 3 }, { id: 'selbst', titel: 'Hand am Steuerrad', bild: 'tech_ruder', text: () => 'Fliege selbst: eine Landung, eine Schaufahrt oder durch ein Gewitter.', stand: z('selbst'), ziel: () => 1 },
+  { id: 'fund', titel: 'Augen auf der Karte', bild: 'mod_echolot', text: n => `Erreiche ${n} Funde auf der Karte.`, stand: z('fund'), ziel: () => 2 }, { id: 'gegend', titel: 'Weiße Flecken', bild: 'tech_karten', text: () => 'Schick ein Schiff in eine unbekannte Gegend.', stand: z('gegend'), ziel: () => 1, wenn: g => GEGENDEN.some(o => !g.x.s.karte.gegend.includes(o.id) && erreichbar(g, o.p)) },
   { id: 'kapitaen', titel: 'Alte Hasen', bild: 'raum_mannschaft', text: n => `Bilde einen Kapitän bis Können ${n} aus.`, stand: g => Math.max(0, ...D.allCaptains(g).map(c => c.skill)), ziel: g => Math.min(100, Math.floor(Math.max(0, ...D.allCaptains(g).map(c => c.skill))) + 4), fest: true, wenn: g => Math.max(0, ...D.allCaptains(g).map(c => c.skill)) < 94 },
 ];
 export const LOHN: Record<string, { name: string; text: (g: Game) => string; gib: (g: Game) => void }> = {
@@ -59,6 +61,7 @@ export const LOHN: Record<string, { name: string; text: (g: Game) => string; gib
   wind: { name: 'Rückenwind', text: () => 'Ein Jahr 8 % schneller', gib: g => schub(g, 'Rückenwind', 'Alle Schiffe fahren 8 % schneller.', { tempo: .08 }) }, gaeste: { name: 'Stadtgespräch', text: () => 'Ein Jahr 15 % mehr Gäste', gib: g => schub(g, 'Stadtgespräch', '15 % mehr Fahrgäste.', { nachfrage: .15 }) },
   geist: { name: 'Geistesblitze', text: () => 'Ein Jahr 30 % mehr Forschung', gib: g => schub(g, 'Geistesblitze', 'Forschung läuft 30 % schneller.', { forschung: .3 }) }, hand: { name: 'Ruhige Hand', text: () => 'Ein Jahr 40 % weniger Zwischenfälle', gib: g => schub(g, 'Ruhige Hand', '40 % weniger Zwischenfälle.', { zwischenfall: -.4 }) },
 };
+export const lohnSchub = (g: Game, name: string, text: string, eff: Schub['eff']) => schub(g, name, text, eff);
 const schub = (g: Game, name: string, text: string, eff: Schub['eff'], tage = 365, art: Schub['art'] = 'lohn') => { g.x.s.schub = g.x.s.schub.filter(s => s.name !== name); g.x.s.schub.push({ name, text, eff, bis: g.hour + tage * 24, art }); };
 export const vdef = (id: string) => VORHABEN.find(v => v.id === id)!;
 export const stand = (g: Game, v: Vorhaben) => { const d = vdef(v.id), n = d.stand(g); return Math.max(0, d.fest ? n : n - v.start); };

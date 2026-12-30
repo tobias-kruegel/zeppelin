@@ -1,4 +1,5 @@
 // Inhalt der Fenster. Reine Funktionen: Spielstand hinein, HTML heraus.
+import { kursText } from '../sim/karte';
 import { CITIES, EPOCHS, HALLS, HOME, PHASES, PORTS, RIVALS, TECHS, city } from '../sim/data';
 import { engineOf, specs } from '../sim/design';
 import * as D from '../sim/depth';
@@ -26,7 +27,7 @@ const h2 = (n: Zeichen, t: string) => `<h2 class="mz">${z(n)}${t}</h2>`;
 const cond = (v: number) => `<span class="${v < 45 ? 'bad' : v > 75 ? 'good' : ''}">${Math.round(v)} %</span>`;
 export const refitOf = (g: Game, s: Ship) => g.halls.find(h => h.refit?.ship === s.id && h.service === s.id)?.refit ?? null;
 export const fleetShip = (g: Game, u: UiState) => g.ships.find(x => x.id === u.ship) ?? g.ships[0] ?? null;
-export const shipState = (g: Game, s: Ship) => s.status === 'werft' ? (refitOf(g, s) ? `Umbau in der Halle, ${Math.round(refitOf(g, s)!.done * 100)} % fertig` : beschaedigt(s) ? 'Reparatur in der Halle' : 'Überholung in der Halle') : beschaedigt(s) ? `Beschädigt in ${city(s.at).name}` : s.status === 'fahrt' ? `${city(s.from).name} nach ${city(s.to).name}, noch ${de(s.km - s.done)} km` : s.wait > 0 ? `Abfertigung in ${city(s.at).name}` : s.route != null || s.charter != null ? `Bereit in ${city(s.at).name}` : `Wartet ohne ${g.techs.includes('fracht') || s.design.pax || s.design.mail ? 'Linie' : 'Auftrag'} in ${city(s.at).name}`;
+export const shipState = (g: Game, s: Ship) => s.status === 'werft' ? (refitOf(g, s) ? `Umbau in der Halle, ${Math.round(refitOf(g, s)!.done * 100)} % fertig` : beschaedigt(s) ? 'Reparatur in der Halle' : 'Überholung in der Halle') : beschaedigt(s) ? `Beschädigt in ${city(s.at).name}` : s.status === 'fahrt' ? kursText(g, s) ?? `${city(s.from).name} nach ${city(s.to).name}, noch ${de(s.km - s.done)} km` : s.wait > 0 ? `Abfertigung in ${city(s.at).name}` : s.route != null || s.charter != null ? `Bereit in ${city(s.at).name}` : `Wartet ohne ${g.techs.includes('fracht') || s.design.pax || s.design.mail ? 'Linie' : 'Auftrag'} in ${city(s.at).name}`;
 export function steps(g: Game): [string, boolean][] { return [['In der Werft ein Schiff entwerfen und den Kiel legen', g.stats.shipsBuilt > 0 || g.halls.some(h => h.job)], ['Auf der Karte eine Stadt in Reichweite wählen und einen Landeplatz bauen', Object.keys(g.ports).length > 1], ['Unter „Technik“ die erste Forschung beginnen', !!g.research || g.techs.length > 0], ['Unter „Linien“ eine Strecke einrichten', g.routes.length > 0], ['Unter „Linien“ das fertige Schiff der Linie zuteilen', g.ships.some(s => s.route != null)]]; }
 const word = (v: number) => v > 85 ? 'sehr hoch' : v > 65 ? 'hoch' : v > 45 ? 'mäßig' : v > 25 ? 'niedrig' : 'erschüttert';
 function reederei(g: Game) {

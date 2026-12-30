@@ -8,10 +8,11 @@ import { afterFire, eventDay } from './events';
 import { HALLENTEILE, LINIENTEILE, modK } from './extras';
 import * as H from './gebraucht';
 import * as S from './spannung';
+import * as Karte from './karte';
 import { balance, cabinOf, engineOf, hallFits, specs, type Design, type Specs } from './design';
 
 export interface Captain { name: string; skill: number; wage: number; traits: string[]; talents: string[]; /** Müdigkeit 0 bis 100 */ tired: number; /** offene Talentwahlen */ picks: number; born: number }
-export interface Ship { id: number; design: Design; techs: string[]; built: number; cond: number; status: 'dock' | 'fahrt' | 'werft'; at: string; route: number | null; leg: number; dir: 1 | -1; from: string; to: string; km: number; done: number; wait: number; captain: Captain; auto: 'fragen' | 'vorsicht' | 'zuegig'; load: { pax: number; mail: number; freight: number }; late: number; earned: number; trips: number; calm: number; charter: number | null; overhaulAt: number; hoursTotal: number; /** vorgemerkter Umbau */ plan?: Design | null; /** aus zweiter Hand */ gebraucht?: boolean; /** offene Schäden, damit fährt es nicht */ schaden?: string[]; /** Reparatur bestellt, wartet auf eine Halle */ repWartet?: boolean; /** übrige Manntage der Reparatur */ arbeit?: number }
+export interface Ship { id: number; design: Design; techs: string[]; built: number; cond: number; status: 'dock' | 'fahrt' | 'werft'; at: string; route: number | null; leg: number; dir: 1 | -1; from: string; to: string; km: number; done: number; wait: number; captain: Captain; auto: 'fragen' | 'vorsicht' | 'zuegig'; load: { pax: number; mail: number; freight: number }; late: number; /** von Hand gezogener Kurs */ bahn?: [number, number][]; /** Fund oder Gegend auf dem Weg, km ab Start */ ziel?: { id: string; km: number }; earned: number; trips: number; calm: number; charter: number | null; overhaulAt: number; hoursTotal: number; /** vorgemerkter Umbau */ plan?: Design | null; /** aus zweiter Hand */ gebraucht?: boolean; /** offene Schäden, damit fährt es nicht */ schaden?: string[]; /** Reparatur bestellt, wartet auf eine Halle */ repWartet?: boolean; /** übrige Manntage der Reparatur */ arbeit?: number }
 export interface Hall { id: number; type: string; ready: number; job: Job | null; service: number | null; refit?: Refit | null; /** Einrichtung der Halle */ teile?: { id: string; ready: number }[] }
 export interface Refit { ship: number; design: Design; techs: string[]; done: number; work: number }
 export interface Job { design: Design; techs: string[]; done: number; work: number; rush: boolean; paid: number }
@@ -151,17 +152,19 @@ export function demand(g: Game, a: string, b: string) {
 }
 const legKey = (a: string, b: string) => a + '>' + b;
 export function legIncome(g: Game, s: Ship, a: string, b: string, price: number, load: Ship['load']) { const d = dist(a, b), c = CABINS.find(x => x.id === s.design.cabin)!; return load.pax * fare(g, d) * c.fare * price * D.fareK(g, s) + load.mail * (180 + .9 * Math.min(d, 1000) + .24 * Math.max(0, d - 1000)) * price * D.mailK(g, s) + load.freight * (34 + .12 * Math.min(d, 1000) + .045 * Math.max(0, d - 1000)) * price * (has(g, 'kran') ? 2 : 1) * D.freightK(g, s); }
-function depart(g: Game, s: Ship, to: string, r: Route | null) {
-  s.from = s.at; s.to = to; s.km = dist(s.at, to); s.done = 0; s.status = 'fahrt'; s.late = 0; s.load = { pax: 0, mail: 0, freight: 0 }; const sp = shipSpecs(s);
+/** Hin und zurück zu einem Punkt auf der Karte */
+export const ausflug = (g: Game, s: Ship, bahn: [number, number][]) => depart(g, s, s.at, null, bahn);
+function depart(g: Game, s: Ship, to: string, r: Route | null, bahn?: [number, number][]) {
+  delete s.ziel; if (bahn) s.bahn = bahn; else delete s.bahn; s.from = s.at; s.to = to; s.km = bahn ? Karte.bahnKm(bahn) : dist(s.at, to); s.done = 0; s.status = 'fahrt'; s.late = 0; s.load = { pax: 0, mail: 0, freight: 0 }; const sp = shipSpecs(s);
   if (r) { const w = r.wait[legKey(s.from, to)]; if (w) { const tooLong = s.km / Math.max(15, sp.cruise) > cabinOf(s.design).maxH * (D.mod(s, 'kueche') ? 1.33 : 1) ? .2 : 1; for (const k of ['pax', 'mail', 'freight'] as const) { const cap = s.design[k] * (k === 'pax' ? tooLong : 1); const n = k === 'pax' ? Math.floor(Math.min(w[k], cap)) : Math.min(w[k], cap); s.load[k] = n; w[k] -= n; } } }
   const loss = (has(g, 'gelatine') ? .012 : has(g, 'haut') ? .024 : .045) * (has(g, 'wasser') ? .4 : 1) * K(g, 'gas') * modK(s.design, 'gas') * (s.design.gas === 'He' ? K(g, 'helium') : 1);
   pay(g, 'gas', -(D.use(g, s.design.gas === 'H2' ? 'gas' : 'helium', sp.V / 1000 * loss, [1, .5, .35, .25][D.bauStufe(g, s.from, 'gaswerk')]) + D.use(g, 'benzin', sp.burn * s.km / Math.max(15, sp.cruise) * D.fuelK(g, s), 1 - .2 * D.bauK(g, s.from, 'tanklager')))); pay(g, 'loehne', -sp.V * .003 * (1 + sp.V / 40000) * wages(g));
 }
 function wear(s: Ship, v: number) { s.cond = clamp(s.cond - v, 0, 100); }
 function arrive(g: Game, s: Ship) {
-  s.at = s.to; s.status = 'dock'; const lvl = Math.max(1, portLevel(g, s.at)); s.wait = Math.round(PORTS[lvl].turn * (s.at === HOME ? .8 * K(g, 'heimat') : 1) * D.turnK(g, s)); D.served(g, s); D.relieve(g, s); s.trips++; g.stats.trips++; erfahrung(g, .12 + s.km / 6000 + s.load.pax / 400); D.learn(g, s.captain, .1 * modK(s.design, 'lernen'));
+  s.at = s.to; s.status = 'dock'; const lvl = Math.max(1, portLevel(g, s.at)); s.wait = Math.round(PORTS[lvl].turn * (s.at === HOME ? .8 * K(g, 'heimat') : 1) * D.turnK(g, s)); D.served(g, s); D.relieve(g, s); s.trips++; g.stats.trips++; const luft = dist(s.from, s.to); erfahrung(g, .12 + luft / 6000 + s.load.pax / 400); D.learn(g, s.captain, .1 * modK(s.design, 'lernen'));
   const r = g.routes.find(x => x.id === s.route);
-  if (s.charter == null && (s.load.pax || s.load.mail || s.load.freight)) { const inc = legIncome(g, s, s.from, s.to, r?.price ?? 1, s.load) * (s.late > (D.pol(g, 'takt') ? 24 : 10) ? .8 : 1); pay(g, 'fahrten', inc); s.earned += inc; if (s.late <= 24) S.gutGefahren(g, inc); { const c = city(s.at); S.pop(g, [c.lon, c.lat], `+${Math.round(inc).toLocaleString('de-DE')} M`); } if (r) { r.earned += inc; r.trips++; } g.stats.pax += s.load.pax; g.flow += s.load.pax; g.stats.mail += s.load.mail; g.stats.freight += s.load.freight; g.stats.maxLeg = Math.max(g.stats.maxLeg, s.km); addRep(g, s.late > (D.pol(g, 'takt') ? 24 : 10) ? -.12 : (.035 + s.km / 40000) * (D.mod(s, 'musik') ? 3 : 1) * modK(s.design, 'ruhm') * (1 + .5 * D.bauK(g, s.at, 'tribuene')) * K(g, 'ruhm') * (s.captain.traits.includes('liebling') ? 1.7 : 1)); }
+  if (s.charter == null && (s.load.pax || s.load.mail || s.load.freight)) { const inc = legIncome(g, s, s.from, s.to, r?.price ?? 1, s.load) * (s.late > (D.pol(g, 'takt') ? 24 : 10) ? .8 : 1); pay(g, 'fahrten', inc); s.earned += inc; if (s.late <= 24) S.gutGefahren(g, inc); { const c = city(s.at); S.pop(g, [c.lon, c.lat], `+${Math.round(inc).toLocaleString('de-DE')} M`); } if (r) { r.earned += inc; r.trips++; } g.stats.pax += s.load.pax; g.flow += s.load.pax; g.stats.mail += s.load.mail; g.stats.freight += s.load.freight; g.stats.maxLeg = Math.max(g.stats.maxLeg, luft); addRep(g, s.late > (D.pol(g, 'takt') ? 24 : 10) ? -.12 : (.035 + luft / 40000) * (D.mod(s, 'musik') ? 3 : 1) * modK(s.design, 'ruhm') * (1 + .5 * D.bauK(g, s.at, 'tribuene')) * K(g, 'ruhm') * (s.captain.traits.includes('liebling') ? 1.7 : 1)); }
   s.load = { pax: 0, mail: 0, freight: 0 };
   if (s.charter != null) { const c = g.charters.find(x => x.id === s.charter); if (!c) { s.charter = null; return; } if (c.kind === 'fracht' && c.stops[c.step] !== s.at) return; c.step++; if (c.step >= c.stops.length) finishCharter(g, s, c); }
 }
@@ -170,7 +173,7 @@ export function charterProblem(g: Game, s: Ship, c: Charter): string | null { co
 export function takeCharter(g: Game, s: Ship, c: Charter) { const p = charterProblem(g, s, c); if (p) return p; c.ship = s.id; c.step = 0; if (c.frist) c.bis = g.hour + c.frist * 24; s.charter = c.id; return null; }
 
 // ---------- Krisen ----------
-export const pos = (s: Ship): [number, number] => { const a = city(s.status === 'fahrt' ? s.from : s.at); if (s.status !== 'fahrt') return [a.lon, a.lat]; const b = city(s.to); return geoInterpolate([a.lon, a.lat], [b.lon, b.lat])(clamp(s.done / s.km, 0, 1)) as [number, number]; };
+export const pos = (s: Ship): [number, number] => { const a = city(s.status === 'fahrt' ? s.from : s.at); if (s.status !== 'fahrt') return [a.lon, a.lat]; if (s.bahn) return Karte.punkt(s.bahn, s.done); const b = city(s.to); return geoInterpolate([a.lon, a.lat], [b.lon, b.lat])(clamp(s.done / s.km, 0, 1)) as [number, number]; };
 export const crisisDef = (c: Crisis): CrisisDef => CRISES.find(d => d.id === c.def)!;
 export const crisisText = (g: Game, c: Crisis) => { const s = g.ships.find(x => x.id === c.ship)!; return crisisDef(c).text.replace('{schiff}', s.design.name).replace('{kapitaen}', s.captain.name).replace('{ziel}', city(s.to).name); };
 export interface Outcome { text: string; damage: number; lost: boolean; fire?: boolean }
@@ -204,7 +207,7 @@ export function tick(g: Game) {
   if (hd === 0) day(g);
 }
 function moveShip(g: Game, s: Ship, hd: number) {
-  if (g.crises.some(c => c.ship === s.id) || s.status === 'werft' || g.x.s.rennen?.ship === s.id) return; if (s.wait > 0) { s.wait--; return; } const sp = shipSpecs(s), day = hd >= 5 && hd < 21, fly = day || has(g, 'nacht');
+  if (g.crises.some(c => c.ship === s.id) || s.status === 'werft' || g.x.s.rennen?.ship === s.id || Karte.haelt(g, s)) return; if (s.wait > 0) { s.wait--; return; } const sp = shipSpecs(s), day = hd >= 5 && hd < 21, fly = day || has(g, 'nacht');
   if (s.status === 'dock') {
     if (H.beschaedigt(s)) { if (s.repWartet) startService(g, s); return; }
     if (!fly || (!has(g, 'nacht') && hd > 13)) return;
@@ -222,8 +225,8 @@ function moveShip(g: Game, s: Ship, hd: number) {
     s.leg = n; depart(g, s, r.stops[n], r); return;
   }
   if (!fly) { return; }
-  const p = pos(s); const wind = Math.sin(g.hour / 31 + s.id * 2.1) * 6; const v = Math.max(12, sp.cruise * D.speedK(g, s) + wind) * (s.cond < 40 ? .8 : 1) * (has(g, 'peilung') ? 1.05 : 1); s.done += v; s.hoursTotal++; D.tire(g, s); wear(s, D.wearK(g, s) * (.016 + (s.cond < 50 ? .01 : 0)) / Math.sqrt(sp.strength));
-  if (s.done >= s.km) { arrive(g, s); return; }
+  const p = pos(s); const wind = Karte.rueckenwind(g, s); const v = Math.max(12, sp.cruise * D.speedK(g, s) + wind) * (s.cond < 40 ? .8 : 1) * (has(g, 'peilung') ? 1.05 : 1); s.done += v; s.hoursTotal++; D.tire(g, s); wear(s, D.wearK(g, s) * (.016 + (s.cond < 50 ? .01 : 0)) / Math.sqrt(sp.strength));
+  if (Karte.unterwegs(g, s)) return; if (s.done >= s.km) { arrive(g, s); return; }
   if (g.hour < s.calm) return;
   for (const st of g.storms) if (kmBetween(p, [st.lon, st.lat]) < st.r * stormLife(st, g.hour)) { if (rnd(g) < 1 - (has(g, 'weltwetter') ? .25 : 1) * (D.mod(s, 'wetterfunk') ? .6 : 1)) { s.late += 2; s.wait = 2; s.calm = g.hour + 20; return; } raise(g, s, 'sturm', st.id); return; }
   if (rnd(g) < .0032 * (1.7 - s.cond / 100) * (1.3 - s.captain.skill / 200) * D.tiredFactor(s.captain) * K(g, 'zwischenfall') * modK(s.design, 'zwischenfall') * (1 - .3 * D.bauK(g, s.to, 'leuchtfeuer'))) { const y = yearOf(g), winter = [10, 11, 0, 1, 2].includes(dateOf(g).getUTCMonth()); const l = CRISES.filter(c => c.weight > 0 && (!c.from || y >= c.from) && (!c.until || y < c.until) && (c.id !== 'eis' || winter) && (!c.need || (c.need === 'H2' ? s.design.gas === 'H2' : s.load[c.need] > 0)) && (c.id !== 'nebel' || s.done / s.km > .6)); let t = rnd(g) * l.reduce((a, c) => a + c.weight, 0); for (const c of l) if ((t -= c.weight) <= 0) { raise(g, s, c.id); break; } }
@@ -254,7 +257,7 @@ function day(g: Game) {
   pay(g, 'unterhalt', -(Object.values(g.ports).reduce((a, p) => a + PORTS[p.level].upkeep, 0) + g.halls.reduce((a, h) => a + (h.ready <= g.hour ? hallType(h).cost * .00009 : 0), 0)));
   if (g.loan) pay(g, 'zinsen', -g.loan * .055 / 365);
   if (!D.pol(g, 'leise')) g.rep = Math.max(0, g.rep - g.rep * .0004); g.flow *= 1 - 1 / 365;
-  D.depthDay(g); rivals(g); charters(g); goals(g); eventDay(g); S.spannungTag(g); H.handelTag(g);
+  D.depthDay(g); rivals(g); charters(g); goals(g); eventDay(g); S.spannungTag(g); H.handelTag(g); Karte.kartenTag(g);
   if (d.getUTCDate() === 1) { g.books.push({ m: d.toISOString().slice(0, 7), book: g.month, cash: g.cash }); if (g.books.length > 720) g.books.shift(); g.month = emptyBook(); }
   if (g.cash < 0) { g.broke++; if (g.broke === 30) note(g, 'Seit 30 Tagen im Minus. Die Bank gibt dir noch zwei Monate.', 'schlecht'); if (g.broke > 90) { g.over = true; note(g, 'Die Bank schließt die Reederei.', 'schlecht'); } } else g.broke = 0;
 }
