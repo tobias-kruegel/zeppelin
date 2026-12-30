@@ -4,7 +4,7 @@ import { CITIES, CRISES, ENGINES, FRAMES, HALLS, SHAPES, CABINS, TECHS, PORTS, S
 import * as D from '../src/sim/depth';
 import * as S from '../src/sim/spannung';
 import { answer, eventCtx, eventDef } from '../src/sim/events';
-import { BUILDINGS, MODULES, WORKS } from '../src/sim/extras';
+import { BUILDINGS, HALLENTEILE, LINIENTEILE, MODULES, WERK_STUFEN, WORKS } from '../src/sim/extras';
 import { MASTERS, MEISTER_STUFEN, MEISTER_TECHNIK, SKILLS } from '../src/sim/baum';
 const has = (g: G.Game, x: { req?: string }) => !x.req || g.techs.includes(x.req);
 const last = <T extends { req?: string }>(g: G.Game, a: T[]) => a.filter(x => has(g, x)).at(-1)!;
@@ -18,7 +18,8 @@ export function bot(g: G.Game) {
   if (G.patente(g)) { const m = MASTERS.find(m => !G.skillProblem(g, m.id)), s = SKILLS.filter(s => !G.skillProblem(g, s.id)).sort((a, b) => G.rang(g, b.id) - G.rang(g, a.id))[0]; const reif = MASTERS.some(m => { const f = G.meisterStand(g, m.branch); return f.technik >= MEISTER_TECHNIK && f.stufen >= MEISTER_STUFEN && !MASTERS.some(o => o.branch === m.branch && G.rang(g, o.id)); }); if (m) G.lernen(g, m.id); else if (s && !reif) G.lernen(g, s.id); }
   if (g.ships.length && g.x.crew.length < Math.ceil(g.ships.length / 3) && g.x.applicants.length && g.cash > 60e3) D.hireCaptain(g, g.x.applicants[0].name);
   if (g.cash > 250e3 && g.hour % 720 === 0) { for (const c of new Set(g.routes.flatMap(r => r.stops))) { const b = BUILDINGS.find(b => (!b.req || g.techs.includes(b.req)) && !g.x.build[c]?.some(x => x.id === b.id)); if (b && !D.addBuilding(g, c, b.id)) break; } }
-  if (g.cash > 2.5e6 && g.hour % 1440 === 0) for (const w of WORKS) if ((g.x.works[w.id] ?? 0) < 3 && !D.buildWork(g, w.id)) break;
+  if (g.cash > 2.5e6 && g.hour % 1440 === 0) for (const w of WORKS) if ((g.x.works[w.id] ?? 0) < WERK_STUFEN && !D.buildWork(g, w.id)) break;
+  if (g.cash > 700e3 && g.hour % 720 === 0) { for (const r of g.routes) if (LINIENTEILE.some(t => !G.linieAusbauen(g, r.id, t.id))) break; for (const h of g.halls) if (HALLENTEILE.some(t => !G.halleEinrichten(g, h.id, t.id))) break; for (const [c, l] of Object.entries(g.x.build)) if (l.some(b => !D.anlageAusbauen(g, c, b.id))) break; }
   if (g.cash < 60e3) G.borrow(g, 100e3); else if (g.loan && g.cash > 900e3) G.borrow(g, -g.loan);
   if (g.cash < 100e3 && g.engineers > 4) G.hire(g, -1);
   if (!g.research) { const t = TECHS.filter(t => G.techOpen(g, t.id)).sort((a, b) => G.techCost(g, a.id) - G.techCost(g, b.id))[0]; if (t && G.techCost(g, t.id) < t.cost / STRAFF * 1.8) G.research(g, t.id); }

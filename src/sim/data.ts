@@ -153,6 +153,7 @@ export interface PortType { name: string; cost: number; upkeep: number; maxV: nu
 export const PORTS: PortType[] = [
   { name: 'kein Landeplatz', cost: 0, upkeep: 0, maxV: 0, turn: 0, days: 0 }, { name: 'Landeplatz', cost: 14000, upkeep: 9, maxV: 32000, turn: 6, days: 14 },
   { name: 'Ankermast', cost: 85000, upkeep: 45, maxV: 125000, turn: 8, days: 45, req: 'mast' }, { name: 'Luftschiffhafen', cost: 600e3, upkeep: 240, maxV: 1e9, turn: 12, days: 120, req: 'gross' },
+  { name: 'Weltlufthafen', cost: 2.2e6, upkeep: 620, maxV: 1e9, turn: 8, days: 180, req: 'riesig' },
 ].map(x => ({ ...x, days: gestrafft(x.days) }));
 export const PHASES = [
   { id: 'gerippe', name: 'Gerippe', share: .42 }, { id: 'zellen', name: 'Gaszellen', share: .13 }, { id: 'huelle', name: 'Bespannung', share: .2 },
