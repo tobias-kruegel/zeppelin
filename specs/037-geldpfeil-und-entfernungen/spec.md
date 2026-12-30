@@ -1,4 +1,4 @@
-# 035 Geldpfeil und Entfernungen
+# 037 Geldpfeil und Entfernungen
 
 ## Verhalten
 - Neben der Kasse steht ein Zeichen: grüner Pfeil nach oben (mehr), roter Pfeil nach unten (weniger), zwei graue Striche (etwa gleich). Verglichen wird mit dem Stand vor drei Spieltagen. Beim Überfahren steht der Betrag da. Unter 0,02 % der Kasse am Tag (mindestens 25 M) gilt das Geld als gleichbleibend.
