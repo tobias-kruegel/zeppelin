@@ -229,7 +229,7 @@ function day(g: Game) {
     const j = h.job; if (j) { const sp = shipSpecs(j), step = (D.pol(g, 'werftwelt') ? 1.25 : 1) * K(g, 'bau') * (g.hour - (g.x.flags.treue ?? -1e9) < 8766 ? 1.08 : 1) * t.workers * (j.rush ? 1.5 : 1) / j.work, part = Math.min(step, 1 - j.done), alu = j.design.frame === 'holz' ? 0 : sp.parts.frame * 5 * part, st = sp.parts.hull * 25 * part, metal = alu * 2400 + st * 420, bill = Math.max(0, sp.cost * shipCostK(g) * part * .7 - metal) + (g.cash > -20000 ? D.use(g, 'alu', alu) + D.use(g, 'stoff', st) : 0); if (g.cash > -20000) { pay(g, 'schiffe', -bill * (j.rush ? 1.25 : 1)); j.done = Math.min(1, j.done + step); if (j.done >= 1) launch(g, h, j); } }
   }
   for (const [id, p] of Object.entries(g.ports)) if (p.next && p.ready <= g.hour) { p.level = p.next; p.next = 0; note(g, `${PORTS[p.level].name} in ${city(id).name} ist bereit.`, 'gut'); D.zeigen(g, { art: 'bild', p: [city(id).lon, city(id).lat], titel: `${PORTS[p.level].name} fertig`, text: city(id).name, bild: 'hafen_' + p.level }); }
-  if (g.research) { const t = tech(g.research.id); g.research.pts += tempo(g, t.id); if (g.research.pts >= techCost(g, t.id)) { g.techs.push(t.id); g.research = null; erfahrung(g, 25); note(g, `Durchbruch: ${t.name}. ${t.text}`, 'gut'); } }
+  if (g.research) { const t = tech(g.research.id); g.research.pts += tempo(g, t.id); if (g.research.pts >= techCost(g, t.id)) { g.techs.push(t.id); g.research = null; erfahrung(g, Math.round(25 * Math.max(.4, anfang(t.year)))); note(g, `Durchbruch: ${t.name}. ${t.text}`, 'gut'); } }
   for (const r of g.routes) for (let i = 1; i < r.stops.length; i++) for (const [a, b] of [[r.stops[i - 1], r.stops[i]], [r.stops[i], r.stops[i - 1]]]) { const n = demand(g, a, b); n.pax += D.transfers(g, r, a, b); const k = Math.pow(r.price, -1.7), w = r.wait[legKey(a, b)] ??= { pax: n.pax * 2, mail: n.mail, freight: n.freight }; w.pax = Math.min(w.pax + n.pax * k, n.pax * k * 9); w.mail = Math.min(w.mail + n.mail * k, n.mail * k * 9); w.freight = Math.min(w.freight + n.freight * k, n.freight * k * 14); }
   pay(g, 'loehne', -(18 + g.ships.reduce((a, s) => a + shipUpkeep(g, s), 0)));
   pay(g, 'forschung', -g.engineers * 9 * wages(g));
@@ -247,7 +247,9 @@ function launch(g: Game, h: Hall, j: Job) {
 }
 export function sellShip(g: Game, s: Ship) { if (s.status === 'fahrt' || s.charter != null) return 'Erst muss das Schiff am Boden und ohne Auftrag sein.'; const v = shipSpecs(s).cost * .35 * s.cond / 100 * Math.max(.2, 1 - (g.hour - s.built) / 24 / 365 / 18) * (H.beschaedigt(s) ? Math.max(.3, 1 - s.schaden!.length * .2) : 1); pay(g, 'schiffe', v); g.ships = g.ships.filter(x => x !== s); g.x.crew.push(s.captain); for (const h of g.halls) if (h.service === s.id) h.service = null; note(g, `${s.design.name} verkauft für ${Math.round(v).toLocaleString('de-DE')} Mark.`); return null; }
 // ---------- Forschung, Geld ----------
-export function techCost(g: Game, id: string) { const t = tech(id); return Math.round(t.cost / STRAFF * (1 + Math.max(0, t.year - yearOf(g)) * .22)); }
+/** Die Anfänge gehen schnell: bis 1910 ein Fünftel der Arbeit, danach bis 1920 allmählich die ganze */
+export const anfang = (jahr: number) => clamp(.2 + (jahr - 1910) * .08, .2, 1);
+export function techCost(g: Game, id: string) { const t = tech(id); return Math.round(t.cost / STRAFF * anfang(t.year) * (1 + Math.max(0, t.year - yearOf(g)) * .22)); }
 /** Ingenieurtage je Tag */
 export const tempo = (g: Game, id: string) => g.engineers * (D.pol(g, 'ingenieur') ? 1.2 : 1) * (tech(id).branch === 'Antrieb' ? 1 + .1 * (g.x.works.motoren ?? 0) : 1) * K(g, 'forschung');
 export const techOpen = (g: Game, id: string) => !has(g, id) && tech(id).req.every(r => has(g, r));

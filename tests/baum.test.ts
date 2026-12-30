@@ -10,7 +10,7 @@ const mit = (n: number) => { const g = G.newGame(3); g.x.xp = xpFuer(n); return 
 const schiff = (g: G.Game) => { g.cash = 5e6; G.orderShip(g, 1, G.starterDesign(g)); while (!g.ships.length) { G.tick(g); g.x.event = null; } const s = g.ships[0]; g.ports.mue = { level: 1, next: 0, ready: 0 }; return s; };
 describe('Fähigkeitenbaum', () => {
   it('alle Vorarbeiten gibt es, nichts hängt im Kreis, jede Technik hat Text und Erklärung', () => {
-    expect(TECHS.length).toBe(59); expect(new Set([...TECHS, ...SKILLS, ...MASTERS].map(x => x.id)).size).toBe(59 + 28 + 14); const own = new Set<string>(); for (let i = 0; i < 20; i++) for (const t of TECHS) if (t.req.every(r => own.has(r))) own.add(t.id); expect(own.size).toBe(59);
+    expect(TECHS.length).toBe(71); expect(new Set([...TECHS, ...SKILLS, ...MASTERS].map(x => x.id)).size).toBe(71 + 28 + 14); const own = new Set<string>(); for (let i = 0; i < 20; i++) for (const t of TECHS) if (t.req.every(r => own.has(r))) own.add(t.id); expect(own.size).toBe(71);
     for (const t of TECHS) { expect(t.text.length).toBeGreaterThan(8); expect(FACTS[t.id]?.length, t.id).toBeGreaterThan(20); for (const r of t.req) expect(tech(r).year, t.id + ' vor ' + r).toBeLessThanOrEqual(t.year); } for (const s of SKILLS) expect(tech(s.at).branch).toBe(s.branch);
   });
   it('jede Wirkung verändert messbar das Spiel', () => {

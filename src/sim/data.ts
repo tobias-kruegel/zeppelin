@@ -98,6 +98,19 @@ export const TECHS: Tech[] = [
   X('dreh', 'Drehhalle', 'Hallen', 1913, 7500, ['stahl'], 'Die Halle dreht sich in den Wind: Abfertigung in Friedrichshafen 30 % kürzer.', { heimat: -.3 }),
   X('laufkran', 'Laufkräne', 'Hallen', 1921, 14000, ['stahl'], 'Ganze Ringe schweben an ihren Platz: Die Werft baut 20 % schneller.', { bau: .2 }),
   X('sektion', 'Bau in Abschnitten', 'Hallen', 1936, 38000, ['riesig', 'laufkran'], 'Fertige Sektionen aus der Nachbarhalle: Schiffe 10 % billiger, Bau 15 % schneller.', { preis: -.1, bau: .15 }),
+  // Kleine Erfindungen der ersten Jahre: in wenigen Wochen fertig, ohne Vorarbeiten. Einige helfen auch beim Selbstfliegen (HILFEN)
+  X('draht', 'Spanndrähte', 'Gerippe', 1901, 1000, [], 'Kreuz und quer verspannte Ringe: Festigkeit plus 3 %.', { festigkeit: .03 }),
+  X('leinen', 'Imprägniertes Leinen', 'Form', 1902, 1000, [], 'Die Hülle saugt sich nicht mehr voll: Verschleiß minus 4 %. Beim Selbstfliegen macht Regen das Schiff nur halb so schwer.', { verschleiss: -.04 }),
+  X('kuehler', 'Bienenwabenkühler', 'Antrieb', 1901, 900, [], 'Kühles Wasser für heiße Motoren: Zwischenfälle 5 % seltener. Beim Selbstfliegen ist ein Motor schneller geflickt.', { zwischenfall: -.05 }),
+  X('telegraf', 'Maschinentelegraf', 'Antrieb', 1903, 1100, ['kuehler'], 'Glocke und Zeiger statt Zuruf: Kraftstoff minus 3 %. Beim Selbstfliegen folgen die Motoren schneller.', { verbrauch: -.03 }),
+  X('haeutchen', 'Goldschlägerhaut', 'Gas', 1900, 1000, [], 'Feine Häutchen dichten die Nähte: Nachfüllen kostet 10 % weniger.', { gas: -.1 }),
+  X('ballast', 'Schnellablass für Ballast', 'Gas', 1902, 1000, [], 'Ein Zug am Hebel statt Säcke schleppen: Sturmschäden minus 5 %. Beim Selbstfliegen hast du 12 statt 8 Tonnen Ballast.', { sturm: -.05 }),
+  X('hoehe', 'Höhenmesser', 'Betrieb', 1900, 800, [], 'Die Dose spürt jeden Meter: Schäden minus 4 %. Beim Selbstfliegen siehst du die Höhe über Grund und den richtigen Sinkflug.', { schaden: -.04 }),
+  X('seil', 'Schleppseil', 'Betrieb', 1901, 900, ['hoehe'], 'Am Boden schleifendes Seil bremst sanft: Abfertigung 4 % kürzer. Beim Landen reichen die Seile weiter hinunter.', { abfertigung: -.04 }),
+  X('schein', 'Bugscheinwerfer', 'Betrieb', 1904, 1200, ['hoehe'], 'Ein Bogenlicht am Bug: Zwischenfälle 4 % seltener. Beim Selbstfliegen reicht die Sicht im Nebel weiter.', { zwischenfall: -.04 }),
+  X('karten', 'Bordpostkarten', 'Reise', 1900, 800, [], 'Jeder Gast schreibt drei Karten, und jede wirbt: 3 % mehr Reisende.', { nachfrage: .03 }),
+  X('korb', 'Picknickkorb', 'Reise', 1902, 900, ['karten'], 'Kalter Braten und Seewein in der offenen Gondel: Fahrgelder plus 2 %.', { fahrgeld: .02 }),
+  X('sack', 'Windsack am Platz', 'Hallen', 1901, 800, [], 'Ein Stück Stoff zeigt, woher der Wind weht: Landeplätze 5 % billiger. Beim Landen siehst du den Wind.', { hafen: -.05 }),
 ];
 export const tech = (id: string) => TECHS.find(t => t.id === id)!;
 
