@@ -7,7 +7,7 @@ import * as G from './game';
 import { frachter } from './gebraucht';
 import type { Game, Ship } from './game';
 import { neuesFlugbuch, type Flugbuch } from './fliegen';
-import { GEGENDEN, erreichbar, neueKarte, type KartenStand } from './karte';
+import { GEGENDEN, erreichbar, neueKarte, planen, type KartenStand } from './karte';
 
 export type SchubEff = Eff | 'gewitter';
 /** Eine befristete Wirkung: die Lage der Zeit oder ein Lohn */
@@ -126,6 +126,7 @@ export function besteLinie(g: Game, s: Ship) { let b: G.Route | null = null, t =
 export function nochEins(g: Game, hall: number): string | null { const h = g.halls.find(x => x.id === hall), l = g.ships.filter(s => !s.gebraucht).at(-1)?.design; if (!h || !l) return 'Baue erst ein Schiff im Konstruktionsbüro.'; return G.orderShip(g, hall, { ...l, mods: [...(l.mods ?? [])], name: G.starterDesign(g).name }); }
 export function schritte(g: Game): Schritt[] {
   const a: Schritt[] = []; const kaputt = g.ships.find(s => s.schaden?.length && s.status === 'dock' && !s.repWartet); if (kaputt) a.push({ text: `${kaputt.design.name} ist beschädigt. In der Halle reparieren`, act: 'repair', id: String(kaputt.id) });
+  const fund = g.x.s.karte.funde.find(f => !g.ships.some(s => s.ziel?.id === 'f' + f.id) && g.ships.some(s => !planen(g, s, f.p, 'f' + f.id).fehler)); if (fund) a.push({ text: `${fund.name}: ein Schiff hinschicken`, act: 'fund', id: 'f' + fund.id }); const lehre = !g.x.s.zaehl.kurs && g.stats.trips > 6 && g.ships.find(s => s.status === 'fahrt'); if (lehre) a.push({ text: `Zieh die ${lehre.design.name} auf der Karte auf einen neuen Kurs`, act: 'kurs-zeigen', id: String(lehre.id) });
   const nurFracht = (s: Ship) => frachter(s) && !G.has(g, 'fracht'), ladung = g.charters.find(c => c.kind === 'fracht' && c.ship == null && g.ships.some(s => frachter(s) && s.route == null && !G.charterProblem(g, s, c))); if (ladung) a.push({ text: `Frachtauftrag wartet: ${ladung.title}`, act: 'auftraege', id: '' });
   const frei = g.ships.filter(s => s.route == null && s.charter == null && s.status !== 'werft' && !s.schaden?.length && !nurFracht(s))[0]; if (frei) { const r = besteLinie(g, frei); a.push(r ? { text: `${frei.design.name} fährt ohne Linie. Auf ${r.name} schicken`, act: 'schicken', id: `${frei.id}:${r.id}` } : { text: `${frei.design.name} wartet auf eine Linie`, act: 'tab', id: 'linien', tab: true }); }
   if (!g.research) { const t = TECHS.filter(t => G.techOpen(g, t.id)).sort((x, y) => G.techCost(g, x.id) - G.techCost(g, y.id))[0]; if (t) a.push({ text: `Forschung ruht. ${t.name} beginnen`, act: 'research', id: t.id }); }
