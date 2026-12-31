@@ -45,4 +45,8 @@ describe('Rohstoffe und Märkte', () => {
     const g = linie(); for (const o of GOODS) g.x.stock[o.id] = 0; const j = { design: G.starterDesign(g), techs: g.techs, done: .5, work: 1, rush: false, paid: .3 }; fest(g); const u = D.baurate(g, j, .5); fest(g, 1.3); const t = D.baurate(g, j, .5), l = D.summe(D.bauPosten(g, j)); expect((t - u) / (l.kosten - l.ueblich)).toBeCloseTo(1, 2);
     fest(g, .7); const grund = 1e5, b = D.baustoffVorteil(g, grund); expect(grund - D.bauPreis(g, grund)).toBeCloseTo(b.ueblich - b.kosten, 4);
   });
+  it('Lagerliste: nur Vorhandenes, zum heutigen Preis und zum Einkaufspreis, das Wertvollste zuerst', () => {
+    const g = linie(); for (const o of GOODS) g.x.stock[o.id] = 0; expect(D.lagerliste(g)).toEqual([]); fest(g); D.trade(g, 'kohle', 20); D.trade(g, 'alu', 5); fest(g, 1.5); const l = D.lagerliste(g);
+    expect(l.map(p => p.id)).toEqual(['alu', 'kohle']); expect(l[0].menge).toBe(5); expect(l[0].wert / l[0].ein).toBeCloseTo(1.5, 6);
+  });
 });

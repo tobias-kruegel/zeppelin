@@ -17,6 +17,7 @@ Wunsch: „kannst du bitte die märkte noch erweitern. ich möchte viel mehr roh
 ## Verständlichkeit
 
 - Neuer Reiter „Überblick“: wo Rohstoffe hinfließen und was das im Monat kostet, was Preise, Lager, Werke und Wein in zwölf Monaten gebracht haben, und was sich heute zu kaufen oder zu verkaufen lohnt.
+- Reiter „Lager“: alles Vorhandene mit Menge, Wert heute, Unterschied zum Einkaufspreis und Reichweite, das Wertvollste zuerst. Darunter steht, was fehlt. (Wunsch: „einen überblick machen, was aktuell an material auf lager ist“)
 - Jede Karte zeigt Verwendung, Preisverlauf über ein Jahr gegen den üblichen Preis, Bedarf, Reichweite des Vorrats und den Betrag auf dem Knopf.
 - Werke zeigen Gewinn und Ersparnis der nächsten Stufe und wann sie bezahlt ist.
 - Die Werft zeigt beim Bau, ob das Material gerade teuer ist und wie viel im Lager liegt.

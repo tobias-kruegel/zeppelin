@@ -34,6 +34,8 @@ export function use(g: Game, id: Good, n: number, k = 1) {
 /** Legt Ware ins Lager, bezahlt ist sie schon */
 export function einlagern(g: Game, id: Good, n: number, kosten: number) { const m = g.x.markt, s = g.x.stock[id]; m.ein[id] = (m.ein[id] * s + kosten) / Math.max(1e-9, s + n); g.x.stock[id] = s + n; }
 export const stockValue = (g: Game) => GOODS.reduce((a, x) => a + g.x.stock[x.id] * x.price, 0);
+/** Vorrat mit Wert zum heutigen Preis und dem, was er gekostet hat, das Wertvollste zuerst */
+export const lagerliste = (g: Game) => GOODS.filter(o => g.x.stock[o.id] > .05).map(o => ({ id: o.id, menge: g.x.stock[o.id], wert: g.x.stock[o.id] * goodPrice(g, o.id), ein: g.x.stock[o.id] * g.x.markt.ein[o.id] })).sort((a, b) => b.wert - a.wert);
 export const stockRoom = (g: Game) => 90e3 + g.epoch * 200e3 + g.halls.length * 50e3;
 export function trade(g: Game, id: Good, n: number) {
   const x = ware(id), p = goodPrice(g, id), m = g.x.markt.monat, nachlass = ueblich(g, id) * g.x.price[id] - p;
