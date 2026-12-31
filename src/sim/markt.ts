@@ -18,6 +18,8 @@ export function marktErgaenzen(g: Game) {
   const x = g.x, neu = neuerMarkt(), m = x.markt; x.price = { ...jeWare(1), ...x.price }; x.stock = { ...jeWare(0), ...x.stock };
   x.markt = { ...neu, ...m, verbrauch: { ...neu.verbrauch, ...m?.verbrauch }, ein: { ...neu.ein, ...m?.ein }, kurs: { ...neu.kurs, ...m?.kurs }, monat: { ...neu.monat, ...m?.monat } };
   for (const o of GOODS) if (x.stock[o.id] > 0 && !x.markt.ein[o.id]) x.markt.ein[o.id] = goodPrice(g, o.id); // Einkaufspreis unbekannt: ab heute zählen
+  // Schiffe ohne Fahrtbuch: bisheriger Schnitt an Fahrten auf ihrer Linie
+  for (const s of g.ships) { const r = g.routes.find(r => r.id === s.route); if (s.verbrauch || !r || !s.trips) continue; const n = s.trips / Math.max(30, (g.hour - s.built) / 24) * 60 / (r.stops.length - 1); s.verbrauch = { ...leeresBuch(g), seit: g.hour - 24 * 600 }; for (let i = 1; i < r.stops.length; i++) fahrtbuch(g, s, G.fahrtBedarf(g, s, r.stops[i - 1], G.dist(r.stops[i - 1], r.stops[i])), n); }
 }
 
 // ---------- Preise und Lager ----------
@@ -60,8 +62,6 @@ export function schiffsMaterial(g: Game, j: Pick<G.Job, 'design' | 'techs'>): Li
 }
 /** Kosten eines Bautags: Anteil „part“ am ganzen Schiff, Material aus Lager und Markt */
 export function baurate(g: Game, j: G.Job, part: number) { const l = schiffsMaterial(g, j); let v = (G.shipSpecs(j).cost * G.shipCostK(g) * .7 - wert(l)) * part; for (const [id, n] of Object.entries(l)) v += use(g, id as Good, n! * part); return v; }
-/** Wie teuer das restliche Material heute ist (1 = üblich) und welcher Anteil schon im Lager liegt */
-export function materialLage(g: Game, j: G.Job) { let v = 0, h = 0, da = 0; for (const [id, n] of Object.entries(schiffsMaterial(g, j)) as [Good, number][]) { const m = n * (1 - j.done), p = ware(id).price; v += m * p; h += m * goodPrice(g, id); da += Math.min(m, g.x.stock[id]) * p; } return { preis: v ? h / v : 1, lager: v ? da / v : 0 }; }
 /** Preis eines Bauwerks: Löhne und übrige Kosten mal k, dazu Zement, Stahl und Holz aus Lager und Markt */
 export const bauPreis = (g: Game, grund: number, k = 1) => BAUSTOFFE.reduce((a, [id, t]) => { const n = grund * t / ware(id).price; return a + (n - Math.min(n, g.x.stock[id])) * goodPrice(g, id); }, grund * k * (1 - BAUSTOFFE.reduce((a, b) => a + b[1], 0)));
 /** Bucht das Material dazu aus. Der Preis muss vorher feststehen */
@@ -73,8 +73,33 @@ export const pflege = (g: Game) => g.ships.reduce((a, s) => { const p = G.pflege
 /** Ein Viertel des Unterhalts von Hallen und Häfen ist Kohle */
 export const heizen = (g: Game, unterhalt: number) => tausch(g, 'kohle', unterhalt * .25);
 /** Wein kommt nur aus dem Lager, von selbst wird keiner gekauft */
-export function weinLaden(g: Game, s: Ship) { const n = s.load.pax / WEIN.gaeste, x = g.x; if (!n || x.stock.wein < n) return; x.stock.wein -= n; x.markt.verbrauch.wein += n; x.markt.monat.wein -= n * x.markt.ein.wein; s.wein = true; }
-export function weinErtrag(g: Game, fahrgeld: number) { const v = fahrgeld * WEIN.mehr; g.x.markt.monat.wein += v; return v; }
+export function weinLaden(g: Game, s: Ship) { const n = s.load.pax / WEIN.gaeste, x = g.x; if (!n || x.stock.wein < n) return; x.stock.wein -= n; x.markt.verbrauch.wein += n; x.markt.monat.wein -= n * x.markt.ein.wein; s.wein = true; if (s.verbrauch) s.verbrauch.wein -= n * x.markt.ein.wein; }
+export function weinErtrag(g: Game, s: Ship, fahrgeld: number) { const v = fahrgeld * WEIN.mehr; if (s.verbrauch) s.verbrauch.wein += v; g.x.markt.monat.wein += v; return v; }
+
+// ---------- Betriebskosten und Vorteil ----------
+/** Summe der Fahrten, klingt über zwei Monate ab. Mit K: nach Nachlässen durch Anlagen am Startort */
+export interface Fahrtbuch { seit: number; fahrten: number; benzin: number; benzinK: number; gas: number; gasK: number; /** Löhne der Haltemannschaft */ boden: number; /** Mehr Fahrgeld durch Wein, abzüglich Wein */ wein: number }
+const leeresBuch = (g: Game): Fahrtbuch => ({ seit: g.hour, fahrten: 0, benzin: 0, benzinK: 0, gas: 0, gasK: 0, boden: 0, wein: 0 });
+export function fahrtbuch(g: Game, s: Ship, f: ReturnType<typeof G.fahrtBedarf>, n = 1) { const b = s.verbrauch ??= leeresBuch(g); b.fahrten += n; b.benzin += f.benzin * n; b.benzinK += f.benzin * f.benzinK * n; b.gas += f.gas * n; b.gasK += f.gas * f.gasK * n; b.boden += f.boden * n; }
+export interface Vorteil { /** Kosten zu üblichen Preisen */ ueblich: number; /** Kosten heute, Lagerware zum Einkaufspreis */ kosten: number; preis: number; lager: number; werk: number }
+export interface Posten extends Vorteil { id: Good; menge: number }
+export const summe = (l: Vorteil[]): Vorteil => l.reduce((a, p) => ({ ueblich: a.ueblich + p.ueblich, kosten: a.kosten + p.kosten, preis: a.preis + p.preis, lager: a.lager + p.lager, werk: a.werk + p.werk }), { ueblich: 0, kosten: 0, preis: 0, lager: 0, werk: 0 });
+/** Kosten einer Menge und warum sie vom Üblichen abweichen. „da“ ist der Anteil aus dem Lager, „k“ ein Faktor auf den Preis */
+function posten(g: Game, id: Good, menge: number, da: number, k = 1): Posten {
+  const u = ueblich(g, id), voll = u * g.x.price[id], p = goodPrice(g, id), n = menge * k, preis = n * (1 - da) * (u - voll), werk = n * (1 - da) * (voll - p), lager = n * da * (u - g.x.markt.ein[id]); return { id, menge, ueblich: n * u, kosten: n * u - preis - werk - lager, preis, werk, lager };
+}
+/** Was ein Schiff im Monat kostet: Material zu heutigen Preisen und Personal */
+export function betrieb(g: Game, s: Ship) {
+  const sp = G.shipSpecs(s), w = G.wages(g), pf = G.pflegeKosten(g, s) * 30, b = s.verbrauch ?? leeresBuch(g), m = 30 / (60 * (1 - Math.exp(-Math.max(14, (g.hour - b.seit) / 24) / 60)));
+  const teil = (id: Good, n: number, k = 1) => posten(g, id, n, n > 0 ? Math.min(1, g.x.stock[id] / Math.max(n, bedarf(g, id))) : 0, k), fest = (id: Good, v: number) => teil(id, v / ware(id).price);
+  const material = [teil('benzin', b.benzin * m, b.benzin ? b.benzinK / b.benzin : 1), teil(s.design.gas === 'H2' ? 'gas' : 'helium', b.gas * m, b.gas ? b.gasK / b.gas : 1), fest('oel', pf * .15), fest('gummi', pf * .12), fest('proviant', sp.crew * 6 * w * .3 * 30)], v = summe(material), ersatz = pf * .73;
+  const personal = { mannschaft: sp.crew * 6 * w * .7 * 30, kapitaen: s.captain.wage * w * 30, boden: 70 * Math.pow(sp.V / 20000, 2) * w * 30 + b.boden * m };
+  return { material, vorteil: v, ersatz, materialSumme: v.kosten + ersatz, personal, personalSumme: personal.mannschaft + personal.kapitaen + personal.boden, crew: sp.crew, fahrten: b.fahrten * m, wein: b.wein * m };
+}
+/** Material, das einem Schiff im Bau noch fehlt, das Teuerste zuerst. „k“ sind Zuschläge der Halle */
+export const bauPosten = (g: Game, j: G.Job, k = 1) => (Object.entries(schiffsMaterial(g, j)) as [Good, number][]).map(([id, n]) => { const m = n * (1 - j.done); return posten(g, id, m, m > 0 ? Math.min(1, g.x.stock[id] / m) : 0, k); }).filter(p => p.ueblich >= 1).sort((a, b) => b.ueblich - a.ueblich);
+/** Vorteil bei Zement, Stahl und Holz für ein Bauwerk */
+export const baustoffVorteil = (g: Game, grund: number) => summe(BAUSTOFFE.map(([id, t]) => { const n = grund * t / ware(id).price; return posten(g, id, n, n > 0 ? Math.min(1, g.x.stock[id] / n) : 0); }));
 
 // ---------- Werke ----------
 export const workCost = (g: Game, id: string) => Math.round(WORKS.find(w => w.id === id)!.cost * (1 + (g.x.works[id] ?? 0) * .7) * (pol(g, 'konzern') ? .75 : 1) * ECON[g.x.econ.level].p);
@@ -104,7 +129,8 @@ export function tipps(g: Game): Tipp[] {
 
 // ---------- Tag und Monat ----------
 export function market(g: Game) {
-  const x = g.x, m = x.markt; m.tage++; for (const o of GOODS) {
+  const x = g.x, m = x.markt; m.tage++; for (const s of g.ships) if (s.verbrauch) for (const k in s.verbrauch) if (k !== 'seit') s.verbrauch[k as keyof Fahrtbuch] *= 1 - 1 / 60;
+  for (const o of GOODS) {
     m.verbrauch[o.id] *= 1 - 1 / 60; const mean = ECON[x.econ.level].p * (o.id === 'helium' ? 1.1 : 1); x.price[o.id] = clamp(x.price[o.id] + (mean - x.price[o.id]) * .012 + (G.rnd(g) - .5) * o.vol * .9, .45, 2.8);
     if (G.rnd(g) < .0011) { const up = G.rnd(g) < .62; x.price[o.id] = clamp(x.price[o.id] * (up ? 1.6 : .65), .45, 2.8); if (m.verbrauch[o.id] > 0 || x.stock[o.id] > 0) G.note(g, up ? `${o.name} wird knapp: Der Preis springt nach oben.` : `Schwemme bei ${o.name}: Jetzt ist die Zeit für volle Lager.`, up ? 'schlecht' : 'gut'); }
     if (m.tage % 7 === 1) { const k = m.kurs[o.id]; k.push(Math.round(x.price[o.id] * 100) / 100); if (k.length > 52) k.shift(); }

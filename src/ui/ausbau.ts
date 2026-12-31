@@ -1,4 +1,5 @@
 // Ausbau überall: Anlagen am Ort, Einrichtung der Hallen und Ausbau der Linien
+import { baustoffSatz } from './betrieb';
 import { HOME, PORTS, TECHS } from '../sim/data';
 import * as D from '../sim/depth';
 import { BAU_STUFEN, BUILDINGS, HALLENTEILE, LINIENTEILE, SLOTS } from '../sim/extras';
@@ -26,7 +27,7 @@ export function anlagen(g: Game, id: string) {
 }
 export function hallenAusbau(g: Game) {
   const h = g.halls.find(x => String(x.id) === offen('aushalle', g.halls.map(x => String(x.id))))!, t = G.hallType(h), n = G.groessereHalle(h), imBau = h.ready > g.hour, p = G.vergroessernPreis(g, h), zu = n ? fehlt(g, n.req) : '', belegt = !!h.job || h.service != null, da = (h.teile ?? []).filter(x => x.ready <= g.hour).length;
-  const kopf = `<div class="card"><div class="row sb"><h2>${t.name}</h2><span class="soft sm">${da} von ${HALLENTEILE.length} eingerichtet</span></div>${imBau ? `<p class="soft sm">Im Bau, ${bau(h.ready, g)}</p>` : n ? `<p class="soft sm">Vergrößern zu: ${n.name}, bis ${n.L - 4} m Länge, ${n.workers} Leute.${innerHeight < 800 ? '' : ' Die Einrichtung zieht mit um.'}</p><button data-act="halle-gross" data-id="${h.id}" ${zu || belegt || g.cash < p ? 'disabled' : ''}>${zu || (belegt ? 'Erst muss die Halle leer sein' : g.cash < p ? `${mark(p)}, Geld fehlt` : `Vergrößern, ${mark(p)}, ${n.days} Tage`)}</button>` : '<p class="soft sm">Größer baut niemand auf der Welt.</p>'}</div>`;
+  const kopf = `<div class="card"><div class="row sb"><h2>${t.name}</h2><span class="soft sm">${da} von ${HALLENTEILE.length} eingerichtet</span></div>${imBau ? `<p class="soft sm">Im Bau, ${bau(h.ready, g)}</p>` : n ? `<p class="soft sm">Vergrößern zu: ${n.name}, bis ${n.L - 4} m Länge, ${n.workers} Leute.${innerHeight < 800 ? '' : ' Die Einrichtung zieht mit um.'}</p>${zu || belegt || innerHeight < 800 ? '' : baustoffSatz(g, G.vergroessernGrund(g, h))}<button data-act="halle-gross" data-id="${h.id}" ${zu || belegt || g.cash < p ? 'disabled' : ''}>${zu || (belegt ? 'Erst muss die Halle leer sein' : g.cash < p ? `${mark(p)}, Geld fehlt` : `Vergrößern, ${mark(p)}, ${n.days} Tage`)}</button>` : '<p class="soft sm">Größer baut niemand auf der Welt.</p>'}</div>`;
   return `${g.halls.length > 1 ? tabs('aushalle', g.halls.map((x, i) => [String(x.id), `Halle ${i + 1}`] as const)) : ''}${kopf}${raster('halle', HALLENTEILE, x => {
     const o = h.teile?.find(q => q.id === x.id), k = G.hallenTeilPreis(g, h, x.id), f = fehlt(g, x.req);
     return `<div class="card pic ${o ? 'own' : ''}" data-key="t${x.id}">${img('halle_' + x.id)}<div class="row sb"><b>${x.name}</b></div>${o ? `<span class="good sm stand">${o.ready > g.hour ? bau(o.ready, g) : 'in Betrieb'}</span>` : `<button class="small" data-act="halle-teil" data-id="${h.id}:${x.id}" ${f || imBau || g.cash < k ? 'disabled' : ''}>${f || (g.cash < k ? `${mark(k)}, Geld fehlt` : `Kaufen, ${mark(k)}`)}</button>`}<p class="soft sm">${x.text}</p></div>`;

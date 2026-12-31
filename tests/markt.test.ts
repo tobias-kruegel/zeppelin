@@ -30,4 +30,19 @@ describe('Rohstoffe und Märkte', () => {
     run(h, 1, still); expect(Number.isFinite(h.cash)).toBe(true); for (const k of GOODS) { expect(Number.isFinite(h.x.price[k.id])).toBe(true); expect(Number.isFinite(h.x.stock[k.id])).toBe(true); } expect(h.x.markt.jahr.length).toBe(12);
     const zwei = G.migrate(JSON.parse(JSON.stringify(h))); expect(zwei.x.markt).toEqual(h.x.markt);
   });
+  it('die Kostentafel eines Schiffs stimmt mit der Buchhaltung überein, auch ohne Fahrtbuch aus älteren Ständen', () => {
+    const g = linie(), s = g.ships[0]; for (let i = 0; i < 24 * 120; i++) { G.tick(g); still(g); fest(g, 1.2); } const buch0 = g.books.length; let tafel = 0, n = 0;
+    while (g.books.length < buch0 + 7) { const m = g.books.length; G.tick(g); still(g); fest(g, 1.2); if (g.books.length > m) { const b = D.betrieb(g, s); tafel += b.materialSumme + b.personalSumme; n++; } }
+    const wahr = -g.books.slice(-6).reduce((a, b) => a + b.book.gas + b.book.loehne, 0) / 6 - 18 * 30.4; expect(tafel / n / wahr).toBeGreaterThan(.88); expect(tafel / n / wahr).toBeLessThan(1.12);
+    const jetzt = D.betrieb(g, s), alt = JSON.parse(JSON.stringify(g)); delete alt.ships[0].verbrauch; G.migrate(alt); const q = D.betrieb(alt, alt.ships[0]); expect(q.fahrten).toBeGreaterThan(jetzt.fahrten * .5); expect(q.fahrten).toBeLessThan(jetzt.fahrten * 2);
+  });
+  it('Vorteil: null bei üblichen Preisen, dann durch Preis, Werk und Lager', () => {
+    const g = linie(), s = g.ships[0]; run(g, .2, still); fest(g); g.x.stock.oel = 0; const v = (x: D.Vorteil) => x.ueblich - x.kosten; for (const o of GOODS) g.x.stock[o.id] = 0; expect(v(D.betrieb(g, s).vorteil)).toBeCloseTo(0, 6);
+    fest(g, 1.4); expect(v(D.betrieb(g, s).vorteil)).toBeLessThan(0); fest(g, .8); const b = D.betrieb(g, s).vorteil; expect(b.preis).toBeGreaterThan(0); expect(b.preis + b.lager + b.werk).toBeCloseTo(v(b), 6);
+    fest(g); g.x.works.raffinerie = 2; expect(D.betrieb(g, s).vorteil.werk).toBeGreaterThan(0); D.einlagern(g, 'benzin', 500, 500 * D.ware('benzin').price * .5); expect(D.betrieb(g, s).vorteil.lager).toBeGreaterThan(0);
+  });
+  it('Werft: Die Materialliste kostet, was der Bau wirklich mehr oder weniger kostet', () => {
+    const g = linie(); for (const o of GOODS) g.x.stock[o.id] = 0; const j = { design: G.starterDesign(g), techs: g.techs, done: .5, work: 1, rush: false, paid: .3 }; fest(g); const u = D.baurate(g, j, .5); fest(g, 1.3); const t = D.baurate(g, j, .5), l = D.summe(D.bauPosten(g, j)); expect((t - u) / (l.kosten - l.ueblich)).toBeCloseTo(1, 2);
+    fest(g, .7); const grund = 1e5, b = D.baustoffVorteil(g, grund); expect(grund - D.bauPreis(g, grund)).toBeCloseTo(b.ueblich - b.kosten, 4);
+  });
 });

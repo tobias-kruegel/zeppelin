@@ -10,6 +10,8 @@ import { offen, raster, tabs } from './teile';
 import { z, type Zeichen } from './zeichen';
 /** Zahl und Einheit bleiben in einer Zeile */
 const fest = (t: string) => t.replace(/ /g, '\u00a0'), mark = (v: number) => fest(markText(v)), qty = (unit: string, n: number) => fest(unit.startsWith('1.000 ') ? `${de(Math.round(n * 1000))} ${unit.slice(6)}` : `${n >= 100 ? de(n) : t1(n)} ${unit}`);
+/** Menge eines Rohstoffs, sehr kleine in Kilogramm */
+export const menge = (id: Good, n: number) => { const o = D.ware(id); return o.unit === 't' && n < .1 ? fest(`${de(n * 1000)} kg`) : qty(o.unit, n); };
 const plus = (v: number) => `<span class="${v > .5 ? 'good' : v < -.5 ? 'bad' : ''}">${v > .5 ? '+' : ''}${mark(v)}</span>`;
 /** Preis in Worten: Teurer ist schlecht, billiger ist gut */
 const lage = (x: number) => { const p = Math.round((x - 1) * 100); return Math.abs(p) < 3 ? '<span class="tag">üblicher Preis</span>' : `<span class="tag ${p < 0 ? 'g' : p > 10 ? 'r' : ''}">${Math.abs(p)} % ${p < 0 ? 'billiger' : 'teurer'} als üblich</span>`; };
@@ -22,7 +24,7 @@ const verkaufKnopf = (g: Game, o: Ware, n: number, st: number) => `<button class
 
 function warenKarte(g: Game, o: Ware) {
   const p = D.goodPrice(g, o.id), x = g.x.price[o.id], st = g.x.stock[o.id], b = D.bedarf(g, o.id), bau = D.baustelle(g, o.id), n = D.lot(g, o.id), ein = g.x.markt.ein[o.id], w = WORKS.find(w => w.goods.includes(o.id)), stufe = w ? g.x.works[w.id] ?? 0 : 0;
-  const brauch = o.id === 'wein' ? b > .1 ? `Gäste trinken ${qty(o.unit, b)} im Monat` : 'Noch keine Fahrgäste' : bau > .05 ? `Fürs Schiff in der Halle: ${qty(o.unit, bau)}` : b * p >= 1 ? `Im Monat ${o.unit === 't' && b < .1 ? fest(`${de(b * 1000)} kg`) : qty(o.unit, b)} für ${mark(b * p)}` : 'Zurzeit kein Bedarf';
+  const brauch = o.id === 'wein' ? b > .1 ? `Gäste trinken ${qty(o.unit, b)} im Monat` : 'Noch keine Fahrgäste' : bau > .05 ? `Fürs Schiff in der Halle: ${qty(o.unit, bau)}` : b * p >= 1 ? `Im Monat ${menge(o.id, b)} für ${mark(b * p)}` : 'Zurzeit kein Bedarf';
   const monate = b > 0 ? st / b : 0, reicht = bau > .05 ? `deckt ${Math.min(100, Math.round(st / bau * 100))} %` : b * p < 1 ? '' : monate < 1 ? 'unter einem Monat' : monate < 1.5 ? 'ein Monat' : monate > 24 ? 'über zwei Jahre' : `${de(monate)} Monate`,
     lager = st > .05 ? `Lager ${qty(o.unit, st)}${reicht ? `, ${reicht}` : ''}` : o.id === 'wein' ? 'Lager leer: kein Ausschank' : 'Lager leer: Kauf zum Tagespreis', tipp = st > .05 ? ` title="Eingekauft für ${de(ein)} M je ${o.unit.replace('Kisten', 'Kiste')}"` : '';
   return `<div class="card pic big" data-key="w${o.id}">${img('ware_' + o.id)}<div class="marken">${lage(x)}${stufe ? `<span class="tag g">${w!.name} −${Math.round(stufe * WERK_NACHLASS * 100)} %</span>` : ''}</div><div class="row sb"><h2>${o.name}</h2><b class="sm">${p < 100 ? t1(p) : de(p)} M je ${o.unit.replace('Kisten', 'Kiste')}</b></div><p class="sm wofuer">${o.text}</p>${kurve(o, g.x.markt.kurs[o.id], x)}<p class="soft sm">${brauch}</p><p class="soft sm"${tipp}>${lager}</p><div class="row">${kaufKnopf(g, o, n)}${verkaufKnopf(g, o, n, st)}</div></div>`;
