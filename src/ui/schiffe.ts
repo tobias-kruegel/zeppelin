@@ -1,12 +1,12 @@
 // Eigene Luftschiffe auf der Karte: Farbe nach Einsatz und ein Schild mit der Ladung an jedem Schiff
-import { shipSprite } from './kartenbilder';
+import { RICHTUNGEN, schiffBild } from './kartenbilder';
 import type { Game, Ship } from '../sim/game';
 type C = CanvasRenderingContext2D; type Kasten = number[];
 export type Einsatz = 'gast' | 'fracht';
 /** Wer Plätze für Gäste hat, fährt im Personenverkehr. Alles andere ist ein Frachtschiff, auch mit reinem Postraum */
 export const einsatz = (s: Pick<Ship, 'design'>): Einsatz => s.design.pax > 0 ? 'gast' : 'fracht';
 /** Gelb und Blau: auch bei Rotschwäche gut zu trennen und anders als die roten Linien */
-export const FARBE: Record<Einsatz, { huelle: string; schild: string }> = { gast: { huelle: '#ffc02e', schild: '#ffcb52' }, fracht: { huelle: '#3f9bff', schild: '#7cc0ff' } };
+export const FARBE: Record<Einsatz, { schild: string }> = { gast: { schild: '#ffcb52' }, fracht: { schild: '#7cc0ff' } };
 export interface Posten { art: Einsatz | null; text: string }
 const tonnen = (n: number) => `${n.toLocaleString('de-DE', { maximumFractionDigits: 1 })} t`;
 /** Was das Schiff gerade geladen hat. Post zählt zur Fracht */
@@ -17,24 +17,25 @@ export function ladung(g: Pick<Game, 'charters'>, s: Pick<Ship, 'design' | 'load
   if (einsatz(s) === 'fracht') return [{ art: 'fracht', text: tonnen(t) }];
   return [{ art: 'gast', text: Math.round(pax).toLocaleString('de-DE') }, ...(t >= .05 ? [{ art: 'fracht' as const, text: tonnen(t) }] : [])];
 }
-const bilder = new Map<Einsatz, HTMLCanvasElement>();
-/** Anteil des Randes am gefärbten Bild, je Seite */ const RAND = .05;
-/** Das Kartenbild des Schiffs, eingefärbt und mit dunkler und heller Umrandung. Wird je Farbe einmal gebaut */
-function bild(e: Einsatz) {
-  const da = bilder.get(e), roh = shipSprite(); if (da || !roh) return da ?? null; const w = roh.width, r = w * RAND, neu = (f: (x: C) => void) => { const c = document.createElement('canvas'); c.width = c.height = Math.ceil(w + 2 * r); f(c.getContext('2d')!); return c; };
+const bilder = new Map<string, HTMLCanvasElement>();
+/** Anteil des Randes am Bild, je Seite */ const RAND = .04;
+/** Ein Kartenbild des Schiffs mit dunkler und heller Umrandung. Wird je Bauform, Einsatz und Blickrichtung einmal gebaut */
+function bild(form: string, e: Einsatz, i: number) {
+  const key = `${form}|${e}|${i}`, da = bilder.get(key); if (da) return da; const roh = schiffBild(form, e, i); if (!roh) return null; const w = roh.width, r = w * RAND, neu = (f: (x: C) => void) => { const c = document.createElement('canvas'); c.width = c.height = Math.ceil(w + 2 * r); f(c.getContext('2d')!); return c; };
   const flach = (farbe: string) => neu(x => { x.drawImage(roh, r, r); x.globalCompositeOperation = 'source-in'; x.fillStyle = farbe; x.fillRect(0, 0, x.canvas.width, x.canvas.height); }), hell = flach('#fff6dc'), dunkel = flach('#1d1610'), kranz = (x: C, b: HTMLCanvasElement, d: number) => { for (let i = 0; i < 24; i++) x.drawImage(b, Math.cos(i * Math.PI / 12) * d, Math.sin(i * Math.PI / 12) * d); };
-  const farbig = neu(x => { x.drawImage(roh, r, r); x.globalCompositeOperation = 'source-atop'; x.globalAlpha = .45; x.fillStyle = '#fff'; x.fillRect(0, 0, x.canvas.width, x.canvas.height); x.globalAlpha = 1; x.globalCompositeOperation = 'multiply'; x.fillStyle = FARBE[e].huelle; x.fillRect(0, 0, x.canvas.width, x.canvas.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(roh, r, r); });
-  const f = neu(x => { kranz(x, hell, r * .85); kranz(x, dunkel, r * .42); x.drawImage(farbig, 0, 0); }); bilder.set(e, f); return f;
+  const f = neu(x => { kranz(x, hell, r * .75); kranz(x, dunkel, r * .33); x.drawImage(roh, r, r); }); bilder.set(key, f); return f;
 }
+/** Blickrichtung auf dem Bogen zum Winkel a und der Rest, um den das Bild noch gedreht wird */
+export const blick = (a: number): { i: number; rest: number } => { const s = 2 * Math.PI / RICHTUNGEN, n = Math.round(a / s); return { i: ((n % RICHTUNGEN) + RICHTUNGEN) % RICHTUNGEN, rest: a - n * s }; };
 /** Zeichnet das Schiff um den Punkt q mit Blick in Richtung a, Q: Länge auf dem Schirm */
 export function zeichneSchiff(c: C, s: Ship, q: number[], a: number, Q: number, gewaehlt: boolean) {
-  const im = bild(einsatz(s)), B = Q * (1 + 2 * RAND); c.save(); c.translate(q[0], q[1]); c.imageSmoothingQuality = 'high';
-  if (im) { c.save(); c.globalAlpha = .42; c.filter = 'brightness(0) blur(1.5px)'; c.translate(7, 11); c.rotate(a); c.drawImage(im, -B / 2, -B / 2, B, B); c.restore(); }
-  c.rotate(a); if (gewaehlt) { c.beginPath(); c.ellipse(0, 0, Q * .6, Q * .24, 0, 0, 7); c.strokeStyle = '#1d1610b0'; c.lineWidth = 5; c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 2.4; c.stroke(); }
-  if (im) c.drawImage(im, -B / 2, -B / 2, B, B); c.restore();
+  const { i, rest } = blick(a), im = bild(s.design.shape, einsatz(s), i), B = Q * (1 + 2 * RAND); c.save(); c.translate(q[0], q[1]); c.imageSmoothingQuality = 'high';
+  if (im) { c.save(); c.globalAlpha = .4; c.filter = 'brightness(0) blur(1.8px)'; c.translate(9, 15); c.rotate(rest); c.drawImage(im, -B / 2, -B / 2, B, B); c.restore(); }
+  if (gewaehlt) { c.save(); c.rotate(a); c.beginPath(); c.ellipse(0, 0, Q * .6, Q * .26, 0, 0, 7); c.strokeStyle = '#1d1610b0'; c.lineWidth = 5; c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 2.4; c.stroke(); c.restore(); }
+  c.rotate(rest); if (im) c.drawImage(im, -B / 2, -B / 2, B, B); c.restore();
 }
 /** Umriss eines gedrehten Schiffs als Kasten */
-export const umriss = (q: number[], a: number, Q: number): Kasten => { const x = Math.abs(Math.cos(a)) * Q * .46 + 5, y = Math.abs(Math.sin(a)) * Q * .46 + 5; return [q[0] - x, q[1] - y, q[0] + x, q[1] + y]; };
+export const umriss = (q: number[], a: number, Q: number): Kasten => { const x = Math.abs(Math.cos(a)) * Q * .44 + Q * .05 + 4, y = Math.abs(Math.sin(a)) * Q * .42 + Q * .1 + 4; return [q[0] - x, q[1] - y, q[0] + x, q[1] + y]; };
 const flaeche = (a: Kasten, b: Kasten) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 /** Platz für ein Schild der Größe w mal h neben dem Kasten u: der erste freie, sonst der mit der kleinsten Überdeckung. zuletzt: bisherige Lage, damit das Schild nicht springt */
 export function schildLage(u: Kasten, w: number, h: number, voll: Kasten[], zuletzt?: number): { lage: number; b: Kasten } {
