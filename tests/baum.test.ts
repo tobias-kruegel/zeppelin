@@ -6,6 +6,7 @@ import { TECHS, tech } from '../src/sim/data';
 import { specs } from '../src/sim/design';
 import { refitTechs, retrofits } from '../src/sim/refit';
 import { FACTS } from '../src/ui/facts';
+import { BRINGT, nutzenVon } from '../src/ui/nutzen';
 const mit = (n: number) => { const g = G.newGame(3); g.x.xp = xpFuer(n); return g; };
 const schiff = (g: G.Game) => { g.cash = 5e6; G.orderShip(g, 1, G.starterDesign(g)); while (!g.ships.length) { G.tick(g); g.x.event = null; } const s = g.ships[0]; g.ports.mue = { level: 1, next: 0, ready: 0 }; return s; };
 describe('Fähigkeitenbaum', () => {
@@ -40,4 +41,11 @@ describe('Fähigkeitenbaum', () => {
     const g = mit(30), s = schiff(g), v = G.shipSpecs(s).kmh; g.techs.push('gondeln', 'lack', 'dreieck'); for (const id of ['v_naht', 'v_naht', 'v_loch']) expect(G.lernen(g, id)).toBeNull(); expect(G.shipSpecs(s).kmh).toBe(v); const T = refitTechs(g, s); expect(T).toContain('v_naht#2'); expect(T).not.toContain('v_loch'); expect(specs(s.design, T).kmh).toBeGreaterThan(v); expect(retrofits(g, s)).toContain('Verfeinerungen der Werft');
   });
   it('alte Spielstände bekommen Erfahrung für ihre Leistungen', () => { const g: any = G.newGame(5); schiff(g); g.stats.trips = 3000; g.stats.pax = 20000; g.goalsDone = ['a', 'b']; delete g.x.xp; delete g.x.skills; delete g.x.skillsN; const h = G.migrate(JSON.parse(JSON.stringify(g))); expect(G.stufe(h)).toBeGreaterThan(2); expect(G.patente(h)).toBe(G.stufe(h)); G.tick(h); const x = h.x.xp; expect(G.migrate(JSON.parse(JSON.stringify(h))).x.xp).toBe(x); });
+});
+describe('Nutzen im Technikbaum', () => {
+  it('jede Technik, Verfeinerung und Meisterschaft sagt, was sie bringt', () => {
+    for (const x of [...TECHS, ...SKILLS, ...MASTERS]) { const n = nutzenVon(x.id); expect(n.text.length, x.id).toBeGreaterThan(30); expect(n.text, x.id).not.toMatch(/undefined/); }
+    for (const t of TECHS) if (!t.eff) expect(BRINGT[t.id], t.id).toBeTruthy(); for (const id of Object.keys(BRINGT)) expect(tech(id), id).toBeTruthy();
+  });
+  it('was im Schiff steckt, nennt den Umbau, alles andere nicht', () => { expect(nutzenVon('v_naht').wann).toMatch(/Umbau/); expect(nutzenVon('blaugas').wann).toMatch(/Umbau/); for (const id of ['dreieck', 'kiel', 'schweiss', 'v_loch', 'v_spanten', 'm_feder']) expect(nutzenVon(id).wann, id).toMatch(/ilt nur für neue Schiffe/); expect(nutzenVon('v_wachplan').wann).toBe(''); expect(nutzenVon('v_wachplan').text).toMatch(/ermüden/); expect(nutzenVon('lack').wann).toMatch(/^Luftwiderstand:/); });
 });

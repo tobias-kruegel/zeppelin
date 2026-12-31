@@ -5,7 +5,7 @@ import { cabinOf, engineOf, frameOf, hallFits, specs, type Design } from './desi
 import { buildTechs, dist, hallenTeil, legProblem, note, pay, shipCostK, shipSpecs, type Game, type Hall, type Ship } from './game';
 /** Technik, die im Gerippe steckt und sich nicht nachrüsten lässt */
 const FIXED = ['dreieck', 'kiel', 'schweiss', 'v_loch', 'v_spanten', 'm_feder'], RETRO = ['haut', 'gelatine', 'blaugas', 'leitwerk', 'lack', 'heck', 'schraube', 'lader', 'reinigung'];
-const fest = (t: string) => FIXED.includes(t.split('#')[0]);
+export const fest = (t: string) => FIXED.includes(t.split('#')[0]);
 export const refitTechs = (g: Game, s: Ship) => [...new Set([...s.techs, ...buildTechs(g).filter(t => !fest(t))])];
 /** Neue Technik, die ein Umbau nebenbei mitbringt */
 export const retrofits = (g: Game, s: Ship) => RETRO.filter(t => g.techs.includes(t) && !s.techs.includes(t)).map(t => TECHS.find(x => x.id === t)!.name).concat(buildTechs(g).some(t => /^[vm]_/.test(t) && !fest(t) && !s.techs.includes(t)) ? ['Verfeinerungen der Werft'] : []);
