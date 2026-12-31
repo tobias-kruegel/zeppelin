@@ -7,7 +7,7 @@ Wunsch: „die aufträge sind noch ein bisschen langweilig.“ Abwechslung soll 
 1. Sechs Auftraggeber stellen je eine eigene Aufgabe, die auf der Karte gelöst wird:
    - **Film** (Regisseurin): Den Kurs so ziehen, dass er durch drei Kreise führt. Hin- und Rückweg zählen.
    - **Ballon** (Zirkusdirektor): Einen Ausreißer einfangen, der mit dem Wind treibt.
-   - **Gewitter** (Professor): Im Ring um ein Gewitter messen, ohne hineinzugeraten.
+   - **Gewitter** (Professor): Im Ring um ein Gewitter messen, ohne hineinzugeraten. Er fragt nur in der Gewitterzeit, sein Gewitter hält bis zum Ende des Auftrags durch.
    - **Hoheit** (Hofmarschall): Auf die Stunde pünktlich ankommen, weder zu früh noch zu spät.
    - **Schatz** (Baronin): Rätsel lösen und die gemeinte Stadt auf der Karte antippen. Ein Irrtum kostet einen Stern und bringt einen Hinweis.
    - **Runde** (Postrat): Mehrere Orte in der kürzesten Reihenfolge anfahren, später mit einem Eilbrief.

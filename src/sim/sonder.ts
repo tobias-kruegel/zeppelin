@@ -8,6 +8,7 @@ import type { Charter, Game, Ship } from './game';
 import { frachter } from './gebraucht';
 import * as Karte from './karte';
 import type { P } from './karte';
+import { gewittertage } from './klima';
 import * as S from './spannung';
 
 export type SonderArt = 'film' | 'ballon' | 'sturm' | 'hoheit' | 'schatz' | 'runde';
@@ -95,9 +96,11 @@ export function sonderauftrag(g: Game, art: SonderArt): Charter | null {
   }
   const c: Charter = { id: g.nid++, kind: 'auftrag', title: titel, text, stops, needKm: need, pay: Math.round((3000 + weg * 8 + S.mass(g) * .35) * (.9 + wurf(g) * .3) * (1 + .2 * stufe) / 100) * 100, rep: 1, until: g.hour + 24 * 45, ship: null, step: 0, minT: 0, sonder: o }; g.charters.push(c); return c;
 }
+/** Der Professor fragt nur, wenn es rund um die Heimat auch Gewitter gibt */
+export const gewitterzeit = (g: Game) => { const [lon, lat] = ort(HOME); return gewittertage(lon, lat, g.hour) >= 1; };
 export function sonderTag(g: Game) {
   const h = stand(g); if (g.hour < h.ab || g.stats.trips < 3 || g.charters.filter(c => c.sonder && c.ship == null).length > 1) return; if (!h.nr++) h.seed ^= Math.imul(g.seed, 104729);
-  h.ab = g.hour + 24 * Math.round(10 + wurf(g) * 14); const frei = ARTEN.filter(a => a !== h.letzte && !g.charters.some(c => c.sonder?.art === a));
+  h.ab = g.hour + 24 * Math.round(10 + wurf(g) * 14); const frei = ARTEN.filter(a => a !== h.letzte && !g.charters.some(c => c.sonder?.art === a) && (a !== 'sturm' || gewitterzeit(g)));
   while (frei.length) { const a = frei.splice(Math.floor(wurf(g) * frei.length), 1)[0], c = sonderauftrag(g, a); if (!c) continue; h.letzte = a; G.note(g, `${KUNDEN[a].name} hat einen Auftrag für dich: „${c.title}“.`, 'gut'); return; }
 }
 

@@ -10,6 +10,7 @@ import * as H from './gebraucht';
 import * as I from './ingenieure';
 import * as S from './spannung';
 import * as Karte from './karte';
+import { gewittertage, ortszeit } from './klima';
 import { fahrtMerken, type Fahrt } from './auslastung';
 import * as W from './durchgang';
 import * as O from './sonder';
@@ -85,7 +86,7 @@ function straffen(g: Game, k: number) {
   for (const h of g.halls) { kurz(h); if (h.job) h.job.work /= k; if (h.refit) h.refit.work /= k; } Object.values(g.ports).forEach(kurz); Object.values(g.x.build).flat().forEach(kurz); if (g.research) g.research.pts /= k;
 }
 /** Hebt alte Spielstände auf den heutigen Aufbau */
-export function migrate(o: any): Game { if (!o || !Array.isArray(o.ships)) throw new Error('Kein Spielstand'); const g = o as Game, alt = o.x?.xp === undefined; if (!g.x) g.x = D.newDepth(); else g.x = { ...D.newDepth(), ...g.x, szenen: [] }; if (!g.x.buero.bewerber.length && !g.x.buero.neuAb) I.bueroEroeffnen(g); D.marktErgaenzen(g); g.x.s = { ...S.neueSpannung(), ...g.x.s, pops: [], rennen: null }; if (g.x.s.wahlAb < g.hour - 24 * 60 && !g.x.s.vorhaben && !g.x.s.wahl) g.x.s.wahlAb = g.hour; const v = (o.v ?? 1) as number; if (v < 4) straffen(g, v < 3 ? STRAFF : STRAFF / 3); g.v = 4; for (const s of g.storms ?? []) if (Math.abs(s.vx) < 1.18 && !s.mess) { Object.assign(s, sturmZug(s.lat, 22 + (s.id * 7) % 23, 0)); s.until = Math.min(s.until, g.hour + 168); } if (alt) g.x.xp = Math.round(g.stats.trips * .2 + g.stats.pax / 400 + g.stats.shipsBuilt * 40 + g.techs.length * 25 + g.goalsDone.length * 60); for (const r of g.rivals) { r.rel ??= 0; r.war ??= 0; r.pact ??= 0; } for (const b of [g.month, ...g.books.map(b => b.book)]) { b.markt ??= 0; b.werke ??= 0; b.steuern ??= 0; } for (const c of [...g.ships.map(s => s.captain), ...g.x.crew]) if (!c.traits) { const n = D.newCaptain(g); c.traits = n.traits; c.talents = []; c.tired = 0; c.born = n.born; c.picks = [40, 60, 80, 95].filter(m => c.skill >= m).length; } if (g.research && g.research.kosten === undefined) g.research.kosten = Math.round(g.research.pts / Math.max(1, tempo(g, g.research.id)) * I.tageskosten(g).summe); return g; }
+export function migrate(o: any): Game { if (!o || !Array.isArray(o.ships)) throw new Error('Kein Spielstand'); const g = o as Game, alt = o.x?.xp === undefined; if (!g.x) g.x = D.newDepth(); else g.x = { ...D.newDepth(), ...g.x, szenen: [] }; if (!g.x.buero.bewerber.length && !g.x.buero.neuAb) I.bueroEroeffnen(g); D.marktErgaenzen(g); g.x.s = { ...S.neueSpannung(), ...g.x.s, pops: [], rennen: null }; if (g.x.s.wahlAb < g.hour - 24 * 60 && !g.x.s.vorhaben && !g.x.s.wahl) g.x.s.wahlAb = g.hour; const v = (o.v ?? 1) as number; if (v < 4) straffen(g, v < 3 ? STRAFF : STRAFF / 3); g.v = 4; for (const s of g.storms ?? []) if (Math.abs(s.vx) < 1.18 && !s.mess) { Object.assign(s, sturmZug(s.lat, 22 + (s.id * 7) % 23, 0)); s.until = Math.min(s.until, g.hour + 168); } /* Früher zogen Gewitter tagelang über die Karte. Was noch unterwegs ist, löst sich nach und nach auf */ for (const s of g.storms ?? []) if (!s.mess) s.until = Math.min(s.until, g.hour + 12 + s.id % 30); if (alt) g.x.xp = Math.round(g.stats.trips * .2 + g.stats.pax / 400 + g.stats.shipsBuilt * 40 + g.techs.length * 25 + g.goalsDone.length * 60); for (const r of g.rivals) { r.rel ??= 0; r.war ??= 0; r.pact ??= 0; } for (const b of [g.month, ...g.books.map(b => b.book)]) { b.markt ??= 0; b.werke ??= 0; b.steuern ??= 0; } for (const c of [...g.ships.map(s => s.captain), ...g.x.crew]) if (!c.traits) { const n = D.newCaptain(g); c.traits = n.traits; c.talents = []; c.tired = 0; c.born = n.born; c.picks = [40, 60, 80, 95].filter(m => c.skill >= m).length; } if (g.research && g.research.kosten === undefined) g.research.kosten = Math.round(g.research.pts / Math.max(1, tempo(g, g.research.id)) * I.tageskosten(g).summe); return g; }
 export const starterDesign = (g: Game): Design => { const free = SHIP_NAMES.filter(n => !g.used.includes(n)); return balance({ name: free[0] ?? 'Luftschiff ' + (g.stats.shipsBuilt + 1), L: 128, D: 12.4, shape: 'zyl', frame: 'alu', gas: 'H2', engine: 'e30', engines: 2, cabin: 'offen', pax: 0, mail: 0, freight: 0, fuel: 0 }, g.techs, 260); };
 
 // ---------- Werft ----------
@@ -240,7 +241,7 @@ export const stormVisible = (g: Game, st: Storm) => !!st.mess || has(g, 'weltwet
 export function tick(g: Game) {
   if (g.over) return; g.hour++; const hd = g.hour % 24;
   for (const s of g.ships.slice()) { W.gestrandet(g, s, H.beschaedigt(s)); moveShip(g, s, hd); }
-  for (const s of g.storms) { s.lon += s.vx / 6; s.lat += s.vy / 6; if (s.lon > 180) s.lon -= 360; }
+  for (const s of g.storms) { s.lon += s.vx / 6; s.lat += s.vy / 6; if (s.lon > 180) s.lon -= 360; else if (s.lon < -180) s.lon += 360; }
   O.sonderStunde(g);
   if (g.hour % 6 === 0) weather(g);
   if (hd === 0) day(g);
@@ -251,7 +252,7 @@ function moveShip(g: Game, s: Ship, hd: number) {
     if (H.beschaedigt(s)) { if (s.repWartet) startService(g, s); return; }
     if (!fly || (!has(g, 'nacht') && hd > 13)) return;
     if (s.captain.traits.includes('aberglaube') && dateOf(g).getUTCDate() === 13) return;
-    if (D.built(g, s.at, 'warte') && g.storms.some(st => kmBetween(pos(s), [st.lon, st.lat]) < st.r + 120)) { s.wait = 3; s.late += 1; return; }
+    const hier = city(s.at).lat; if (D.built(g, s.at, 'warte') && g.storms.some(st => Math.abs(hier - st.lat) * 111 < st.r + 120 && kmBetween(pos(s), [st.lon, st.lat]) < st.r + 120)) { s.wait = 3; s.late += 1; return; }
     const ch = g.charters.find(c => c.id === s.charter);
     if (ch) { if (ch.sonder && ch.step >= ch.stops.length && !O.halt(g, s, ch)) return; const n = ch.stops[ch.step]; if (s.at === n) { ch.step++; if (ch.step >= ch.stops.length) finishCharter(g, s, ch); return; } depart(g, s, n, null); if (ch.kind === 'fracht' && ch.step) { s.load.freight = ch.minT; ch.start = s.cond; } if (ch.sonder) O.abfahrt(g, s, ch); return; }
     if (s.plan) { if (s.at === HOME) { if (startRefit(g, s)) return; } else if (canComeHome(s)) { depart(g, s, HOME, null); return; } }
@@ -267,19 +268,29 @@ function moveShip(g: Game, s: Ship, hd: number) {
   const p = pos(s); const wind = Karte.rueckenwind(g, s, p); const v = Math.max(12, sp.cruise * D.speedK(g, s) + wind) * (s.cond < 40 ? .8 : 1) * (has(g, 'peilung') ? 1.05 : 1); s.done += v; s.hoursTotal++; D.tire(g, s); wear(s, D.wearK(g, s) * (.016 + (s.cond < 50 ? .01 : 0)) / Math.sqrt(sp.strength));
   if (Karte.unterwegs(g, s, p)) return; if (s.done >= s.km) { arrive(g, s); return; }
   if (g.hour < s.calm) return;
-  for (const st of g.storms) if (kmBetween(p, [st.lon, st.lat]) < st.r * stormLife(st, g.hour)) { if (rnd(g) < 1 - (has(g, 'weltwetter') ? .25 : 1) * (D.mod(s, 'wetterfunk') ? .6 : 1)) { s.late += 2; s.wait = 2; s.calm = g.hour + 20; return; } raise(g, s, 'sturm', st.id); return; }
+  for (const st of g.storms) if (Math.abs(p[1] - st.lat) * 111 < st.r && kmBetween(p, [st.lon, st.lat]) < st.r * stormLife(st, g.hour)) { if (rnd(g) < 1 - (has(g, 'weltwetter') ? .25 : 1) * (D.mod(s, 'wetterfunk') ? .6 : 1)) { s.late += 2; s.wait = 2; s.calm = g.hour + 20; return; } raise(g, s, 'sturm', st.id); return; }
   if (rnd(g) < .0032 * (1.7 - s.cond / 100) * (1.3 - s.captain.skill / 200) * D.tiredFactor(s.captain) * K(g, 'zwischenfall') * modK(s.design, 'zwischenfall') * (1 - .3 * D.bauK(g, s.to, 'leuchtfeuer'))) { const y = yearOf(g), winter = [10, 11, 0, 1, 2].includes(dateOf(g).getUTCMonth()); const l = CRISES.filter(c => c.weight > 0 && (!c.from || y >= c.from) && (!c.until || y < c.until) && (c.id !== 'eis' || winter) && (!c.need || (c.need === 'H2' ? s.design.gas === 'H2' : s.load[c.need] > 0)) && (c.id !== 'nebel' || s.done / s.km > .6)); let t = rnd(g) * l.reduce((a, c) => a + c.weight, 0); for (const c of l) if ((t -= c.weight) <= 0) { raise(g, s, c.id); break; } }
 }
 /** Zug eines Gewitters in Grad je 6 Stunden aus km/h nach Osten und Norden */
 export const sturmZug = (lat: number, ost: number, nord: number) => ({ vx: ost * 6 / 111.2 / Math.cos(lat * Math.PI / 180), vy: nord * 6 / 111.2 });
-/** Ein Gewitter quillt einen Tag lang auf und fällt am Ende einen Tag lang zusammen: 0 bis 1 */
-export const stormLife = (s: Storm, hour: number) => { const x = clamp(Math.min(s.born === undefined ? 1 : (hour - s.born) / 24, (s.until - hour) / 24), 0, 1); return x * x * (3 - 2 * x); };
-/** Gewitter ziehen mit 22 bis 45 km/h. Häufigkeit und Herkunft sind so gewählt, dass Schiffe so oft hineingeraten wie zuvor */
-const STURM = { neu: .34, west: -55, breit: 60 };
+/** Ein Gewitter quillt in acht Stunden auf und fällt am Ende in zehn zusammen: 0 bis 1 */
+export const stormLife = (s: Storm, hour: number) => { const x = clamp(Math.min(s.born === undefined ? 1 : (hour - s.born) / AUF, (s.until - hour) / AB), 0, 1); return x * x * (3 - 2 * x); };
+const AUF = 8, AB = 10;
+/** Gewitter entstehen dort, wo und wann es sie wirklich gibt (Klimatafel in klima.ts), leben ein bis zwei Tage und lösen sich an Ort und Stelle wieder auf. In Mitteleuropa kommen sie von Mai bis August, im Winter fast nie. Am häufigsten sind sie in den Tropen */
+const STURM = { wuerfe: 72, dichte: .062, hoechstens: 80, /** unter 1: Gegenden mit sehr vielen Gewittern zählen etwas weniger, sonst wäre die Karte dort nur noch Wolke */ stufung: .8, /** unter so vielen Gewittertagen im Monat entsteht keines, und eines, das dorthin zieht, zerfällt */ karg: .35 };
 function weather(g: Game) {
   g.storms = g.storms.filter(s => s.until > g.hour);
-  const north = [4, 5, 6, 7, 8].includes(dateOf(g).getUTCMonth());
-  if (rnd(g) < STURM.neu * S.schubK(g, 'gewitter') && g.storms.length < 26) { const eu = rnd(g) < .7; const lat = eu ? 40 + rnd(g) * 18 : (rnd(g) < .75 ? 1 : -1) * (8 + rnd(g) * 46), lon = eu ? STURM.west + rnd(g) * STURM.breit : -180 + rnd(g) * 360; g.storms.push({ id: g.nid++, lat, lon, r: 60 + rnd(g) * (eu ? 110 : 260), power: .35 + rnd(g) * .65 * (north ? 1 : .85), ...sturmZug(lat, 22 + rnd(g) * 23, (rnd(g) - .5) * 8), born: g.hour, until: g.hour + 120 + rnd(g) * 96 }); }
+  for (const s of g.storms) if (!s.mess && s.until > g.hour + AB && g.hour - (s.born ?? 0) > AUF && gewittertage(s.lon, s.lat, g.hour) < STURM.karg) s.until = g.hour + AB;
+  // Eigene Zahlenreihe: So hängt der Rest des Spiels nicht daran, wie oft hier gewürfelt wird
+  let z = Math.floor(rnd(g) * 4294967296); const w = () => { z = (z + 0x6D2B79F5) | 0; let t = Math.imul(z ^ (z >>> 15), 1 | z); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, k = STURM.dichte * S.schubK(g, 'gewitter');
+  for (let i = 0; i < STURM.wuerfe && g.storms.length < STURM.hoechstens; i++) {
+    const lat = -56 + w() * 124, lon = -180 + w() * 360, tage = gewittertage(lon, lat, g.hour), tropen = Math.abs(lat) < 23, dauer = 24 + w() * 24; if (tage < STURM.karg) continue;
+    // Die Wärme des Tages treibt sie hoch: Am späten Nachmittag sind sie am stärksten
+    if (w() > Math.pow(tage, STURM.stufung) * k * (1 + .7 * Math.cos((ortszeit(lon, g.hour) + dauer / 2 - 18) * Math.PI / 12))) continue;
+    // In den Tropen treibt der Passat sie nach Westen, sonst ziehen sie nach Osten. Zur Mitte ihres Lebens sind sie am ausgewürfelten Ort
+    const v = sturmZug(lat, tropen ? -20 - w() * 10 : 22 + w() * 23, (w() - .5) * 8), vor = dauer / 12, born = g.hour + Math.floor(w() * 6);
+    g.storms.push({ id: g.nid++, lat: lat - v.vy * vor, lon: (lon - v.vx * vor + 540) % 360 - 180, r: 70 + w() * (tropen ? 160 : 130), power: .35 + w() * .65 * clamp(.7 + tage / 20, .7, 1), ...v, born, until: born + dauer });
+  }
 }
 function day(g: Game) {
   const d = dateOf(g);
