@@ -5,6 +5,7 @@ import * as D from './depth';
 import * as G from './game';
 import * as S from './spannung';
 import * as H from './gebraucht';
+import * as O from './sonder';
 import type { Effs } from './baum';
 import type { Game, Ship } from './game';
 export type P = [number, number];
@@ -36,14 +37,16 @@ export function rueckenwind(g: Game, s: Ship, p: P) {
 }
 
 // ---------- Kurs ziehen ----------
-export interface Plan { bahn: P[]; km: number; ziel?: { id: string; km: number }; name?: string; /** Mehrweg in km */ mehr: number; /** Stunden bis zur Ankunft */ zeit: number; /** Unterschied zum bisherigen Kurs */ dz: number; sturm: number; sturmAlt: number; fehler?: string; ausflug: boolean }
-const tempo = (g: Game, s: Ship) => G.shipSpecs(s).cruise * D.speedK(g, s) * (s.cond < 40 ? .8 : 1) * (G.has(g, 'peilung') ? 1.05 : 1);
+export interface Plan { bahn: P[]; km: number; ziel?: { id: string; km: number }; name?: string; /** Mehrweg in km */ mehr: number; /** Stunden bis zur Ankunft */ zeit: number; /** Unterschied zum bisherigen Kurs */ dz: number; sturm: number; sturmAlt: number; fehler?: string; ausflug: boolean; /** Was der Kurs für einen Sonderauftrag bringt */ auftrag?: { text: string; gut: boolean } | null }
+export const tempo = (g: Game, s: Ship) => G.shipSpecs(s).cruise * D.speedK(g, s) * (s.cond < 40 ? .8 : 1) * (G.has(g, 'peilung') ? 1.05 : 1);
 /** Fährt einen Weg in Gedanken ab: Stunden bis zum Ende und wie viele sichtbare Gewitter ihn kreuzen */
-function vorschau(g: Game, s: Ship, b: P[], ab: number) {
+function vorschau(g: Game, s: Ship, b: P[], ab: number, je?: (p: P, h: number, an: boolean) => void) {
   const L = bahnKm(b), v = tempo(g, s), nacht = G.has(g, 'nacht'), st = g.storms.filter(o => G.stormVisible(g, o)), tr = new Set<number>(); let x = ab, h = 0;
-  while (x < L && h < 900) { h++; const u = (g.hour + h) % 24; if (nacht || (u >= 5 && u < 21)) x += Math.max(12, v + schub(b, x, g.hour + h)); const p = punkt(b, x); for (const o of st) if (km(p, [o.lon + o.vx / 6 * h, o.lat + o.vy / 6 * h]) < o.r * G.stormLife(o, g.hour + h)) tr.add(o.id); }
+  while (x < L && h < 900) { h++; const u = (g.hour + h) % 24; if (nacht || (u >= 5 && u < 21)) x += Math.max(12, v + schub(b, x, g.hour + h)); const p = punkt(b, x); je?.(p, h, x >= L); for (const o of st) if (km(p, [o.lon + o.vx / 6 * h, o.lat + o.vy / 6 * h]) < o.r * G.stormLife(o, g.hour + h)) tr.add(o.id); }
   return { h, n: tr.size };
 }
+/** Stunden bis zum Ziel auf dem jetzigen Kurs */
+export const fahrzeit = (g: Game, s: Ship) => vorschau(g, s, weg(s), s.done).h;
 /** Ausflüge fahren mit Reserve und ohne Gäste, darum geht etwas mehr als auf Linie */
 const weite = (s: Ship) => G.shipSpecs(s).range * 1.1 + 220;
 export function lenkbar(g: Game, s: Ship): string | null {
@@ -53,13 +56,14 @@ export function lenkbar(g: Game, s: Ship): string | null {
 export const ziele = (g: Game): { id: string; name: string; p: P; fund?: Fund; gegend?: Gegend }[] => [...stand(g).funde.map(f => ({ id: 'f' + f.id, name: f.name, p: f.p, fund: f })), ...GEGENDEN.filter(o => !stand(g).gegend.includes(o.id)).map(o => ({ id: 'g' + o.id, name: o.name, p: o.p, gegend: o }))];
 export const ziel = (g: Game, id: string) => ziele(g).find(z => z.id === id);
 export function planen(g: Game, s: Ship, v: P, zid?: string | null): Plan {
+  if (zid?.[0] === 's') v = O.markePunkt(g, zid) ?? v;
   const z = zid ? ziel(g, zid) : undefined, dock = s.status === 'dock', leer: Plan = { bahn: [], km: 0, mehr: 0, zeit: 0, dz: 0, sturm: 0, sturmAlt: 0, ausflug: dock, name: z?.name }, f = lenkbar(g, s); if (f) return { ...leer, fehler: f };
   if (dock) {
     if (!z) return { ...leer, fehler: 'Zieh das Schiff auf einen Fund oder eine ferne Gegend.' }; const a = city(s.at), A: P = [a.lon, a.lat], d = km(A, z.p), b: P[] = [A, z.p, A], w = vorschau(g, s, b, 0), p: Plan = { ...leer, bahn: b, km: d * 2, ziel: { id: z.id, km: d }, mehr: d * 2, zeit: w.h, dz: w.h, sturm: w.n };
     return { ...p, fehler: vergeben(g, s, z.id) ?? (p.km > weite(s) ? 'Hin und zurück ist zu weit für dieses Schiff.' : undefined) };
   }
-  const alt = weg(s), hier = punkt(alt, s.done), vor = bisher(alt, s.done), e = alt[alt.length - 1], vorKm = bahnKm(vor), b: P[] = z ? [...vor, z.p, e] : [...vor, ...kurve(hier, v, e)], L = bahnKm(b), neu = vorschau(g, s, b, vorKm), war = vorschau(g, s, alt, s.done), mehr = (L - vorKm) - (bahnKm(alt) - s.done), direkt = km(hier, e);
-  return { ...leer, bahn: b, km: L, ziel: z && { id: z.id, km: vorKm + km(hier, z.p) }, mehr, zeit: neu.h, dz: neu.h - war.h, sturm: neu.n, sturmAlt: war.n, fehler: (z && vergeben(g, s, z.id)) ?? (L > Math.max(weite(s), bahnKm(alt)) ? 'So weit reicht der Kraftstoff nicht.' : !z && L - vorKm > direkt * 2.2 + 200 ? 'Der Umweg ist zu groß.' : undefined) };
+  const alt = weg(s), hier = punkt(alt, s.done), vor = bisher(alt, s.done), e = alt[alt.length - 1], vorKm = bahnKm(vor), b: P[] = z ? [...vor, z.p, e] : [...vor, ...kurve(hier, v, e)], L = bahnKm(b), pr = O.pruefer(g, s), neu = vorschau(g, s, b, vorKm, pr?.je), war = vorschau(g, s, alt, s.done), mehr = (L - vorKm) - (bahnKm(alt) - s.done), direkt = km(hier, e);
+  return { ...leer, bahn: b, km: L, ziel: z && { id: z.id, km: vorKm + km(hier, z.p) }, mehr, zeit: neu.h, dz: neu.h - war.h, sturm: neu.n, sturmAlt: war.n, auftrag: pr?.urteil(neu.h), fehler: (z && vergeben(g, s, z.id)) ?? (L > Math.max(weite(s), bahnKm(alt)) ? 'So weit reicht der Kraftstoff nicht.' : !z && L - vorKm > direkt * 2.2 + 200 ? 'Der Umweg ist zu groß.' : undefined) };
 }
 const vergeben = (g: Game, s: Ship, id: string) => { const o = g.ships.find(x => x !== s && x.ziel?.id === id); return o ? `Die ${o.design.name} ist schon dorthin unterwegs.` : null; };
 /** Setzt den gezogenen Kurs. Mehr Kilometer kosten mehr Kraftstoff */

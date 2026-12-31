@@ -8,11 +8,12 @@ import { eventCtx, eventDef } from '../sim/events';
 import { de, esc, mark } from './fmt';
 import { img } from './bilder';
 import { ARTEN, planen, ziel } from '../sim/karte';
+import { sonderKarte } from './sonder';
 export interface Ergebnis { titel: string; text: string; chips: [string, 'gut' | 'schlecht'][]; bild?: string; merken?: { def: string; i: number }; rest: number }
 /** Bedenkzeit in Sekunden */
-export const FRIST = 16;
+export const FRIST = 16, KURSZEIT = 25;
 const BILD: Record<string, string> = { motor: 'motor_e30', zelle: 'tech_haut', eis: 'tech_wetter', gast: 'platz_kabine', blinder: 'gerippe_holz', funkenflug: 'tech_strom', post: 'tech_post', flugzeug: 'tech_strom', nebel: 'hafen_2', sturm: 'tech_erdung' };
-export const karten = { krise: -1, rest: 0, ruhe: 0, brief: false, brieftId: '', erg: null as Ergebnis | null, offen: false, landung: null as { ship: number; name: string; ort: string; bild: string; wert: number; rest: number } | null, /** angetippter Fund */ fund: null as string | null, daRest: 0, jubel: [] as { titel: string; text: string; bild: string; rest: number }[], halt: false };
+export const karten = { krise: -1, rest: 0, ruhe: 0, brief: false, brieftId: '', erg: null as Ergebnis | null, offen: false, landung: null as { ship: number; name: string; ort: string; bild: string; wert: number; rest: number } | null, /** angetippter Fund */ fund: null as string | null, /** begleiteter Sonderauftrag und die angetippte Stadt */ sonder: null as number | null, ort: null as string | null, /** Sekunden, in denen die Zeit fast steht, damit der Kurs in Ruhe gezogen werden kann */ kursRest: 0, daRest: 0, jubel: [] as { titel: string; text: string; bild: string; rest: number }[], halt: false };
 const ring = (p: number, n: number) => `<i class="uhr" style="--p:${p.toFixed(3)}"><b>${Math.ceil(n)}</b></i>`;
 const kbild = (g: Game, c: G.Crisis) => { const s = g.ships.find(x => x.id === c.ship)!; return c.def === 'nebel' ? 'ort_' + s.to : c.def === 'motor' ? 'motor_' + s.design.engine : BILD[c.def] ?? 'raum_flotte'; };
 
@@ -40,11 +41,12 @@ function fundkarte(g: Game) {
 }
 /** Ein Schiff steht über seinem Fund */
 function dakarte(g: Game) { const d = g.x.s.karte.da!, f = ziel(g, d.id)?.fund, s = g.ships.find(x => x.id === d.ship); if (!f || !s) return ''; const a = ARTEN[f.art]; return `<section class="karte rennkarte bereit" data-key="da${d.id}"><div class="kopf">${img(a.bild)}${ring(karten.daRest / FRIST, karten.daRest)}<h2>${esc(s.design.name)} ist da</h2></div><p>${esc(f.name)}. ${a.text}</p><div class="chips"><i class="gut">Selbst: bis ${mark(Math.round(f.geld * 1.2 / 100) * 100)}</i><i>Kapitän: ${mark(Math.round(f.geld * .4 / 100) * 100)}</i></div><div class="row"><button class="main" data-act="da-selbst">Ans Steuer</button><button data-act="da-kapitaen">Der Kapitän macht das</button></div></section>`; }
+function begleitung(g: Game) { const c = karten.sonder === null ? null : g.charters.find(x => x.id === karten.sonder && x.sonder && x.ship != null); if (!c) { karten.sonder = null; return ''; } return sonderKarte(g, c, karten.ort, karten.kursRest > 0 ? ring(karten.kursRest / KURSZEIT, karten.kursRest) : ''); }
 /** Linke Spalte. Auf ganzen Seiten bleibt nur ein schmaler Hinweis, der sich aufklappen lässt. */
 export function kartenHtml(g: Game, seite: boolean) {
   const c = g.crises[0], show = c && karten.krise === c.id; if (g.x.event) { const e = eventDef(g.x.event.id), x = eventCtx(g); if ((e.need === 'ship' && !x.ship) || (e.need === 'rival' && !x.rival)) g.x.event = null; }
   if (seite) { if (!show && !karten.erg && !g.x.event) { karten.offen = false; return ''; } const zahl = show ? ring(karten.rest / FRIST, karten.rest) : ''; return `<div class="karten hoch ${karten.offen && (show || g.x.event) ? 'auf' : ''}" data-key="karten">${karten.erg && !show ? `<button class="pille erg-p" data-act="ok" title="${esc(karten.erg.text)}"><b>${esc(karten.erg.titel)}</b>${karten.erg.chips.map(([t, k]) => `<i class="${k}">${t}</i>`).join('') || `<span>${esc(karten.erg.text)}</span>`}</button>` : karten.offen ? show ? krise(g) : g.x.event ? (karten.brief = true, brief(g)) : '' : `<button class="pille ${show ? 'eilt' : ''}" data-act="aufklappen">${zahl}<b>${show ? G.crisisDef(c).title : eventDef(g.x.event!.id).title}</b><span>${show ? esc(g.ships.find(s => s.id === c.ship)?.design.name ?? '') : 'Nachricht'}</span></button>`}</div>`; }
-  const a = [show ? krise(g) : karten.erg ? ergebnis(karten.erg) : '', !show && g.x.event ? brief(g) : '', !show && !(g.x.event && karten.brief) && !karten.erg ? (g.x.s.karte.da ? dakarte(g) : '') || (karten.fund ? fundkarte(g) : '') || rennkarte(g) || (karten.landung ? landekarte(g) : '') : ''].join(''); return a ? `<div class="karten" data-key="karten">${a}</div>` : '';
+  const a = [show ? krise(g) : karten.erg ? ergebnis(karten.erg) : '', !show && g.x.event ? brief(g) : '', !show && !(g.x.event && karten.brief) && !karten.erg ? (g.x.s.karte.da ? dakarte(g) : '') || (karten.fund ? fundkarte(g) : '') || begleitung(g) || rennkarte(g) || (karten.landung ? landekarte(g) : '') : ''].join(''); return a ? `<div class="karten" data-key="karten">${a}</div>` : '';
 }
 const laterne = (an: boolean) => `<svg class="${an ? 'an' : ''}" viewBox="0 0 20 26"><path d="M6 5h8M10 5V2M5 8h10l1 12H4zM6 23h8"/><circle cx="10" cy="14" r="3"/></svg>`;
 /** Rechte Spalte auf der Landkarte */

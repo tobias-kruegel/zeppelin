@@ -1,6 +1,7 @@
 // Zeichnungen auf der Karte rund um Kurse, Wind, Funde und den Nebel über fernen Gegenden
 import { BREIT, HOCH, RASTER, bahnKm, punkt, sicht, windAt, ziele, type FundArt, type P, type Plan } from '../sim/karte';
 import type { Game, Ship } from '../sim/game';
+import { sonderMarken, type SonderArt } from '../sim/sonder';
 type C = CanvasRenderingContext2D; type Pr = ((p: P) => [number, number] | null) & { invert?: (p: P) => P | null };
 /** Was der Finger oder die Maus gerade zieht */
 export interface Zug { ship: number; x: number; y: number; ziel: string | null; plan: Plan | null }
@@ -13,7 +14,7 @@ export function windPfeile(c: C, pr: Pr, W: number, H: number, h: number) { cons
 /** Schild neben dem Finger: Umweg, Zeit, Gewitter */
 export function kursSchild(c: C, z: Zug, W: number, H: number) {
   const p = z.plan; if (!p) return; const l: [string, string][] = []; if (p.name) l.push([p.name, '#ffffff']); if (p.fehler) l.push([p.fehler, '#ffab95']);
-  if (p.km) { const h = Math.round(p.dz); l.push([p.ausflug ? `Hin und zurück ${de(p.km)} km` : `${p.mehr < 0 ? '−' : '+'}${de(Math.abs(p.mehr))} km`, '#ffe9c0']); if (!p.fehler) { l.push([p.ausflug ? `Zurück in ${dauer(p.zeit)}` : h > 0 ? `${dauer(h)} später da` : h < 0 ? `${dauer(-h)} früher da` : 'Gleich schnell da', h > 0 && !p.ausflug ? '#ffe9c0' : '#a8f0c0']); if (p.sturm) l.push([p.sturm > 1 ? `Durch ${p.sturm} Gewitter` : 'Durch ein Gewitter', '#ffab95']); else if (p.sturmAlt) l.push(['Am Gewitter vorbei', '#a8f0c0']); } }
+  if (p.km) { const h = Math.round(p.dz); l.push([p.ausflug ? `Hin und zurück ${de(p.km)} km` : `${p.mehr < 0 ? '−' : '+'}${de(Math.abs(p.mehr))} km`, '#ffe9c0']); if (!p.fehler) { if (p.auftrag) l.push([p.auftrag.text, p.auftrag.gut ? '#a8f0c0' : '#ffab95']); l.push([p.ausflug ? `Zurück in ${dauer(p.zeit)}` : h > 0 ? `${dauer(h)} später da` : h < 0 ? `${dauer(-h)} früher da` : 'Gleich schnell da', h > 0 && !p.ausflug ? '#ffe9c0' : '#a8f0c0']); if (p.sturm) l.push([p.sturm > 1 ? `Durch ${p.sturm} Gewitter` : 'Durch ein Gewitter', '#ffab95']); else if (p.sturmAlt) l.push(['Am Gewitter vorbei', '#a8f0c0']); } }
   c.font = '600 15px Jost, sans-serif'; const w = Math.max(...l.map(([t]) => c.measureText(t).width)) + 24, hh = l.length * 21 + 14, x = Math.min(W - w - 8, z.x + 26), y = Math.max(8, Math.min(H - hh - 100, z.y - hh - 18)); c.beginPath(); c.roundRect(x, y, w, hh, 9); c.fillStyle = '#141a1cf0'; c.fill(); c.strokeStyle = p.fehler ? '#ff8468' : '#ffd27d'; c.lineWidth = 1.5; c.stroke(); c.textBaseline = 'middle'; l.forEach(([t, f], i) => { c.fillStyle = f; c.fillText(t, x + 12, y + 18 + i * 21); });
 }
 const dauer = (h: number) => h < 30 ? `${Math.round(h)} ${Math.round(h) === 1 ? 'Stunde' : 'Stunden'}` : `${de(h / 24, 1)} Tagen`.replace(/^1 Tagen/, '1 Tag');
@@ -28,7 +29,20 @@ export function zeichneZiele(c: C, pr: Pr, g: Game, W: number, H: number, still:
     if (f) { const w = (t * .5) % 1; c.beginPath(); c.ellipse(q[0], q[1], 6 + w * 20, (6 + w * 20) * .6, 0, 0, 7); c.strokeStyle = `rgba(255,214,125,${still ? .5 : (1 - w) * .9})`; c.lineWidth = 2.500; c.stroke(); c.beginPath(); c.moveTo(x - 6, y + r - 3); c.lineTo(x, q[1]); c.lineTo(x + 6, y + r - 3); c.fillStyle = '#f7ecd2'; c.fill(); }
     c.save(); c.translate(x, y); c.beginPath(); c.arc(0, 0, r, 0, 7); c.fillStyle = f ? '#f7ecd2' : '#efe3c6d8'; c.shadowColor = '#000a'; c.shadowBlur = 8; c.shadowOffsetY = 3; c.fill(); c.shadowColor = 'transparent'; c.lineWidth = f ? 3 : 2; c.strokeStyle = hell ? '#e0a94a' : FARBE[f?.art ?? 'gegend']; c.stroke();
     if (f && rest < 20) { c.beginPath(); c.arc(0, 0, r + 3.500, -1.571, -1.571 + 6.283 * Math.min(1, rest / 20)); c.strokeStyle = '#ffd27d'; c.lineWidth = 2.500; c.stroke(); } const m = r / 17 * .92; c.scale(m, m); c.lineWidth = 2.200; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = FARBE[f?.art ?? 'gegend']; c.stroke(new Path2D(ZEICHEN[f?.art ?? 'gegend'])); c.restore();
-    if (hell || f && k > 900 || !f && k > 1500) { c.font = '600 14px Jost, sans-serif'; text(z.name, x - c.measureText(z.name).width / 2, y - r - 13, 14, 600); } } return o;
+    if (hell || f && k > 900 || !f && k > 1500) { c.font = '600 14px Jost, sans-serif'; text(z.name, x - c.measureText(z.name).width / 2, y - r - 13, 14, 600); } } zeichneSonder(c, pr, g, W, H, t, an, k, o, text); return o;
+}
+const SONDER: Record<SonderArt, string> = { film: 'M-9 -5h12v11h-12z M3 -1l7-4v11l-7-4', ballon: ZEICHEN.ballon, sturm: 'M3 -10l-8 11h6l-3 9 9-12h-6z', hoheit: 'M-8 6l-2-12 6 5 4-8 4 8 6-5-2 12z', schatz: ZEICHEN.gegend, runde: ZEICHEN.fest };
+/** Kreise, Ringe und Fähnchen der laufenden Sonderaufträge */
+function zeichneSonder(c: C, pr: Pr, g: Game, W: number, H: number, t: number, an: string | null, k: number, o: { id: string; x: number; y: number }[], text: (t: string, x: number, y: number, s: number, w?: number, col?: string, halo?: string) => void) {
+  for (const m of sonderMarken(g)) {
+    const q = pr(m.p); if (!q) continue; const px = (km: number) => km / 6371 * k / Math.max(.05, Math.cos(m.p[1] * Math.PI / 180)), R = m.r ? px(m.r) : 0; if (q[0] < -R - 40 || q[0] > W + R + 40 || q[1] < -R - 40 || q[1] > H + R + 40) continue; const hell = an === m.id;
+    if (R) { c.beginPath(); c.arc(q[0], q[1], R, 0, 7); if (m.innen) { c.closePath(); c.moveTo(q[0] + px(m.innen), q[1]); c.arc(q[0], q[1], px(m.innen), 0, 7); } c.fillStyle = m.innen ? 'rgba(150,220,255,.20)' : 'rgba(255,214,125,.18)'; c.fill('evenodd'); c.beginPath(); c.arc(q[0], q[1], R, 0, 7); c.setLineDash([9, 7]); c.lineDashOffset = -t * 9; c.strokeStyle = '#141a1ca0'; c.lineWidth = 4; c.stroke(); c.strokeStyle = m.innen ? '#a9e2ff' : '#ffd27d'; c.lineWidth = 2; c.stroke(); c.setLineDash([]); c.lineDashOffset = 0; if (m.innen) { c.beginPath(); c.arc(q[0], q[1], px(m.innen), 0, 7); c.strokeStyle = '#ff8468'; c.lineWidth = 2; c.stroke(); } }
+    const r = hell ? 19 : 16, x = q[0], y = q[1] + (m.innen ? -R - 6 : m.art === 'runde' ? -40 : 0) + (m.art === 'ballon' ? Math.sin(t * 2) * 3 : 0); o.push({ id: m.id, x, y });
+    if (m.art === 'runde') { c.beginPath(); c.moveTo(x - 6, y + r - 3); c.lineTo(x, q[1]); c.lineTo(x + 6, y + r - 3); c.fillStyle = '#f7ecd2'; c.fill(); }
+    c.save(); c.translate(x, y); c.beginPath(); c.arc(0, 0, r, 0, 7); c.fillStyle = m.zahl ? '#ffd27d' : '#f7ecd2'; c.shadowColor = '#000a'; c.shadowBlur = 8; c.shadowOffsetY = 3; c.fill(); c.shadowColor = 'transparent'; c.lineWidth = 3; c.strokeStyle = m.eilig ? '#b3341f' : hell ? '#e0a94a' : '#1f6d5a'; c.stroke();
+    if (m.zahl) { c.font = '700 18px Jost, sans-serif'; c.fillStyle = '#2a1f14'; c.fillText(m.zahl, -c.measureText(m.zahl).width / 2, 1); } else { c.scale(.86, .86); c.lineWidth = 2.200; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = m.eilig ? '#b3341f' : '#1f6d5a'; c.stroke(new Path2D(SONDER[m.art])); } c.restore();
+    if (m.art !== 'runde' || m.eilig) { const n = m.eilig ? 'Eilbrief: Halt 1 oder 2' : m.name; c.font = '600 14px Jost, sans-serif'; text(n, x - c.measureText(n).width / 2, y - r - 11, 14, 600); }
+  }
 }
 /** Dunst über allem, wo noch kein eigenes Schiff war */
 export function createDunst() {
