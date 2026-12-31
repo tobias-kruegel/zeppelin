@@ -104,17 +104,53 @@ export const LINIENTEILE: LinienTeil[] = [
   { id: 'frachtvertrag', name: 'Frachtvertrag', cost: 16000, km: 14, req: 'fracht', bild: 'waage', text: 'Fabriken schicken jede Woche Kisten. Ein Drittel mehr Fracht.' },
 ];
 export const WERK_STUFEN = 5;
-export type Good = 'alu' | 'stoff' | 'benzin' | 'gas' | 'helium';
-export const GOODS: { id: Good; name: string; unit: string; price: number; vol: number; text: string }[] = [
-  { id: 'alu', name: 'Aluminium', unit: 't', price: 2400, vol: .05, text: 'Gerippe' }, { id: 'stoff', name: 'Hüllenstoff', unit: 'Ballen', price: 420, vol: .035, text: 'Hülle und Gaszellen' }, { id: 'benzin', name: 'Kraftstoff', unit: 't', price: 210, vol: .06, text: 'Jede Fahrt' },
-  { id: 'gas', name: 'Wasserstoff', unit: '1.000 m³', price: 160, vol: .03, text: 'Füllen und Nachfüllen' }, { id: 'helium', name: 'Helium', unit: '1.000 m³', price: 900, vol: .07, text: 'Füllen und Nachfüllen' },
+export type Good = 'alu' | 'holz' | 'stahl' | 'kupfer' | 'stoff' | 'haeute' | 'lack' | 'glas' | 'leder' | 'benzin' | 'oel' | 'gas' | 'helium' | 'gummi' | 'kohle' | 'zement' | 'proviant' | 'wein';
+/** Wo ein Rohstoff verbraucht wird. Jeder Bereich hat auf der Seite „Märkte“ seinen Reiter */
+export type Bereich = 'werft' | 'fahrt' | 'orte';
+export const BEREICHE: { id: Bereich; name: string; bild: Good; text: string }[] = [
+  { id: 'werft', name: 'Schiffbau', bild: 'alu', text: 'Neue Schiffe verbauen jeden Tag Material.' },
+  { id: 'fahrt', name: 'Fahrbetrieb', bild: 'benzin', text: 'Fahrten brauchen Kraftstoff und Gas, Schiffe Pflege.' },
+  { id: 'orte', name: 'Orte und Gäste', bild: 'kohle', text: 'Hallen und Häfen heizen und bauen, die Mannschaft isst.' },
 ];
-export interface Work { id: string; name: string; cost: number; good?: Good; income: number; req?: string; text: string }
+/** price = üblicher Preis, vol = wie stark er schwankt */
+export interface Ware { id: Good; name: string; unit: string; price: number; vol: number; ort: Bereich; req?: string; text: string }
+export const GOODS: Ware[] = [
+  { id: 'alu', ort: 'werft', name: 'Aluminium', unit: 't', price: 2400, vol: .05, text: 'Gerippe aus Metall' },
+  { id: 'holz', ort: 'werft', name: 'Holz', unit: 'm³', price: 60, vol: .03, text: 'Gerippe, Kabinen, Hallen, Häfen' },
+  { id: 'stahl', ort: 'werft', name: 'Stahl', unit: 't', price: 180, vol: .045, text: 'Motoren, Hallen und Häfen' },
+  { id: 'kupfer', ort: 'werft', name: 'Kupfer', unit: 't', price: 1400, vol: .06, text: 'Kühler und Leitungen der Motoren' },
+  { id: 'stoff', ort: 'werft', name: 'Hüllenstoff', unit: 'Ballen', price: 420, vol: .035, text: 'Hülle neuer Schiffe' },
+  { id: 'haeute', ort: 'werft', name: 'Goldschlägerhaut', unit: 'Bund', price: 300, vol: .06, text: 'Gaszellen neuer Schiffe' },
+  { id: 'lack', ort: 'werft', name: 'Spannlack', unit: 'Fass', price: 140, vol: .04, text: 'Anstrich der Hülle' },
+  { id: 'glas', ort: 'werft', name: 'Glas', unit: 'Kisten', price: 90, vol: .03, text: 'Fenster der Fahrgasträume' },
+  { id: 'leder', ort: 'werft', name: 'Leder', unit: 'Ballen', price: 260, vol: .045, text: 'Sessel und Polster' },
+  { id: 'benzin', ort: 'fahrt', name: 'Kraftstoff', unit: 't', price: 210, vol: .06, text: 'Jeder Kilometer jeder Fahrt' },
+  { id: 'oel', ort: 'fahrt', name: 'Schmieröl', unit: 'Fass', price: 75, vol: .05, text: 'Pflege der Motoren, jeden Tag' },
+  { id: 'gas', ort: 'fahrt', name: 'Wasserstoff', unit: '1.000 m³', price: 160, vol: .03, text: 'Füllung vor jeder Fahrt' },
+  { id: 'helium', ort: 'fahrt', name: 'Helium', unit: '1.000 m³', price: 900, vol: .07, req: 'helium', text: 'Füllung der Heliumschiffe' },
+  { id: 'gummi', ort: 'fahrt', name: 'Kautschuk', unit: 't', price: 5200, vol: .08, text: 'Dichtungen, später Gaszellen' },
+  { id: 'kohle', ort: 'orte', name: 'Kohle', unit: 't', price: 22, vol: .045, text: 'Wärme für Hallen und Häfen' },
+  { id: 'zement', ort: 'orte', name: 'Zement', unit: 't', price: 34, vol: .03, text: 'Hallen, Häfen und Anlagen' },
+  { id: 'proviant', ort: 'orte', name: 'Proviant', unit: 'Kisten', price: 30, vol: .04, text: 'Essen der Mannschaften' },
+  { id: 'wein', ort: 'orte', name: 'Wein', unit: 'Kisten', price: 36, vol: .04, text: 'Mit Wein zahlen Gäste 4 % mehr' },
+];
+/** Eine Kiste Wein reicht für so viele Fahrgäste, so viel mehr zahlen sie dafür */
+export const WEIN = { gaeste: 25, mehr: .04 };
+/** Anteil der Baukosten, der für Hallen, Häfen und Anlagen in Material fließt */
+export const BAUSTOFFE: [Good, number][] = [['zement', .1], ['stahl', .08], ['holz', .05]];
+export const WERK_NACHLASS = .11;
+export interface Work { id: string; name: string; cost: number; /** Rohstoffe, die das Werk billiger macht. Am Preis des ersten hängt sein Gewinn */ goods: Good[]; income: number; req?: string; text: string }
 /** income = Gewinn am Tag und Stufe bei normaler Konjunktur */
 export const WORKS: Work[] = [
-  { id: 'weberei', name: 'Weberei', cost: 260e3, good: 'stoff', income: 75, text: 'Eigener Hüllenstoff, je Stufe 11 % billiger.' }, { id: 'huette', name: 'Aluminiumhütte', cost: 520e3, good: 'alu', income: 150, req: 'dreieck', text: 'Eigenes Aluminium, je Stufe 11 % billiger.' },
-  { id: 'gasfabrik', name: 'Wasserstoffwerk', cost: 340e3, good: 'gas', income: 95, req: 'haut', text: 'Eigenes Traggas, je Stufe 11 % billiger.' }, { id: 'raffinerie', name: 'Raffinerie', cost: 780e3, good: 'benzin', income: 230, req: 'm240', text: 'Eigener Kraftstoff, je Stufe 11 % billiger.' },
-  { id: 'motoren', name: 'Motorenwerk', cost: 950e3, income: 280, req: 'm145', text: 'Neue Schiffe je Stufe 5 % billiger. Antriebsforschung läuft schneller.' }, { id: 'quelle', name: 'Heliumquelle', cost: 2.4e6, good: 'helium', income: 620, req: 'helium', text: 'Eigenes Helium, je Stufe 11 % billiger.' },
+  { id: 'saegewerk', name: 'Sägewerk', cost: 180e3, goods: ['holz'], income: 52, text: 'Eigenes Holz für Kabinen und Bauten.' },
+  { id: 'weberei', name: 'Weberei', cost: 260e3, goods: ['stoff', 'lack'], income: 75, text: 'Webt und tränkt eure Hüllen.' },
+  { id: 'landgut', name: 'Landgut', cost: 300e3, goods: ['proviant', 'wein', 'leder'], income: 86, text: 'Felder, Vieh und Reben am Bodensee.' },
+  { id: 'gasfabrik', name: 'Wasserstoffwerk', cost: 340e3, goods: ['gas'], income: 95, req: 'haut', text: 'Eigenes Traggas.' },
+  { id: 'huette', name: 'Aluminiumhütte', cost: 520e3, goods: ['alu', 'kupfer'], income: 150, req: 'dreieck', text: 'Schmilzt Metall für die Werft.' },
+  { id: 'zeche', name: 'Zeche', cost: 640e3, goods: ['kohle', 'stahl'], income: 185, text: 'Fördert Kohle und beliefert das Stahlwerk.' },
+  { id: 'raffinerie', name: 'Raffinerie', cost: 780e3, goods: ['benzin', 'oel'], income: 230, req: 'm240', text: 'Eigener Kraftstoff.' },
+  { id: 'motoren', name: 'Motorenwerk', cost: 950e3, goods: [], income: 280, req: 'm145', text: 'Neue Schiffe je Stufe 5 % billiger, Antriebsforschung 10 % schneller.' },
+  { id: 'quelle', name: 'Heliumquelle', cost: 2.4e6, goods: ['helium'], income: 620, req: 'helium', text: 'Eigenes Helium aus Texas.' },
 ];
 export interface Policy { id: string; epoch: number; name: string; text: string }
 export const POLICIES: Policy[] = [

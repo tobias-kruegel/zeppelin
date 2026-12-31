@@ -25,6 +25,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 - `src/sim/`: Spielregeln ohne Oberfläche. Der Spielstand ist ein einfaches JSON-Objekt, ein Takt ist eine Stunde.
 - `src/ui/`: Karte, Fenster, Konstruktionsbüro und Umbau (`entwurf.ts`), Ereignisfenster (`kino.ts`) und die Bestimmung der Umgebung (`umfeld.ts`)
 - `src/sim/gebraucht.ts`, `src/ui/gebraucht.ts`: Gebrauchtmarkt der Werft mit Schäden, Reparatur und Frachtaufträgen
+- `src/sim/markt.ts`, `src/ui/markt.ts`: Rohstoffe, Lager, eigene Werke und die Übersicht, was sie der Kasse bringen
 - `src/sim/extras.ts`, `src/ui/ausbau.ts`: Einbauten, Hafenanlagen, Hallenteile und Linienausbau mit ihren Stufen
 - `src/ui/teile.ts`: Tabs und Blätterleiste, mit denen jede Seite ohne Rollen auskommt
 - `src/hangar/`: Werfthalle in 3D

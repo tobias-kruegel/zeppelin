@@ -116,6 +116,7 @@ const umfeldVon = (p: [number, number]) => umfeld(p, map.boden, map.anLand);
 const kino = createKino({ buehne: $('#flight'), flug: () => flug() as any, umfeld: umfeldVon, gross: b => { busy = b; document.body.classList.toggle('flying', b); if (b) { hangar?.stop(); studio?.stop(); } else render(); } });
 // ---------- Eingaben ----------
 const acts: Record<string, (id: string) => void | Promise<void>> = {
+  'markt-werft': () => { teil.markt = 'werft'; u.tab = 'markt'; },
   teil: id => { const [k, v] = id.split(':'); teil[k] = v; if (k === 'technik') fliege(v); }, blatt: id => { const [k, v] = id.split(':'); blatt[k] = Math.max(0, +v); },
   'buero-teil': id => { buero.teil = id as Teil; }, 'buero-ansicht': id => { buero.ansicht = id as typeof buero.ansicht; },
   tab: id => { entwurfZu(); u.tab = (id || null) as Tab | null; u.city = null; planZu(); if (id !== 'flotte') u.ship = null; }, close: () => { entwurfZu(); u.tab = null; u.city = null; planZu(); }, speed: id => { speed = +id; if (speed) back = speed; }, menu: () => { menu = !menu; }, atmo: () => { opt.still = !opt.still; saveOpt(); }, mute: () => { opt.mute = !isMuted(); setMuted(opt.mute); saveOpt(); },
