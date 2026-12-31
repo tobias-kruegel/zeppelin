@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {VS,SKY,HEIGHT,TER_V,TER_F,BG_V,BG_F,CLOUDS,TAA,COMP,FIN,AA} from './shaders.js';
 import {NOISE} from './noise.js';import {land,rng,towns} from './land.js';import {build} from './ship.js';
-import {createBolt,createSmoke,createFilm} from './film.js';import {createStart,createSturm} from './szenen.js';import {createAuftrag} from './auftraege.js';import {createRennen} from './rennen.js';import {WAHR} from '../ui/wahrzeichen.js';import {Kit} from '../studio/kit.js';
+import {createBolt,createSmoke,createFilm} from './film.js';import {createStart,createSturm} from './szenen.js';import {createAuftrag} from './auftraege.js';import {createRennen} from './rennen.js';import {WAHR} from '../ui/wahrzeichen.js';import {bauWahrzeichen,buendeln} from '../ui/wahrzeichen-mehr.js';import {Kit} from '../studio/kit.js';
 import {chime,fireSound,flightSound,flightTune,pfiff,thunder} from '../audio.js';
 const tick=()=>new Promise(r=>setTimeout(r,16)),clamp=T.MathUtils.clamp;
 const calmMo=matchMedia('(prefers-reduced-motion: reduce)');
@@ -129,7 +129,7 @@ export async function createFlight(root,say,quality=-1,onQuality=()=>{}){
  let mal=null;/** Gelände, Klima und Orte. e: {land,klima,stadt} */
  const umwelt=e=>{if(mal){sc.remove(mal);mal.traverse(x=>x.geometry?.dispose());mal=null}big=null;tw.frei=0;U.lich.value.set(0,0,0,0);U.lichY.value=0;U.gleis.value.set(0,0,0,0);U.cityP.value.w=0;const leer=e.klima==='wueste'?0:e.klima==='savanne'||e.klima==='schnee'?.45:1;for(let i=0;i<1024;i++)tw.d[i*4+2]=leer===1||i%7<leer*7&&leer?tw0[i*4+2]:0;tw.t.needsUpdate=true;U.bio.value.set(...(BIO[e.klima]??[0,0,0,0]));setLand(LAND[e.land]??1);tw.frei=e.stadt&&WAHR[e.stadt]?125:0};
  /** Stellt das Wahrzeichen in die Mitte der großen Stadt, Schauseite zur Blickrichtung (x,z) */
- const wahr=(id,x=S.x,z=S.z)=>{const c=U.cityP.value;if(!WAHR[id]||!(c.w>0))return;const k=new Kit();WAHR[id][1](k);mal=k.g;mal.scale.setScalar(46);mal.position.set(c.x,Math.max(hgt(c.x,c.y),hgt(c.x+90,c.y),hgt(c.x-90,c.y),hgt(c.x,c.y+90),hgt(c.x,c.y-90))-1,c.y);mal.rotation.y=Math.atan2(x-c.x,z-c.y);sc.add(mal)};
+ const wahr=(id,x=S.x,z=S.z)=>{const c=U.cityP.value;if(!WAHR[id]||!(c.w>0))return;const k=new Kit();bauWahrzeichen(id,k);mal=buendeln(k.g);mal.scale.setScalar(46);mal.position.set(c.x,Math.max(hgt(c.x,c.y),hgt(c.x+90,c.y),hgt(c.x-90,c.y),hgt(c.x,c.y+90),hgt(c.x,c.y-90))-1,c.y);mal.rotation.y=Math.atan2(x-c.x,z-c.y);sc.add(mal)};
  /** Sucht unter vielen Stellen die mit der kleinsten Bewertung */
  const suche=(f,n=900)=>{let b=1e12;for(let i=0;i<n;i++){const x=(Math.sin(i*12.9)*.5)*30000,z=(Math.sin(i*78.2+2)*.5)*60000,v=f(x,z,hgt(x,z));if(v<b){b=v;S.x=x;S.z=z}}return b};
  const lage=(e,x,z,h)=>e.land==='berge'?Math.max(0,12000-z)*.4+Math.max(0,z-16500)*.4+Math.max(0,h-900):e.land==='kueste'?(h<8?900:0)+(Math.min(hgt(x+1500,z),hgt(x-1500,z),hgt(x,z+1700),hgt(x,z-1700))<0?0:700):0;

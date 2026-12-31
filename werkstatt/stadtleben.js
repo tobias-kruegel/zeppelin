@@ -1,0 +1,29 @@
+// Leben auf dem Platz um das Wahrzeichen: Pflaster, Menschen, Laternen, Kutschen, Bäume. Weicht allem aus, was schon steht.
+import {Kit,V,T,rng} from '../src/studio/kit.js';import {F,B,tree} from '../src/ui/wahrzeichen.js';import {an} from '../src/ui/wahrzeichen-mehr.js';
+const P=Math.PI,H=P/2;
+/** Belag je Stadt: Platten, wo nichts anderes steht */
+const BELAG={lis:'welle',rio:'welle',kai:'sand',ath:'sand',kap:'wiese',nai:'steppe',hon:'wiese',rey:'wiese',osl:'wiese',luz:'wiese',bad:'garten',kal:'garten',par:'garten',mia:'platten',tok:'kies',sha:'platten',mos:'kopf',pet:'kopf',mue:'kopf',fra:'kopf',lei:'kopf',stu:'kopf'};
+/** Ellipse mit gezeichnetem Belag, a und b sind die halben Achsen */
+export function platte(id,a,b){const N=1024,c=document.createElement('canvas');c.width=c.height=N;const g=c.getContext('2d'),r=rng(id.charCodeAt(0)*31+id.charCodeAt(1)),art=BELAG[id]??'platten',ux=N/2/a,uz=N/2/b,gr={platten:'#b9ae92',kopf:'#a39a86',welle:'#d2c9b2',sand:'#cdb381',wiese:'#8d9a62',steppe:'#b5a063',garten:'#c6b890',kies:'#c2b596'}[art];
+ g.fillStyle=gr;g.fillRect(0,0,N,N);g.save();g.translate(N/2,N/2);g.scale(ux,uz);
+ if(art==='platten'||art==='kopf'){const s=art==='kopf'?.085:.17;for(let i=-Math.ceil(a/s);i<a/s;i++)for(let j=-Math.ceil(b/s);j<b/s;j++){const v=r();g.fillStyle=v>.5?`rgba(255,248,226,${(v-.5)*.34})`:`rgba(50,42,30,${(.5-v)*.3})`;g.fillRect(i*s+.006,j*s+.006,s-.012,s-.012)}g.strokeStyle='#e0d6ba';g.lineWidth=.035;for(let q=.5;q<1;q+=.22){g.beginPath();g.ellipse(0,0,a*q,b*q,0,0,7);g.stroke()}for(let i=0;i<8;i++){const w=i/8*2*P+.2;g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(w)*a,Math.sin(w)*b);g.stroke()}}
+ if(art==='welle'){g.strokeStyle='#5d574c';g.lineWidth=.055;for(let j=-14;j<=14;j++){g.beginPath();for(let x=-a;x<=a;x+=.04){const y=j*.17+.06*Math.sin(x*9);x<=-a?g.moveTo(x,y):g.lineTo(x,y)}g.stroke()}}
+ if(art==='sand'||art==='steppe'||art==='kies')for(let i=0;i<260;i++){g.strokeStyle=r()>.5?'#fff2cc30':'#6a522c26';g.lineWidth=.02+r()*.03;const x=(r()-.5)*2*a,y=(r()-.5)*2*b;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+.15,y+.06,x+.3+r()*.3,y);g.stroke()}
+ if(art==='wiese'||art==='steppe'||art==='garten'){if(art==='garten'){g.fillStyle='#8a9c5e';for(const[x,z,w,d]of[[-1.3,.95,1.1,.55],[1.3,.95,1.1,.55],[-1.5,-.95,1.1,.5],[1.5,-.95,1.1,.5]])g.fillRect((x-w/2)*1.15,(z-d/2)*1.1,w*1.15,d*1.1)}for(let i=0;i<900;i++){g.fillStyle=['#75864f55','#a7ad6e55','#5f724455'][i%3];g.beginPath();g.ellipse((r()-.5)*2*a,(r()-.5)*2*b,.03+r()*.08,.02+r()*.05,0,0,7);if(art!=='garten')g.fill()}if(art!=='garten'){g.strokeStyle='#cbbd94';g.lineWidth=.09;g.beginPath();g.ellipse(0,.1,a*.8,b*.72,0,0,7);g.stroke();for(const w of[.4,1.6,2.8,4.4]){g.beginPath();g.moveTo(Math.cos(w)*a*.75,Math.sin(w)*b*.7);g.lineTo(Math.cos(w)*a,Math.sin(w)*b);g.stroke()}}}
+ g.strokeStyle='#8f8568';g.lineWidth=.05;g.beginPath();g.ellipse(0,0,a*.975,b*.975,0,0,7);g.stroke();g.strokeStyle='#ded3b4';g.lineWidth=.03;g.beginPath();g.ellipse(0,0,a*.955,b*.955,0,0,7);g.stroke();g.restore();
+ for(let i=0;i<14000;i++){g.fillStyle=r()>.5?'#ffffff12':'#00000014';g.fillRect(r()*N,r()*N,2,2)}
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;const ge=new T.CircleGeometry(1,72),q=ge.attributes.position;for(let i=0;i<q.count;i++)if(q.getY(i)<0)q.setY(i,q.getY(i)*1.15);const o=new T.Mesh(ge,new T.MeshStandardMaterial({map:t,roughness:1}));o.rotation.x=-H;o.scale.set(a,b,1);o.position.y=.004;return o}
+/** Kutsche mit Pferd */
+const kutsche=(k,x,z,ry,c)=>an(k,x,z,ry,q=>{B(q,.13,.07,.08,F(c),-.03,.04);B(q,.09,.03,.07,F(0x2a2624),-.04,.11);for(const[a,b]of[[-.08,.045],[.03,.045],[-.08,-.045],[.03,-.045]])q.tor(.028,.006,F(0x3a2a1c),a,.03,b);q.sph(.032,F(0x5e3a22),.14,.09,0,1.6,.9,.8);q.rod(V(.18,.1,0),V(.215,.15,0),.013,F(0x5e3a22),5);for(const a of[.1,.18])for(const b of[-.014,.014])q.rod(V(a,.08,b),V(a,0,b),.006,F(0x4a2c1a),4);q.sph(.016,F(0xe3b48c),.0,.175,0);B(q,.03,.05,.035,F(0x23303f),0,.12)});
+const laterne=(k,x,z)=>{k.cyl(.007,.012,.24,F(0x2c3431),x,.12,z);k.sph(.022,F(0xfff0c4,.3),x,.255,z);k.cyl(.004,.024,.018,F(0x2c3431),x,.28,z)};
+/** Füllt den Platz. w: Bausatz mit Wahrzeichen */
+export function leben(w,id){const r=rng(id.charCodeAt(0)*7+id.charCodeAt(2)*131),kasten=[];w.g.updateMatrixWorld(true);w.g.traverse(o=>{if(!o.isMesh)return;const b=new T.Box3().setFromObject(o),nass=o.material.color?.getHex()===0x2f6f8c;if(nass||b.max.y>.035&&b.min.y<.22)kasten.push([b.min.x,b.max.x,b.min.z,b.max.z])});
+ const frei=(x,z,e)=>(x/2)**2+(z/(z>0?1.62:1.42))**2<.95&&!kasten.some(b=>x>b[0]-e&&x<b[1]+e&&z>b[2]-e&&z<b[3]+e),neu=(x,z,e)=>kasten.push([x-e,x+e,z-e,z+e]),wo=(e,n,f)=>{for(let i=0,m=0;i<n*14&&m<n;i++){const a=r()*2*P,q=Math.sqrt(r()),x=Math.cos(a)*q*1.98,z=Math.sin(a)*q*(Math.sin(a)>0?1.58:1.4);if(!frei(x,z,e))continue;f(x,z,m++);neu(x,z,e)}};
+ const wild=['nai','kap','rey'].includes(id),sand=['kai','ath','nai','kar'].includes(id);
+ // Bäume und Laternen am Rand
+ for(let i=0;i<30;i++){const a=i/30*2*P,x=Math.cos(a)*1.93,z=Math.sin(a)*(Math.sin(a)>0?1.54:1.35);if(!frei(x*.995,z*.995,.07))continue;if(i%3===1&&!wild)laterne(w,x,z);else if(!sand||i%5===0)tree(w,x,z,.085+r()*.03,id==='tok'?0xe9b4c2:0x5a7438);neu(x,z,.08)}
+ if(!wild)wo(.13,sand?1:4,(x,z,i)=>kutsche(w,x,z,(r()<.5?0:P)+(r()-.5)*.5,[0x7a2a20,0x23404a,0x3a3a30,0x8a6a2a][i]));
+ // Menschen in kleinen Gruppen
+ const kl=[0x2c3440,0x7a2f28,0xefe6d2,0x3f5a6a,0x8a6a3c,0x23262a,0xb58a9a,0x55663a],ge=[];wo(.035,wild?26:78,(x,z)=>{for(let i=0,n=1+(r()*3|0);i<n;i++)ge.push([x+(r()-.5)*.07,z+(r()-.5)*.07])});
+ for(const[x,z]of ge){const c=kl[r()*kl.length|0],h=.062+r()*.018;w.put(new T.CylinderGeometry(.009,r()<.45?.024:.014,h,6),F(c,.95),x,h/2,z);w.put(new T.IcosahedronGeometry(.0125,1),F(0xdcae88),x,h+.009,z);w.put(new T.CylinderGeometry(.008,.017,.012,7),F(r()<.5?0x26221e:0xe8dcb8),x,h+.022,z)}
+ return w}
