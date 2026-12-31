@@ -42,7 +42,7 @@ describe('Über mehrere Halte mitfahren', () => {
   });
   it('alte Spielstände: Wer schon unterwegs ist, steigt am nächsten Halt aus und zahlt wie bisher', () => {
     const { g, s, r } = spiel(); warten(r, { 'wie>mue': 9 }); ruhe(g, () => s.status === 'fahrt'); delete s.gaeste; for (const k of ['wie>mai', 'mai>wie']) delete r.wait[k]; const h = G.migrate(JSON.parse(JSON.stringify(g))), t = h.ships[0], e = t.earned;
-    ruhe(h, () => t.status === 'dock'); expect(t.earned - e).toBeCloseTo(G.legIncome(h, t, 'wie', 'mue', 1, { pax: 9, mail: 0, freight: 0 }), 0); ruhe(h, () => t.gaeste!.some(x => x.nach === 'mai' && x.von === 'wie')); ruhe(h, () => t.at === 'mai');
+    ruhe(h, () => t.status === 'dock'); expect(t.earned - e).toBeCloseTo(G.legIncome(h, t, 'wie', 'mue', 1, { pax: 9, mail: 0, freight: 0 }), 0); /* Wer nur bis München will, steigt zuerst ein. Ohne ihn hängt der Test nicht vom Würfel ab */ ruhe(h, () => { const w = h.routes[0].wait['wie>mue']; if (w) w.pax = 0; return t.gaeste!.some(x => x.nach === 'mai' && x.von === 'wie'); }); ruhe(h, () => t.at === 'mai');
   });
   it('Wein: Jeder Gast bekommt ihn einmal und zahlt einmal mehr', () => {
     const { g, s, r } = spiel(); g.x.stock.wein = 100; warten(r, { 'wie>mai': 8 }); ruhe(g, () => s.status === 'fahrt'); const w = g.x.stock.wein; expect(100 - w).toBeCloseTo(bordzahl(s) / 25); expect(s.gaeste!.every(x => x.wein)).toBe(true); ruhe(g, () => s.at === 'mue' && s.status === 'dock'); const neu = bordzahl(s); ruhe(g, () => s.status === 'fahrt'); expect(w - g.x.stock.wein).toBeCloseTo((bordzahl(s) - neu) / 25);

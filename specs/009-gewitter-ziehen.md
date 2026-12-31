@@ -5,3 +5,5 @@
 - Die Wolke behält beim Ziehen ihre Gestalt.
 - Wolken sind immer zu sehen. Blitze und die Stufe des Unwetters erscheinen erst, wenn es gemeldet ist (Schiff in der Nähe, Wetterwarte, Wetterdienst).
 - Die von Gewittern bedeckte Fläche über Europa bleibt wie zuvor, damit der Schwierigkeitsgrad gleich bleibt.
+
+Lebensdauer und Häufigkeit der Gewitter regelt inzwischen Spec 051.

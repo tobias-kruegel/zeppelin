@@ -8,3 +8,5 @@ Wunsch: „die gewitter sollen realistischer langsam ziehen. die restlichen wolk
 - Feine Wolkenstrukturen ziehen mit ihrem Feld, statt darin zu brodeln. Gewitterwirbel drehen sich kaum sichtbar.
 - Alte Spielstände werden beim Laden angepasst.
 - Im Flug ziehen Wolken in Echtzeit mit rund 10 m/s. Das bleibt so.
+
+Lebensdauer und Häufigkeit der Gewitter regelt inzwischen Spec 051.
