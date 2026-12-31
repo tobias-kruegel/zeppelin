@@ -2,6 +2,7 @@
 import { engineOf, frameOf } from '../sim/design';
 import { beschaedigt, reparaturArbeit, reparaturPreis, schadenDef, type Gebraucht } from '../sim/gebraucht';
 import { shipSpecs, type Charter, type Game, type Ship } from '../sim/game';
+import { abbruchKnopf } from './abbruch';
 import { img } from './bilder';
 import { de, esc, mark, t1 } from './fmt';
 import { teil } from './teile';
@@ -14,8 +15,8 @@ export const schadenListe = (s: { schaden?: string[] }) => `<ul class="schaeden"
 /** Knopf und Stand der Reparatur, für Werft und Flotte gleich */
 export function reparatur(g: Game, s: Ship) {
   if (!beschaedigt(s)) return ''; const p = reparaturPreis(s);
-  if (s.status === 'werft') return `<p class="soft sm">Wird repariert, noch etwa ${tage(Math.max(1, Math.ceil((s.arbeit ?? 0) / 35)))}, danach überholt.</p>`;
-  if (s.repWartet) return `<p class="soft sm">Reparatur für ${mark(p)} vorgemerkt. Sie beginnt, sobald eine Halle frei ist.</p>`;
+  if (s.status === 'werft') return `<p class="soft sm">Wird repariert, noch etwa ${tage(Math.max(1, Math.ceil((s.arbeit ?? 0) / 35)))}, danach überholt.</p>${abbruchKnopf(g, 'arbeit', g.halls.find(h => h.service === s.id)?.id ?? 0, 'Reparatur abbrechen')}`;
+  if (s.repWartet) return `<p class="soft sm">Reparatur für ${mark(p)} vorgemerkt. Sie beginnt, sobald eine Halle frei ist.</p>${abbruchKnopf(g, 'vormerkung', s.id, 'Absagen')}`;
   return `<button class="main" data-act="repair" data-id="${s.id}" ${g.cash < p ? 'disabled' : ''}>${z('werkzeug')}${g.cash < p ? `Reparatur ${mark(p)}, Geld fehlt` : `Reparieren für ${mark(p)}`}</button>`;
 }
 function angebot(g: Game, a: Gebraucht, mehr: boolean) {

@@ -43,7 +43,7 @@ export function orderRefit(g: Game, s: Ship, d: Design): string | null {
 /** Holt ein vorgemerktes Schiff in die Halle. Wahr, wenn der Umbau beginnt. */
 export function startRefit(g: Game, s: Ship): boolean {
   const d = s.plan; if (!d) return false; const h = freeHall(g, d); if (!h) return false; const q = quote(g, s, d); if (q.problems.length || g.cash < q.cost) { s.plan = null; note(g, `Umbau der ${d.name} abgesagt: ${q.problems[0] ?? 'Das Geld reicht nicht.'}`, 'schlecht'); return false; }
-  pay(g, 'schiffe', -q.cost); s.plan = null; s.status = 'werft'; h.service = s.id; h.refit = { ship: s.id, design: { ...d }, techs: refitTechs(g, s), done: 0, work: q.work }; note(g, `${d.name} liegt zum Umbau in der Halle, etwa ${q.days} Tage.`); return true;
+  pay(g, 'schiffe', -q.cost); s.plan = null; s.status = 'werft'; h.service = s.id; h.refit = { ship: s.id, design: { ...d }, techs: refitTechs(g, s), done: 0, work: q.work, gezahlt: q.cost }; note(g, `${d.name} liegt zum Umbau in der Halle, etwa ${q.days} Tage.`); return true;
 }
 /** Ein Tag Arbeit. Falsch, wenn in der Halle kein Umbau läuft. */
 export function refitDay(g: Game, h: Hall, s: Ship, workers: number): boolean {
