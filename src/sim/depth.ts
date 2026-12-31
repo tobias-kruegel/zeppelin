@@ -3,6 +3,7 @@ import { engineOf } from './design';
 import { CAPTAINS, EINTRITT, HOME, RIVALS, city } from './data';
 import { BAU_KRAFT, BAU_PREIS, BAU_STUFEN, BAU_UNTERHALT, BUILDINGS, ECON, MODULES, POLICIES, SLOTS, TALENTS, TRAITS, modK, type Good } from './extras';
 import { specs } from './design';
+import { anBord } from './durchgang';
 import * as G from './game';
 import { neueSpannung, zaehle, type Spannung } from './spannung';
 import { neuerHandel, type Handel } from './gebraucht';
@@ -88,7 +89,8 @@ function wishes(g: Game) {
   if (k < .35 && others.length) Object.assign(w, { kind: 'linie', to: others[Math.floor(G.rnd(g) * others.length)], need: 1, favor: 22, pay: pay(14000) }); else if (k < .65 && miss.length && (x.build[c]?.length ?? 0) < SLOTS[G.portLevel(g, c)]) { const b = miss[Math.floor(G.rnd(g) * miss.length)]; Object.assign(w, { kind: 'anlage', build: b.id, need: 1, favor: 20, pay: Math.round(b.cost * .35 / 500) * 500 }); } else if (k < .8 && G.has(g, 'post')) Object.assign(w, { kind: 'fracht', need: 4 + g.epoch * 12, favor: 14, pay: pay(8000) });
   x.wishes.push(w); G.note(g, `Der Stadtrat von ${city(c).name} hat einen Wunsch: ${wishText(w)}.`);
 }
-export function served(g: Game, s: Ship) { for (const c of [s.from, s.to]) { addFavor(g, c, .02 + s.load.pax * .004 * (built(g, c, 'hotel') ? 1.6 : 1) * (built(g, c, 'garten') ? 1.25 : 1)); for (const w of g.x.wishes) if (w.city === c) { if (w.kind === 'gaeste') w.got += s.load.pax; if (w.kind === 'fracht') w.got += s.load.mail + s.load.freight; } } const gast = bauK(g, s.to, 'hotel') * 7 + bauK(g, s.to, 'garten') * 2; if (gast && s.load.pax) G.pay(g, 'praemien', s.load.pax * gast * G.wages(g)); if (built(g, s.to, 'dock')) s.cond = Math.min(100, s.cond + 1.6 * bauK(g, s.to, 'dock')); s.captain.tired = Math.max(0, s.captain.tired - 5 * bauK(g, s.to, 'heimstatt')); }
+/** Ein Ort dankt für die Gäste, die dort ein- oder aussteigen. Wer nur durchfährt, zählt nicht. */
+export function served(g: Game, s: Ship) { const an = anBord(g, s), gaeste = (c: string) => an.reduce((a, x) => a + ((c === s.from ? x.von : x.nach) === c ? x.n : 0), 0); for (const c of [s.from, s.to]) { addFavor(g, c, .02 + gaeste(c) * .004 * (built(g, c, 'hotel') ? 1.6 : 1) * (built(g, c, 'garten') ? 1.25 : 1)); for (const w of g.x.wishes) if (w.city === c) { if (w.kind === 'gaeste') w.got += gaeste(c); if (w.kind === 'fracht') w.got += s.load.mail + s.load.freight; } } const gast = bauK(g, s.to, 'hotel') * 7 + bauK(g, s.to, 'garten') * 2; if (gast && gaeste(s.to)) G.pay(g, 'praemien', gaeste(s.to) * gast * G.wages(g)); if (built(g, s.to, 'dock')) s.cond = Math.min(100, s.cond + 1.6 * bauK(g, s.to, 'dock')); s.captain.tired = Math.max(0, s.captain.tired - 5 * bauK(g, s.to, 'heimstatt')); }
 
 // ---------- Umsteiger ----------
 /** Reisende über einen Umsteigeort: Zwei Linien, die sich an einer Fahrgasthalle treffen, füllen einander die Plätze */

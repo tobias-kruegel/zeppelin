@@ -30,6 +30,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 - `src/ui/betrieb.ts`: Monatskosten der Schiffe und Vorteil durch die Märkte in Flotte und Werft
 - `src/sim/markt.ts`, `src/ui/markt.ts`: Rohstoffe, Lager, eigene Werke und die Übersicht, was sie der Kasse bringen
 - `src/sim/extras.ts`, `src/ui/ausbau.ts`: Einbauten, Hafenanlagen, Hallenteile und Linienausbau mit ihren Stufen
+- `src/sim/durchgang.ts`: Gäste, die auf einer Linie über mehrere Halte mitfahren
 - `src/ui/teile.ts`: Tabs und Blätterleiste, mit denen jede Seite ohne Rollen auskommt
 - `src/hangar/`: Werfthalle in 3D
 - `src/studio/`: 3D-Ansicht ganzer Schiffe und Modelle der Bauteile für die Bildwerkstatt

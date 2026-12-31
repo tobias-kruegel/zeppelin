@@ -1,6 +1,7 @@
 // Rohstoffe, Lager, eigene Werke und Konjunktur. Bei üblichen Preisen kostet alles so viel wie ohne Markt, erst Kurse, Vorrat und Werke machen den Unterschied
 import { ECON, BAUSTOFFE, GOODS, WEIN, WERK_NACHLASS, WERK_STUFEN, WORKS, type Bereich, type Good } from './extras';
 import { cabinOf, engineOf, frameOf } from './design';
+import type { Gruppe } from './durchgang';
 import * as G from './game';
 import type { Game, Ship } from './game';
 const { clamp } = { clamp: (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)) };
@@ -75,7 +76,7 @@ export const pflege = (g: Game) => g.ships.reduce((a, s) => { const p = G.pflege
 /** Ein Viertel des Unterhalts von Hallen und Häfen ist Kohle */
 export const heizen = (g: Game, unterhalt: number) => tausch(g, 'kohle', unterhalt * .25);
 /** Wein kommt nur aus dem Lager, von selbst wird keiner gekauft */
-export function weinLaden(g: Game, s: Ship) { const n = s.load.pax / WEIN.gaeste, x = g.x; if (!n || x.stock.wein < n) return; x.stock.wein -= n; x.markt.verbrauch.wein += n; x.markt.monat.wein -= n * x.markt.ein.wein; s.wein = true; if (s.verbrauch) s.verbrauch.wein -= n * x.markt.ein.wein; }
+export function weinLaden(g: Game, s: Ship, neu: Gruppe[]) { const n = neu.reduce((a, x) => a + x.n, 0) / WEIN.gaeste, x = g.x; if (!n || x.stock.wein < n) return; x.stock.wein -= n; x.markt.verbrauch.wein += n; x.markt.monat.wein -= n * x.markt.ein.wein; s.wein = true; for (const p of neu) p.wein = true; if (s.verbrauch) s.verbrauch.wein -= n * x.markt.ein.wein; }
 export function weinErtrag(g: Game, s: Ship, fahrgeld: number) { const v = fahrgeld * WEIN.mehr; if (s.verbrauch) s.verbrauch.wein += v; g.x.markt.monat.wein += v; return v; }
 
 // ---------- Betriebskosten und Vorteil ----------
