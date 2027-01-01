@@ -9,12 +9,14 @@ import { WEGE, waehleWeg, wegOffen } from '../src/sim/wege';
 import { MASTERS, MEISTER_STUFEN, MEISTER_TECHNIK, SKILLS } from '../src/sim/baum';
 const has = (g: G.Game, x: { req?: string }) => !x.req || g.techs.includes(x.req);
 const last = <T extends { req?: string }>(g: G.Game, a: T[]) => a.filter(x => has(g, x)).at(-1)!;
+/** Nimmt ein Schiff für einen Auftrag von seiner Linie und teilt es gleich wieder ein. Nach dem Auftrag fährt es dort weiter */
+const ausleihen = (s: G.Ship, f: () => unknown) => { const r = s.route; s.route = null; f(); s.route = r; };
 /** Einfacher Mitspieler: baut, verbindet, forscht. Prüft, dass die Wirtschaft trägt. */
 export function bot(g: G.Game) {
   for (const c of g.crises.slice()) G.resolveCrisis(g, c.id, CRISES.find(d => d.id === c.def)!.options.findIndex(o => o.safe));
   if (g.x.event) { const d = eventDef(g.x.event.id), c = eventCtx(g), i = d.options.findIndex(o => !o.can || o.can(g, c)); answer(g, i); }
   if (g.hour % 24) return;
-  if (g.x.s.wahl) S.waehle(g, g.hour / 24 % g.x.s.wahl.length | 0); if (g.x.s.serie.n > 40 * Math.max(1, g.ships.length) || (S.einloesbar(g) && g.x.s.serie.lampen === 1)) S.einloesen(g); if (g.x.s.angebot) { S.rennenStarten(g); S.kapitaenFaehrt(g); S.rennenEnde(g); }
+  if (g.x.s.wahl) S.waehle(g, g.hour / 24 % g.x.s.wahl.length | 0); if (g.x.s.serie.n > 40 * Math.max(1, g.ships.length) || (S.einloesbar(g) && g.x.s.serie.lampen === 1)) S.einloesen(g); if (g.x.s.angebot) { const km = g.x.s.angebot.km, s = g.ships.find(s => s.status === 'dock' && s.charter == null && s.cond > 42 && !s.schaden?.length && !g.crises.some(c => c.ship === s.id) && G.shipSpecs(s).range >= km); if (s) ausleihen(s, () => S.rennenStarten(g)); S.kapitaenFaehrt(g); S.rennenEnde(g); }
   if (wegOffen(g)) waehleWeg(g, WEGE[g.epoch % 3].id);
   const po = D.openPolicies(g)[0]; if (po) D.choosePolicy(g, po.id); for (const c of D.allCaptains(g)) while (c.picks) D.pickTalent(g, c.name, D.talentChoice(c)[0].id);
   if (G.patente(g)) { const m = MASTERS.find(m => !G.skillProblem(g, m.id)), s = SKILLS.filter(s => !G.skillProblem(g, s.id)).sort((a, b) => G.rang(g, b.id) - G.rang(g, a.id))[0]; const reif = MASTERS.some(m => { const f = G.meisterStand(g, m.branch); return f.technik >= MEISTER_TECHNIK && f.stufen >= MEISTER_STUFEN && !MASTERS.some(o => o.branch === m.branch && G.rang(g, o.id)); }); if (m) G.lernen(g, m.id); else if (s && !reif) G.lernen(g, s.id); }
@@ -43,7 +45,7 @@ export function bot(g: G.Game) {
     for (const id of best) { const p = g.ports[id], l = p?.level ?? 0; if (sp.V > PORTS[l].maxV && !(p?.ready > g.hour)) G.buildPort(g, id); }
     if (!G.legProblem(g, s, ...best)) { const r = G.createRoute(g, best); if (typeof r !== 'string') G.assign(g, s, r.id); }
   }
-  for (const c of g.charters) if (c.ship == null) { const s = g.ships.find(s => s.charter == null && !G.charterProblem(g, s, c)); if (s) G.takeCharter(g, s, c); }
+  for (const c of g.charters) if (c.ship == null) { const s = g.ships.find(s => !G.eignung(g, s, c)); if (s) ausleihen(s, () => G.takeCharter(g, s, c)); }
 }
 export const run = (g: G.Game, years: number, f = bot) => { const end = g.hour + years * 8766; while (g.hour < end && !g.over) { G.tick(g); f(g); } };
 /** Ein ganzes Spiel von 1900 bis 1955 */

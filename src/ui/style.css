@@ -365,3 +365,5 @@ button.card.zeil{flex:none;display:flex;flex-direction:row;align-items:center;ga
 .panel>header,.panel>.tabs{flex-shrink:0}.panel .wunsch{gap:5px;padding-block:9px 10px}
 @media(max-height:800px){.panel>.shot+header+.tabs+.body{gap:7px;padding-top:9px;padding-bottom:10px}.panel>.shot~.body .card{gap:4px;padding-block:7px 8px}.panel>.shot~.body p{line-height:1.25}}
 @media(max-height:720px){.panel>.shot{min-height:38px}}
+/* Statt der Schiffsauswahl, wenn alle passenden auf Linien fahren: so hoch wie die Auswahl, damit die Karten passen */
+.linienhinweis{flex-wrap:nowrap;justify-content:space-between}.linienhinweis span{line-height:1.2;min-width:0}.linienhinweis button{flex:none}
