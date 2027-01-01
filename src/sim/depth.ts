@@ -62,11 +62,24 @@ export function nachruecken(g: Game, s: Ship) { const c = g.x.crew.find(c => c.n
 /** Nach der Landung in einer Stadt geht der vorgemerkte Kapitän an Bord */
 export function abloesen(g: Game, s: Ship) { const n = s.abloese, alt = s.captain.name; if (!n || s.status === 'fahrt') return; delete s.abloese; if (!swapCaptain(g, s, n)) G.note(g, `${n} löst ${alt} in ${city(s.at).name} auf ${s.design.name} ab.`); }
 /** Am Boden wechselt der Kapitän sofort, während der Fahrt wird der Wechsel für die nächste Landung vorgemerkt */
-export function swapCaptain(g: Game, s: Ship, name: string) { const c = g.x.crew.find(x => x.name === name); if (!c) return 'Nicht in der Reserve.'; const o = vorgemerkt(g, name); if (o && o !== s) return `${name} ist schon für die ${o.design.name} vorgemerkt.`; if (s.status === 'fahrt') { s.abloese = name; return null; } delete s.abloese; g.x.crew = g.x.crew.filter(x => x !== c); g.x.crew.push(s.captain); s.captain = c; return null; }
-export function tire(g: Game, s: Ship) { const c = s.captain; c.tired = Math.min(100, c.tired + .085 * (trait(c, 'ruhig') ? .65 : 1) * (trait(c, 'morgenmuffel') ? 1.5 : 1) * (pol(g, 'schule') ? .8 : 1) * G.K(g, 'ermuedung') * modK(s.design, 'ermuedung')); }
+export function swapCaptain(g: Game, s: Ship, name: string) { const c = g.x.crew.find(x => x.name === name); if (!c) return 'Nicht in der Reserve.'; const o = vorgemerkt(g, name); if (o && o !== s) return `${name} ist schon für die ${o.design.name} vorgemerkt.`; if (s.status === 'fahrt') { s.abloese = name; return null; } delete s.abloese; g.x.crew = g.x.crew.filter(x => x !== c); delete s.captain.gemeldet; g.x.crew.push(s.captain); s.captain = c; return null; }
+export function tire(g: Game, s: Ship) { const c = s.captain; c.tired = Math.min(100, c.tired + .085 * (trait(c, 'ruhig') ? .65 : 1) * (trait(c, 'morgenmuffel') ? 1.5 : 1) * (pol(g, 'schule') ? .8 : 1) * G.K(g, 'ermuedung') * modK(s.design, 'ermuedung')); muedeMelden(g, s); }
+/** Ab hier gilt ein Kapitän als müde und als erschöpft */
+export const MUEDE = 65, ERSCHOEPFT = 85;
+const ausgeruht = (g: Game) => freieReserve(g).filter(c => c.tired < 25).sort((a, b) => b.skill - a.skill);
+/** In Friedrichshafen löst die Reserve von selbst ab, wenn das Schiff dort hinkommt */
+export const abloesungBereit = (g: Game, s: Ship) => s.charter == null && !!g.routes.find(r => r.id === s.route)?.stops.includes(HOME) && ausgeruht(g).length > 0;
+/** Kapitäne im Kommando, um die sich der Spieler selbst kümmern muss */
+export const brauchtAbloesung = (g: Game, s: Ship) => s.captain.tired >= MUEDE && !s.abloese && !abloesungBereit(g, s);
+/** Einmal Bescheid geben, wenn ein Kapitän müde wird, und noch einmal, wenn er erschöpft ist. Wer sich erholt hat, wird wieder gemeldet */
+function muedeMelden(g: Game, s: Ship) {
+  const c = s.captain, n = c.tired >= ERSCHOEPFT ? ERSCHOEPFT : c.tired >= MUEDE ? MUEDE : 0; if (c.tired < 50) delete c.gemeldet; if (!n || n <= (c.gemeldet ?? 0) || s.abloese) return; c.gemeldet = n;
+  const rat = abloesungBereit(g, s) ? 'In Friedrichshafen steht Ablösung bereit.' : freieReserve(g).length ? 'In der Flotte kannst du die Ablösung wählen.' : 'Für die Ablösung fehlt ein Kapitän in der Reserve.';
+  G.note(g, `${c.name} auf ${s.design.name} ist ${n === ERSCHOEPFT ? 'erschöpft, das Risiko für Zwischenfälle steigt' : 'müde'}. ${rat}`, 'schlecht', s.id);
+}
 /** Ein müder Kapitän macht Fehler */
 export const tiredFactor = (c: Captain) => 1 + Math.max(0, c.tired - 60) / 80;
-export function relieve(g: Game, s: Ship) { if (s.at !== HOME || s.captain.tired < 65 || s.charter != null || s.abloese) return; const c = freieReserve(g).filter(c => c.tired < 25).sort((a, b) => b.skill - a.skill)[0]; if (c) { const o = s.captain; swapCaptain(g, s, c.name); G.note(g, `${c.name} löst ${o.name} auf ${s.design.name} ab.`); } }
+export function relieve(g: Game, s: Ship) { if (s.at !== HOME || s.captain.tired < MUEDE || s.charter != null || s.abloese) return; const c = ausgeruht(g)[0]; if (c) { const o = s.captain; swapCaptain(g, s, c.name); G.note(g, `${c.name} löst ${o.name} auf ${s.design.name} ab.`); } }
 
 // ---------- Ausstattung und Werte eines Schiffs ----------
 export const mod = (s: { design: { mods?: string[] } }, id: string) => !!s.design.mods?.includes(id);
