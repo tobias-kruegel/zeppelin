@@ -7,6 +7,7 @@ import { specs } from '../src/sim/design';
 import { refitTechs, retrofits } from '../src/sim/refit';
 import { FACTS } from '../src/ui/facts';
 import { BRINGT, nutzenVon } from '../src/ui/nutzen';
+import { KNOTEN, lageFehlt } from '../src/ui/baumlage';
 const mit = (n: number) => { const g = G.newGame(3); g.x.xp = xpFuer(n); return g; };
 const schiff = (g: G.Game) => { g.cash = 5e6; G.orderShip(g, 1, G.starterDesign(g)); while (!g.ships.length) { G.tick(g); g.x.event = null; } const s = g.ships[0]; g.ports.mue = { level: 1, next: 0, ready: 0 }; return s; };
 describe('Fähigkeitenbaum', () => {
@@ -48,4 +49,10 @@ describe('Nutzen im Technikbaum', () => {
     for (const t of TECHS) if (!t.eff) expect(BRINGT[t.id], t.id).toBeTruthy(); for (const id of Object.keys(BRINGT)) expect(tech(id), id).toBeTruthy();
   });
   it('was im Schiff steckt, nennt den Umbau, alles andere nicht', () => { expect(nutzenVon('v_naht').wann).toMatch(/Umbau/); expect(nutzenVon('blaugas').wann).toMatch(/Umbau/); for (const id of ['dreieck', 'kiel', 'schweiss', 'v_loch', 'v_spanten', 'm_feder']) expect(nutzenVon(id).wann, id).toMatch(/ilt nur für neue Schiffe/); expect(nutzenVon('v_wachplan').wann).toBe(''); expect(nutzenVon('v_wachplan').text).toMatch(/ermüden/); expect(nutzenVon('lack').wann).toMatch(/^Luftwiderstand:/); });
+});
+describe('Lage im Technikbaum', () => {
+  it('jede Technik hat ein eigenes Feld, Vorarbeiten im selben Ast stehen links davon', () => {
+    expect(lageFehlt()).toEqual([]); const voll = KNOTEN.filter(k => k.art !== 'fein').map(k => `${k.branch} ${k.spalte} ${k.reihe}`); expect(new Set(voll).size).toBe(voll.length);
+    const k = new Map(KNOTEN.map(k => [k.id, k])); for (const t of TECHS) for (const r of t.req) if (tech(r).branch === t.branch) expect(k.get(r)!.spalte, `${r} vor ${t.id}`).toBeLessThan(k.get(t.id)!.spalte);
+  });
 });

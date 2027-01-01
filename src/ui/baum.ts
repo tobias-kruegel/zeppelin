@@ -1,4 +1,4 @@
-// Technik als Fähigkeitenbaum: sieben Äste um eine Mitte, verschiebbar und stufenlos zu vergrößern
+// Technikbaum: sieben Zeilen, eine je Ast, von links nach rechts. Verschiebbar und stufenlos zu vergrößern.
 import { TECHS, tech, type Branch } from '../sim/data';
 import { EFF, MASTERS, MEISTER_PREIS, MEISTER_STUFEN, MEISTER_TECHNIK, SKILLS, STUFEN, stufeVon, wirkung, xpFuer, type Eff, type Master, type Skill } from '../sim/baum';
 import * as G from '../sim/game';
@@ -6,64 +6,56 @@ import type { Game } from '../sim/game';
 import { FACTS } from './facts';
 import { nutzenVon } from './nutzen';
 import { abbruchKnopf } from './abbruch';
-import { kostenKurz } from './ingenieure';
+import { kostenKurz, restKosten } from './ingenieure';
 import { tageskosten } from '../sim/ingenieure';
 import { img } from './bilder';
 import { de, mark } from './fmt';
 import { breite, hoehe, teil } from './teile';
-/** Reihenfolge rund um die Mitte: Äste mit gemeinsamen Vorarbeiten liegen nebeneinander */
-export const AESTE: { id: Branch; farbe: string; ziel: string }[] = [
-  { id: 'Gerippe', farbe: '#4da6ff', ziel: 'Leichter und fester bauen' }, { id: 'Reise', farbe: '#ff70b0', ziel: 'Gäste, Post und Fracht' }, { id: 'Betrieb', farbe: '#ffd43b', ziel: 'Pünktlich und sicher ans Ziel' }, { id: 'Gas', farbe: '#2fd8cc', ziel: 'Auftrieb ohne Gefahr' },
-  { id: 'Hallen', farbe: '#8fdc4c', ziel: 'Größer, schneller, billiger bauen' }, { id: 'Antrieb', farbe: '#ff6a3d', ziel: 'Mehr Kraft, weniger Verbrauch' }, { id: 'Form', farbe: '#b083ff', ziel: 'Schnell und ruhig durch die Luft' },
-];
-/** Lage im Ast: Abstand von der Mitte (Ringe) und Versatz zur Seite */
-const LAGE: Record<string, [number, number]> = {
-  draht: [-.62, .55], dreieck: [0, 0], niet: [1.05, -.95], dural: [1.1, 0], kiel: [1.05, .95], ringe: [2.2, .25], last: [2.15, 1.35], schweiss: [3.2, -.45], leicht: [3.2, .75], v_loch: [.4, -.72], v_nietprobe: [1.95, -1.3], v_zuschnitt: [1.9, -.5], v_spanten: [1.62, 1.72], m_feder: [4.35, -.65], m_fels: [4.35, .65],
-  leinen: [-.62, -.55], gondeln: [0, 0], lack: [1.05, -.95], strom: [1.1, 0], leitwerk: [1.05, .95], windkanal: [2.2, -.25], ruder: [2.15, 1.25], heck: [3.2, -.25], v_huelle: [.4, .72], v_naht: [1.85, -1.35], v_flossen: [1.62, 1.72], v_modell: [2.75, .5], m_band: [4.35, -.65], m_ruhe: [4.35, .65],
-  kuehler: [-.62, -.45], telegraf: [.35, -1], m85: [0, 0], schraube: [1.05, -.95], m145: [1.05, .2], m240: [2.1, .1], umkehr: [2, 1.25], m550: [3.1, -.5], blaugas: [3.1, .75], verstell: [4.05, -1.45], diesel: [4.15, -.2], turbine: [5.15, -.75], lader: [5.15, .5], v_vergaser: [.5, .72], v_lager: [1.5, .95], v_tausch: [2.75, -1.4], v_vorrat: [3.75, 1.4], m_spar: [6.3, -.65], m_fern: [6.3, .65],
-  haeutchen: [-.7, -.35], ballast: [-.7, .4], ventil: [.15, -.5], haut: [.15, .5], schott: [1.5, -.98], helium: [1.55, .12], reinigung: [1.35, 1.15], wasser: [2.45, -.1], gelatine: [2.4, 1.1], rueck: [3.4, -.1], v_wache: [.62, -1.08], v_doppelnaht: [.68, 0], v_trocken: [1.95, 1.85], v_fuehrung: [2.2, -.85], m_sicher: [4.5, -.65], m_baron: [4.5, .65],
-  hoehe: [-.75, 0], seil: [.75, .85], schein: [-.5, -.7], funk: [.15, -.5], mast: [.15, .5], wetter: [1.35, -1.3], nacht: [1.5, -.25], kreisel: [1.35, .75], wartung: [1.3, 1.7], peilung: [2.4, -.1], weltwetter: [3.35, -.95], selbst: [3.35, .75], radar: [4.35, -.95], v_funkschule: [.62, -1.1], v_halte: [.68, .1], v_wachplan: [1.9, .3], v_karten: [2.05, -1.65], m_uhrwerk: [5.4, -.65], m_ruhm: [5.4, .65],
-  karten: [-.7, 0], korb: [-.05, -1.15], post: [.15, -.5], salon: [.15, .5], fracht: [1.35, -1.1], kabine: [1.5, 0], buchung: [1.3, 1], kuehl: [2.4, -1.5], decks: [2.4, .3], kran: [3.35, -.95], klima: [3.35, .6], v_sortierung: [.72, -.95], v_speisekarte: [.8, .12], v_stauer: [2.05, -.7], v_prospekt: [2.05, 1.05], m_hotel: [4.5, .65], m_fracht: [4.5, -.65],
-  sack: [-.75, -.05], stahl: [0, 0], dreh: [1.05, -.95], gross: [1.1, 0], laufkran: [1.05, .95], riesig: [2.15, -.15], sektion: [3.15, .4], v_vorarbeiter: [.5, .72], v_vorfeld: [1.85, -1.3], v_norm: [1.75, .5], v_lehre: [1.85, 1.5], m_werft: [4.3, -.65], m_hafen: [4.3, .65],
-};
-const R0 = 370, DR = 182, DV = 176, SX = 1.42;
-const winkel = (b: Branch) => (-90 + AESTE.findIndex(a => a.id === b) * 360 / 7) * Math.PI / 180;
-const punkt = (b: Branch, u: number, v: number): [number, number] => { const a = winkel(b), r = R0 + u * DR, c = Math.cos(a), s = Math.sin(a); return [Math.round((c * r - s * v * DV) * SX), Math.round(s * r + c * v * DV)]; };
-export interface Knoten { id: string; art: 'technik' | 'fein' | 'meister'; branch: Branch; x: number; y: number; r: number }
-export const KNOTEN: Knoten[] = [...TECHS.map(t => ({ id: t.id, art: 'technik' as const, branch: t.branch, r: 50 })), ...SKILLS.map(s => ({ id: s.id, art: 'fein' as const, branch: s.branch, r: 34 })), ...MASTERS.map(m => ({ id: m.id, art: 'meister' as const, branch: m.branch, r: 60 }))].map(k => { const [u, v] = LAGE[k.id] ?? [0, 0], [x, y] = punkt(k.branch, u, v); return { ...k, x, y }; });
+import { AESTE, KNOTEN, SPALTEN, type Knoten } from './baumlage';
+export { AESTE };
+const LUECKE = 14, LINKS = 86, RECHTS = 8, OBEN = 5, ZWISCHEN = 7, MIN_B = 1060, MIN_H = 490;
 const kn = new Map(KNOTEN.map(k => [k.id, k]));
-export const lageFehlt = () => KNOTEN.filter(k => !LAGE[k.id]).map(k => k.id);
-const RAND = { x0: Math.min(...KNOTEN.map(k => k.x)) - 380, x1: Math.max(...KNOTEN.map(k => k.x)) + 380, y0: Math.min(...KNOTEN.map(k => k.y)) - 330, y1: Math.max(...KNOTEN.map(k => k.y)) + 270 };
+/** Maße des Baums. Er füllt die Fläche genau aus, nur sehr kleine Fenster zeigen einen Ausschnitt. */
+const M = { W: 0, H: 0, w: 0, h: 0, sx: 0, sy: 0, zeile: 0 };
+function messen() {
+  const [W, H] = flaeche(); M.W = Math.max(MIN_B, W); M.H = Math.max(MIN_H, H); M.zeile = (M.H - 2 * OBEN + ZWISCHEN) / AESTE.length; M.sy = (M.zeile - ZWISCHEN) / 2;
+  M.sx = (M.W - LINKS - RECHTS + LUECKE) / SPALTEN; M.w = Math.round(M.sx - LUECKE); M.h = Math.round(Math.min(48, M.sy - 5));
+}
+const zeileY = (b: Branch) => OBEN + AESTE.findIndex(a => a.id === b) * M.zeile;
+/** Linke Kante und Mitte der Höhe eines Felds */
+const ort = (k: Knoten): [number, number] => [Math.round(LINKS + k.spalte * M.sx), Math.round(zeileY(k.branch) + (k.reihe + .5) * M.sy)];
+const mittePunkt = (k: Knoten): [number, number] => { const [x, y] = ort(k); return [x + M.w / 2, y]; };
 
 // ---------- Kamera ----------
 export const kamera = { x: 0, y: 0, z: 0 };
 let gleiten = 0;
-const flaeche = () => { const e = document.querySelector<HTMLElement>('.baum'); return e ? [e.clientWidth, e.clientHeight] : [breite() - (innerWidth <= 1250 ? 312 : 396), hoehe() - 72]; };
-const passend = (w: number, h: number, max: number) => { const [W, H] = flaeche(); return Math.min(max, W / w, H / h); };
-const kleinste = () => passend(RAND.x1 - RAND.x0, RAND.y1 - RAND.y0, 1);
+const flaeche = () => { const e = document.querySelector<HTMLElement>('.baum'); return e?.clientHeight ? [e.clientWidth, e.clientHeight] : [breite() - (innerWidth <= 1250 ? 312 : 376), hoehe() - 36]; };
+const kleinste = () => { const [W, H] = flaeche(); return Math.min(1, W / M.W, H / M.H); };
 const stil = () => `--z:${kamera.z.toFixed(4)};transform:scale(${kamera.z.toFixed(4)}) translate(${-kamera.x.toFixed(1)}px,${-kamera.y.toFixed(1)}px)`;
-const weltKlasse = () => `welt${kamera.z < .4 ? ' fern' : ''}${performance.now() < gleiten ? ' gleit' : ''}`;
+const weltKlasse = () => `welt${performance.now() < gleiten ? ' gleit' : ''}`;
 function zeichne() { const w = document.querySelector<HTMLElement>('.baum .welt'); if (w) { w.style.cssText = stil(); w.className = weltKlasse(); } }
-const grenze = () => { kamera.z = Math.min(1.5, Math.max(kleinste(), kamera.z)); kamera.x = Math.min(RAND.x1, Math.max(RAND.x0, kamera.x)); kamera.y = Math.min(RAND.y1, Math.max(RAND.y0, kamera.y)); };
+const halten = (v: number, sicht: number, ganz: number) => sicht >= ganz ? ganz / 2 : Math.min(ganz - sicht / 2, Math.max(sicht / 2, v));
+const grenze = () => { const [W, H] = flaeche(); kamera.z = Math.min(2.2, Math.max(kleinste(), kamera.z)); kamera.x = halten(kamera.x, W / kamera.z, M.W); kamera.y = halten(kamera.y, H / kamera.z, M.H); };
 /** Fährt zu einem Ast oder zeigt den ganzen Baum */
 export function fliege(ziel: string) {
-  if (!AESTE.some(a => a.id === ziel)) { kamera.z = kleinste(); kamera.x = (RAND.x0 + RAND.x1) / 2; kamera.y = (RAND.y0 + RAND.y1) / 2; } else { const k = KNOTEN.filter(k => k.branch === ziel), x0 = Math.min(...k.map(q => q.x)) - 100, x1 = Math.max(...k.map(q => q.x)) + 100, y0 = Math.min(...k.map(q => q.y)) - 90, y1 = Math.max(...k.map(q => q.y)) + 110; kamera.z = Math.max(.6, passend(x1 - x0, y1 - y0, 1)); kamera.x = (x0 + x1) / 2; kamera.y = (y0 + y1) / 2; }
-  gleiten = performance.now() + 700;
+  messen(); const [W] = flaeche(), i = AESTE.findIndex(a => a.id === ziel); kamera.z = i < 0 ? kleinste() : 1.6; kamera.x = i < 0 ? M.W / 2 : W / 2 / kamera.z; kamera.y = i < 0 ? M.H / 2 : zeileY(AESTE[i].id) + M.sy; grenze(); gleiten = performance.now() + 700;
 }
-export function zeigeKnoten(id: string) { const k = kn.get(id); if (!k) return; kamera.x = k.x; kamera.y = k.y; kamera.z = Math.max(.75, kamera.z); teil.technik = k.branch; gleiten = performance.now() + 700; }
-export function zoom(f: number, px = 0, py = 0) { const z = kamera.z; kamera.z *= f; kamera.z = Math.min(1.5, Math.max(kleinste(), kamera.z)); kamera.x += px * (1 / z - 1 / kamera.z); kamera.y += py * (1 / z - 1 / kamera.z); grenze(); }
+export function zeigeKnoten(id: string) { const k = kn.get(id); if (!k) return; messen(); [kamera.x, kamera.y] = mittePunkt(k); grenze(); teil.technik = k.branch; gleiten = performance.now() + 700; }
+export function zoom(f: number, px = 0, py = 0) { const z = kamera.z; kamera.z = Math.min(2.2, Math.max(kleinste(), z * f)); kamera.x += px * (1 / z - 1 / kamera.z); kamera.y += py * (1 / z - 1 / kamera.z); grenze(); }
 /** Ziehen, Rad und zwei Finger. Hört am festen Behälter der Oberfläche, weil der Baum selbst neu gezeichnet wird. */
-export function baumEingaben(ui: HTMLElement) {
+let neu = () => {};
+export function baumEingaben(ui: HTMLElement, render: () => void) {
+  neu = render;
   const f = new Map<number, [number, number]>(); let weg = 0, zog = false;
   const drin = (e: Event) => (e.target as Element).closest?.<HTMLElement>('.baum'), mitte = (b: HTMLElement, x: number, y: number): [number, number] => { const r = b.getBoundingClientRect(); return [x - r.x - r.width / 2, y - r.y - r.height / 2]; };
-  ui.addEventListener('pointerdown', e => { const b = drin(e); if (!b || (e.target as Element).closest('.lupe') || (e.pointerType === 'mouse' && e.button)) return; f.set(e.pointerId, [e.clientX, e.clientY]); if (f.size === 1) { weg = 0; zog = false; } gleiten = 0; });
+  ui.addEventListener('pointerdown', e => { const b = drin(e); if (!b || (e.pointerType === 'mouse' && e.button)) return; f.set(e.pointerId, [e.clientX, e.clientY]); if (f.size === 1) { weg = 0; zog = false; } gleiten = 0; });
   addEventListener('pointermove', e => { const a = f.get(e.pointerId); if (!a) return; const b = document.querySelector<HTMLElement>('.baum'); if (!b) { f.clear(); return; } const dx = e.clientX - a[0], dy = e.clientY - a[1]; weg += Math.hypot(dx, dy); if (weg < 6) return; zog = true; b.classList.add('zieht');
     const alt = [...f.values()]; f.set(e.pointerId, [e.clientX, e.clientY]); const neu = [...f.values()]; if (neu.length > 1) { const d = (q: [number, number][]) => Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]); zoom(d(neu) / Math.max(1, d(alt)), ...mitte(b, (neu[0][0] + neu[1][0]) / 2, (neu[0][1] + neu[1][1]) / 2)); } kamera.x -= dx / kamera.z / neu.length; kamera.y -= dy / kamera.z / neu.length; grenze(); zeichne(); });
   const los = (e: PointerEvent) => { f.delete(e.pointerId); if (!f.size) document.querySelector('.baum')?.classList.remove('zieht'); }; addEventListener('pointerup', los); addEventListener('pointercancel', los);
   ui.addEventListener('click', e => { if (zog && drin(e)) { zog = false; e.stopPropagation(); e.preventDefault(); } }, true);
   ui.addEventListener('wheel', e => { const b = drin(e); if (!b) return; e.preventDefault(); gleiten = 0; zoom(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), ...mitte(b, e.clientX, e.clientY)); zeichne(); }, { passive: false });
   // Mit der Tastatur erreichte Knoten rücken ins Bild
-  ui.addEventListener('focusin', e => { const b = drin(e), n = (e.target as HTMLElement).dataset.id; if (!b) return; b.scrollTo(0, 0); const k = n && (e.target as Element).matches('.knoten:focus-visible') && kn.get(n); if (k) { const r = b.getBoundingClientRect(), q = (e.target as Element).getBoundingClientRect(); if (q.left < r.left || q.right > r.right || q.top < r.top || q.bottom > r.bottom) { kamera.x = k.x; kamera.y = k.y; zeichne(); } } });
+  ui.addEventListener('focusin', e => { const b = drin(e), n = (e.target as HTMLElement).dataset.id; if (!b) return; b.scrollTo(0, 0); const k = n && (e.target as Element).matches('.knoten:focus-visible') && kn.get(n); if (k) { const r = b.getBoundingClientRect(), q = (e.target as Element).getBoundingClientRect(); if (q.left < r.left || q.right > r.right || q.top < r.top || q.bottom > r.bottom) { [kamera.x, kamera.y] = mittePunkt(k); grenze(); zeichne(); } } });
 }
 
 // ---------- Zeichnen ----------
@@ -73,6 +65,7 @@ const ZEICHEN: Record<string, string> = {
   uhr: '<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l4 2"/>', muetze: '<path d="M4 11c0-6 16-6 16 0l-2 4H6zM6 15c3 3 9 3 12 0M12 7v3"/>', warnung: '<path d="M12 4l9 16H3zM12 10v5M12 17.500v.5"/>', leute: '<path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-8 12-8 12 0M16 11a2.500 2.500 0 1 0 0-5M16 14c4 0 6 2 6 6"/>', halle: '<path d="M3 20V11c5-8 13-8 18 0v9M3 20h18M9 20v-6h6v6"/>', zirkel: '<path d="M12 4l6 16M12 4L6 20M8 14c3 2 5 2 8 0M12 4a1 1 0 1 0 0-.010"/>', stern: '<path d="M12 3l3 6 6 1-4.500 4 1 7-5.500-3-5.500 3 1-7L3 10l6-1z"/>',
 };
 const BILD: Record<Eff, string> = { gerippe: 'feder', widerstand: 'wind', schraube: 'kraft', auftrieb: 'ballon', festigkeit: 'schild', reichweite: 'weg', zelle: 'feder', preis: 'geld', bau: 'hammer', verschleiss: 'schild', schaden: 'schild', sturm: 'blitz', brand: 'flamme', verbrauch: 'tropfen', fahrgeld: 'geld', postgeld: 'brief', fracht: 'kiste', abfertigung: 'uhr', heimat: 'uhr', ermuedung: 'muetze', lernen: 'muetze', zwischenfall: 'warnung', tempo: 'wind', gas: 'ballon', helium: 'ballon', nachfrage: 'leute', unterhalt: 'hammer', hallen: 'halle', hafen: 'halle', ueberholung: 'hammer', forschung: 'zirkel', ruhm: 'stern', vertrauen: 'stern', flugzeug: 'leute' };
+const FEINZEICHEN = `<svg viewBox="0 0 24 24">${ZEICHEN.feder}</svg>`;
 const zeichen = (s: Skill) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ZEICHEN[BILD[Object.keys(s.eff)[0] as Eff]]}</svg>`;
 export const techBild = (id: string) => img(({ helium: 'ware_helium', mast: 'hafen_2' } as Record<string, string>)[id] ?? 'tech_' + id, '');
 type Lage = 'own' | 'now' | 'open' | 'shut' | 'zu';
@@ -81,19 +74,37 @@ function lage(g: Game, k: Knoten): Lage {
   if (k.art === 'technik') return G.has(g, k.id) ? 'own' : g.research?.id === k.id ? 'now' : G.techOpen(g, k.id) ? 'open' : 'shut'; if (k.art === 'fein') return G.rang(g, k.id) ? 'own' : G.has(g, SKILLS.find(s => s.id === k.id)!.at) ? 'open' : 'shut';
   if (G.rang(g, k.id)) return 'own'; if (MASTERS.some(m => m.branch === k.branch && m.id !== k.id && G.rang(g, m.id))) return 'zu'; const f = G.meisterStand(g, k.branch); return f.technik >= MEISTER_TECHNIK && f.stufen >= MEISTER_STUFEN ? 'open' : 'shut';
 }
-const strich = (a: [number, number], b: [number, number], k: string, f: string) => { const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, l = Math.hypot(mx, my) || 1, w = k.includes('quer') ? -.22 * Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; return `<path class="${k}" style="--f:${f}" d="M${a[0]} ${a[1]}Q${Math.round(mx + mx / l * w)} ${Math.round(my + my / l * w)} ${b[0]} ${b[1]}"/>`; };
-function linien(g: Game, wahl: string) {
-  const own = (id: string) => G.has(g, id) || !!G.rang(g, id), P = (id: string): [number, number] => { const k = kn.get(id)!; return [k.x, k.y]; }; let u = '', o = '';
-  const zug = (von: string | null, nach: string, b: Branch, offen: boolean, quer = false) => { const an = (!von || own(von)) && own(nach), w = wahl === nach || (von && wahl === von); const s = strich(von ? P(von) : [0, 0], P(nach), `${quer ? 'quer ' : ''}${an ? 'an' : offen ? 'offen' : 'aus'}${w ? ' wahl' : ''}`, farbe(b)); if (an || w) o += s; else u += s; };
-  for (const t of TECHS) { const innen = t.req.filter(r => tech(r).branch === t.branch); if (!innen.length) zug(null, t.id, t.branch, true); for (const r of t.req) zug(r, t.id, t.branch, own(r), !innen.includes(r)); }
-  for (const s of SKILLS) zug(s.at, s.id, s.branch, own(s.at)); for (const a of AESTE) { const ende = TECHS.filter(t => t.branch === a.id && !TECHS.some(x => x.branch === a.id && x.req.includes(t.id))).sort((p, q) => Math.hypot(...P(q.id)) - Math.hypot(...P(p.id))).slice(0, 2); for (const m of MASTERS.filter(m => m.branch === a.id)) for (const e of ende) zug(e.id, m.id, a.id, false); }
-  return u + o;
+/** Alles, was vor einer Technik kommen muss */
+function vorher(id: string, s = new Set<string>()) { const t = TECHS.find(t => t.id === id); for (const r of t?.req ?? []) if (!s.has(r)) { s.add(r); vorher(r, s); } return s; }
+/** Rechtwinklig mit runden Ecken. Führt der Weg an Feldern vorbei, läuft er zwischen den beiden Reihen. */
+function weg(a: Knoten, b: Knoten) {
+  const [x0, y0] = ort(a), [x1, y1] = ort(b), v = a.reihe ? 1.5 : -1.5, xa = x0 + M.w, xm = xa + LUECKE / 2 + v, xn = x1 - LUECKE / 2 + v, yk = zeileY(a.branch) + M.sy + v;
+  const P: [number, number][] = b.spalte - a.spalte > 1 ? [[xa, y0], [xm, y0], [xm, yk], [xn, yk], [xn, y1], [x1, y1]] : y0 === y1 ? [[xa, y0], [x1, y1]] : [[xa, y0], [xm, y0], [xm, y1], [x1, y1]];
+  let d = `M${xa} ${y0}`; for (let i = 1; i < P.length - 1; i++) { const [p, q, n] = [P[i - 1], P[i], P[i + 1]], r = Math.min(5, Math.hypot(q[0] - p[0], q[1] - p[1]) / 2, Math.hypot(n[0] - q[0], n[1] - q[1]) / 2), e = (o: number[]) => `${(q[0] + Math.sign(o[0] - q[0]) * r).toFixed(1)} ${(q[1] + Math.sign(o[1] - q[1]) * r).toFixed(1)}`; d += `L${e(p)}Q${q[0]} ${q[1]} ${e(n)}`; }
+  return d + `L${x1} ${y1}`;
 }
-const pillen = (n: number, max = STUFEN) => `<i class="pillen">${Array.from({ length: max }, (_, i) => `<b class="${i < n ? 'an' : ''}"></b>`).join('')}</i>`;
-function knoten(g: Game, k: Knoten, wahl: string) {
-  const l = lage(g, k), s = k.art === 'fein' ? SKILLS.find(x => x.id === k.id)! : null, m = k.art === 'meister' ? MASTERS.find(x => x.id === k.id)! : null, n = s ?? m ?? tech(k.id), r = G.rang(g, k.id), geht = k.art !== 'technik' && !G.skillProblem(g, k.id), now = l === 'now' ? g.research!.pts / G.techCost(g, k.id) : 0;
+/** Verbindungen zu anderen Ästen erscheinen nur zur gewählten Technik, sonst kreuzen sie das ganze Bild */
+function bogen(a: Knoten, b: Knoten) { const [x0, y0] = mittePunkt(a), [x1, y1] = mittePunkt(b), s = y1 > y0 ? 1 : -1, ya = y0 + s * M.h / 2, yb = y1 - s * M.h / 2, m = (ya + yb) / 2; return `M${x0} ${ya}C${x0} ${m} ${x1} ${m} ${x1} ${yb}`; }
+function linien(g: Game, wahl: string) {
+  const vor = vorher(wahl), an = (id: string) => id === wahl || vor.has(id); let u = '', o = '', q = '';
+  for (const t of TECHS) for (const r of t.req) {
+    const a = kn.get(r)!, b = kn.get(t.id)!, w = an(t.id) && an(r), folgt = r === wahl, k = w ? 'wahl' : folgt ? 'folgt' : G.has(g, r) ? G.has(g, t.id) ? 'an' : 'offen' : 'aus', p = (k2: string, d: string) => `<path class="${k2}" style="--f:${farbe(a.branch)}" d="${d}"/>`;
+    if (a.branch !== b.branch) { if (w || folgt) q += p('quer ' + k, bogen(a, b)); } else if (w || folgt) o += p(k, weg(a, b)); else if (k === 'an') o = p(k, weg(a, b)) + o; else u += p(k, weg(a, b));
+  }
+  return q + u + o;
+}
+const HAKEN = '<svg viewBox="0 0 20 20"><path d="M4 10.500l4 4L16 5.500"/></svg>', SCHLOSS = '<svg viewBox="0 0 20 20"><path d="M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0v3"/></svg>';
+/** Trennstellen und kurze Namen für die schmalen Felder. Der volle Name steht rechts und im Hinweis. */
+const KURZ: Record<string, string> = {
+  kiel: 'Innerer Laufgang', m145: 'Sechszylinder 145 PS', turbine: 'Turbine 2.000 PS', diesel: 'Diesel 1.200 PS', verstell: 'Verstell-propeller', lader: 'Abgas-turbolader', haeutchen: 'Goldschläger-haut', rueck: 'Heliumrück-gewinnung', wasser: 'Wasser aus Abgas', dreieck: 'Dreiecks-träger', last: 'Belastungs-probe', telegraf: 'Maschinen-telegraf', kuehler: 'Bienenwaben-kühler', ventil: 'Überdruck-ventile', gelatine: 'Kunststoff-zellen', schein: 'Bugschein-werfer', weltwetter: 'Weltwetter-netz', karten: 'Bordpost-karten', salon: 'Fahrgast-salon', strom: 'Stromlinien-rumpf', kreisel: 'Kreisel-kompass', leitwerk: 'Kreuz-leitwerk', lack: 'Aluminium-lack', umkehr: 'Umkehr-getriebe', reinigung: 'Gas-reinigung', wartung: 'Wartungs-plan', kabine: 'Schlaf-kabinen', m_hafen: 'Welt-flughafen', m_fern: 'Ohne Zwischenstopp',
+};
+const kurzName = (id: string, n: string) => (KURZ[id] ?? n).replace(/-(?=[a-zäöü])/g, '&shy;').replace(/ PS$/, '&nbsp;PS');
+function knoten(g: Game, k: Knoten, wahl: string, vor: Set<string>) {
+  const l = lage(g, k), s = k.art === 'fein' ? SKILLS.find(x => x.id === k.id)! : null, m = k.art === 'meister' ? MASTERS.find(x => x.id === k.id)! : null, n = s ?? m ?? tech(k.id), r = G.rang(g, k.id), geht = k.art !== 'technik' && !G.skillProblem(g, k.id), now = l === 'now' ? g.research!.pts / G.techCost(g, k.id) : 0, [x, y] = ort(k);
   const sagt = k.art === 'fein' ? `Stufe ${r} von ${STUFEN}` : { own: 'Beherrscht', now: 'In Arbeit', open: 'Möglich', shut: 'Gesperrt', zu: 'Nicht mehr wählbar' }[l];
-  return `<button class="tech knoten ${k.art} ${l}${geht ? ' geht' : ''}${r === STUFEN ? ' voll' : ''}" data-key="k${k.id}" data-act="tech" data-id="${k.id}" aria-pressed="${wahl === k.id}" aria-label="${n.name}, ${sagt}" title="${n.name}: ${s ? wirkung(s.eff, Math.min(STUFEN, r + 1)).join(', ') : m ? wirkung(m.eff).join(', ') : tech(k.id).text}" style="--f:${farbe(k.branch)};left:${k.x}px;top:${k.y}px;--r:${k.r}px${now ? `;--p:${(now * 360).toFixed(0)}deg` : ''}"><span class="rund">${s ? zeichen(s) : m ? img(m.bild, '') : techBild(k.id)}</span>${k.art === 'technik' && l === 'own' ? '<span class="haken"><svg viewBox="0 0 20 20"><path d="M4 10.500l4 4L16 5.500"/></svg></span>' : ''}${l === 'shut' || l === 'zu' ? '<span class="haken schloss"><svg viewBox="0 0 20 20"><path d="M5 9h10v8H5zM7 9V6a3 3 0 0 1 6 0v3"/></svg></span>' : ''}${s ? pillen(r) : ''}<span class="name">${n.name.replace(/ PS$/, '&nbsp;PS')}</span></button>`;
+  const kopf = `data-key="k${k.id}" data-act="tech" data-id="${k.id}" aria-pressed="${wahl === k.id}" aria-label="${n.name}, ${sagt}" title="${n.name}, ${sagt}: ${s ? wirkung(s.eff, Math.min(STUFEN, r + 1)).join(', ') : m ? wirkung(m.eff).join(', ') : tech(k.id).text}"`, klasse = `tech knoten ${k.art} ${l}${geht ? ' geht' : ''}${r === STUFEN ? ' voll' : ''}${vor.has(k.id) ? ' vor' : ''}`;
+  if (s) return `<button class="${klasse}" ${kopf} style="--f:${farbe(k.branch)};--p:${r * 120}deg;left:${x + M.w - 10}px;top:${Math.round(y - M.h / 2 - 6)}px"><span class="rund">${zeichen(s)}</span></button>`;
+  return `<button class="${klasse}" ${kopf} style="--f:${farbe(k.branch)};left:${x}px;top:${Math.round(y - M.h / 2)}px;width:${M.w}px;height:${M.h}px"><span class="foto">${m ? img(m.bild, '') : techBild(k.id)}</span><span class="zustand">${l === 'own' ? HAKEN : l === 'shut' || l === 'zu' ? SCHLOSS : ''}</span><span class="name">${kurzName(k.id, n.name)}</span>${l === 'now' ? `<span class="lauf" style="width:${(now * 100).toFixed(1)}%"></span>` : ''}</button>`;
 }
 const kette = (g: Game, l: string, ids: string[]) => ids.length ? `<div class="kette"><span>${l}</span>${ids.map(r => { const da = G.has(g, r) || !!G.rang(g, r); return `<button class="small ${da ? 'da' : ''}" data-act="tech-zeigen" data-id="${r}">${da ? '✓ ' : ''}${kn.get(r)?.art === 'technik' ? tech(r).name : SKILLS.find(s => s.id === r)!.name}</button>`; }).join('')}</div>` : '';
 const liste = (a: string[]) => `<ul class="wirkt">${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
@@ -110,13 +121,20 @@ function seiteMeister(g: Game, m: Master) {
   const p = G.skillProblem(g, m.id), f = G.meisterStand(g, m.branch), o = MASTERS.find(x => x.branch === m.branch && x.id !== m.id)!, hat = !!G.rang(g, m.id), z = (n: number, max: number) => `<dd class="${n >= max ? 'good' : ''}">${Math.min(n, max)} von ${max}</dd>`;
   return `<div class="gross" data-key="g${m.id}">${img(m.bild, '')}</div><h2>Meisterschaft: ${m.name}</h2><p class="soft">${m.text}</p>${liste(wirkung(m.eff))}${nutzenHtml(m.id)}<dl class="kv"><dt>Techniken im Ast ${m.branch}</dt>${z(f.technik, MEISTER_TECHNIK)}<dt>Verfeinerungsstufen</dt>${z(f.stufen, MEISTER_STUFEN)}</dl>${hat ? '' : `<p class="sm soft">Nur eine von zwei: Die andere ist <button class="link" data-act="tech-zeigen" data-id="${o.id}">${o.name}</button>.</p>`}<button class="main" data-act="lernen" data-id="${m.id}" ${p ? 'disabled' : ''}>${hat ? 'Gemeistert' : p ?? `Meisterschaft wählen, ${MEISTER_PREIS} Patente`}</button>`;
 }
-const zaehl = (g: Game, b: Branch) => `${TECHS.filter(t => t.branch === b && G.has(g, t.id)).length} von ${TECHS.filter(t => t.branch === b).length}`;
+const zaehl = (g: Game, b: Branch) => { const a = TECHS.filter(t => t.branch === b); return [a.filter(t => G.has(g, t.id)).length, a.length]; };
+/** Was das Zeichenbüro gerade tut, was es kostet und wie viele Patente frei sind. Steht rechts über der Beschreibung. */
+function laufend(g: Game, bar: (v: number, c?: string) => string) {
+  const now = g.research, st = stufeVon(g.x.xp), a = xpFuer(st), b = xpFuer(st + 1), frei = G.patente(g), rest = restKosten(g), tage = now ? de(Math.max(0, G.techCost(g, now.id) - now.pts) / Math.max(1, G.tempo(g, now.id))) : '';
+  return `<section class="card techlauf" data-key="techlauf" aria-label="Laufende Entwicklung">${now ? `<button class="laufend card" data-act="tech-zeigen" data-id="${now.id}" title="${tech(now.id).name} im Baum zeigen">${techBild(now.id)}<span><small>In Entwicklung</small><b>${tech(now.id).name}</b><small>Noch ${tage} Tage${rest === null ? '' : `, ${mark(rest)}`}</small></span></button>${bar(now.pts / G.techCost(g, now.id), 'r')}` : '<p class="leer"><b>Das Zeichenbüro hat nichts zu tun.</b><small>Wähle ein helles Feld und lass es erforschen.</small></p>'}
+<div class="stufe" title="Erfahrung bringen Fahrten, neue Schiffe, Aufträge, Ziele, Forschung und bestandene Zwischenfälle. Jede Stufe gibt ein Patent. Bis zur nächsten fehlen ${de(b - g.x.xp)}."><b>Stufe ${st}</b><span class="xp">${bar((g.x.xp - a) / (b - a), 'a')}</span><b class="patent ${frei ? 'da' : ''}">${frei} ${frei === 1 ? 'Patent' : 'Patente'}</b></div><div class="row sb">${kostenKurz(g, true)}${Object.keys(g.x.skills).length ? '<button class="small" data-act="umlernen" title="Alle vergebenen Patente zurückholen">Neu verteilen</button>' : ''}</div></section>`;
+}
 export function baum(g: Game, wahl: string, bar: (v: number, c?: string) => string) {
-  if (!kamera.z) { kamera.z = 1; fliege(teil.technik ?? 'alle'); gleiten = 0; } if (kamera.z < kleinste()) kamera.z = kleinste(); if (!kn.has(wahl)) wahl = 'dreieck';
-  const s = SKILLS.find(x => x.id === wahl), m = MASTERS.find(x => x.id === wahl), now = g.research, st = stufeVon(g.x.xp), a = xpFuer(st), b = xpFuer(st + 1), frei = G.patente(g), schmal = innerWidth <= 1250, vergeben = Object.keys(g.x.skills).length > 0;
-  const forschung = now ? `<span><b>${tech(now.id).name}</b>, noch ${de(Math.max(0, G.techCost(g, now.id) - now.pts) / Math.max(1, G.tempo(g, now.id)))} Tage</span>${bar(now.pts / G.techCost(g, now.id), 'r')}` : `<span><b>Das Zeichenbüro hat nichts zu tun.</b>${schmal ? '' : ' Wähle einen leuchtenden Knoten.'}</span>`;
-  return `<div class="card techtop"><div class="row sb"><span class="lauf">${forschung}</span>${kostenKurz(g, schmal)}<span class="stufe" title="Erfahrung bringen Fahrten, neue Schiffe, Aufträge, Ziele, Forschung und bestandene Zwischenfälle. Jede Stufe gibt ein Patent."><b>Stufe ${st}</b><span class="xp">${bar((g.x.xp - a) / (b - a), 'a')}${schmal ? '' : `<small>${de(g.x.xp - a)} von ${de(b - a)} Erfahrung</small>`}</span><b class="patent ${frei ? 'da' : ''}">${frei} ${frei === 1 ? 'Patent' : 'Patente'}</b>${vergeben ? `<button class="small" data-act="umlernen" title="Alle vergebenen Patente zurückholen">${schmal ? 'Neu' : 'Neu verteilen'}</button>` : ''}</span></div></div>
-<div class="techcols"><div class="baum" data-key="baum" role="group" aria-label="Fähigkeitenbaum"><div class="${weltKlasse()}" style="${stil()}"><svg class="netz" viewBox="-3000 -3000 6000 6000" aria-hidden="true"><g class="ringe">${[0, 1, 2, 3, 4, 5, 6].map(i => `<ellipse rx="${(R0 + i * DR) * SX}" ry="${R0 + i * DR}"/>`).join('')}</g>${linien(g, wahl)}</svg>${AESTE.map(x => { const r = Math.max(...KNOTEN.filter(k => k.branch === x.id).map(k => (LAGE[k.id] ?? [0])[0])), [px, py] = punkt(x.id, r + .7 + .4 * Math.abs(Math.sin(winkel(x.id))), 0); return `<button class="ast" data-key="a${x.id}" data-act="teil" data-id="technik:${x.id}" title="${x.id} heranholen" style="--f:${x.farbe};left:${px}px;top:${py}px"><b>${x.id}</b><i>${zaehl(g, x.id)}</i><span>${x.ziel}</span></button>`; }).join('')}<div class="mitte" style="left:0;top:0"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M6 30c9-13 43-13 52 0-9 13-43 13-52 0zM6 30h52M50 23l9-7v28l-9-7M24 42v5h15v-5"/></svg><b>Stufe ${st}</b></div>${KNOTEN.map(k => knoten(g, k, wahl)).join('')}</div>
-<div class="lupe"><button class="small" data-act="teil" data-id="technik:alle" aria-label="Ganzen Baum zeigen" title="Ganzen Baum zeigen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="small" data-act="lupe" data-id="1.35" aria-label="Näher heran" title="Näher heran">+</button><button class="small" data-act="lupe" data-id="0.74" aria-label="Weiter weg" title="Weiter weg">−</button></div><div class="zeichenerkl"><span class="own">Beherrscht</span><span class="open">Möglich</span><span class="shut">Gesperrt</span></div></div><aside class="part" aria-live="polite">${s ? seiteFein(g, s) : m ? seiteMeister(g, m) : seiteTechnik(g, wahl)}</aside></div>`;
+  messen(); if (!kn.has(wahl)) wahl = 'dreieck'; if (!kamera.z) { fliege(teil.technik ?? 'alle'); if (kamera.z < 1) { kamera.z = 1; kamera.x = kamera.y = 0; } gleiten = 0; } grenze();
+  // Erst nach dem Zeichnen steht die wahre Größe fest. Weicht sie ab, ordnet sich der Baum einmal neu.
+  const W0 = M.W, H0 = M.H; requestAnimationFrame(() => { if (!document.querySelector('.baum')) return; messen(); if (Math.abs(M.W - W0) > 1 || Math.abs(M.H - H0) > 1) neu(); });
+  const s = SKILLS.find(x => x.id === wahl), m = MASTERS.find(x => x.id === wahl), vor = vorher(wahl), box = `viewBox="0 0 ${M.W} ${M.H}" style="width:${M.W}px;height:${M.H}px" aria-hidden="true"`;
+  return `<div class="techcols"><div class="baumfeld card${M.h < 34 ? ' flach' : ''}"><div class="baumkopf"><span class="zeichenerkl"><span class="own"><i>${HAKEN}</i>Beherrscht</span><span class="open"><i></i>Möglich</span><span class="shut"><i>${SCHLOSS}</i>Gesperrt</span><span class="meisterkl"><i></i>Meisterschaft</span><span class="feinerkl"><i>${FEINZEICHEN}</i>Verfeinerung</span></span><span class="lupe"><button class="small" data-act="teil" data-id="technik:alle" aria-label="Ganzen Baum zeigen" title="Ganzen Baum zeigen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button class="small" data-act="lupe" data-id="0.74" aria-label="Weiter weg" title="Weiter weg">−</button><button class="small" data-act="lupe" data-id="1.35" aria-label="Näher heran" title="Näher heran">+</button></span></div>
+<div class="baum" data-key="baum" role="group" aria-label="Technikbaum"><div class="${weltKlasse()}" style="${stil()}">${AESTE.map((x, i) => `<div class="baumzeile" style="top:${Math.round(zeileY(x.id) - ZWISCHEN / 2)}px;width:${M.W}px;height:${Math.round(M.zeile)}px"${i ? '' : ' data-erste'}></div>`).join('')}<svg class="netz" ${box}>${linien(g, wahl)}</svg>${AESTE.map(x => { const [n, von] = zaehl(g, x.id); return `<button class="ast" data-key="a${x.id}" data-act="teil" data-id="technik:${x.id}" title="${x.ziel}. Klicken holt die Zeile heran." style="--f:${x.farbe};top:${Math.round(zeileY(x.id) + M.sy)}px"><b>${x.id}</b><i>${n} von ${von}</i><span class="anteil"><span style="width:${n / von * 100}%"></span></span></button>`; }).join('')}${KNOTEN.map(k => knoten(g, k, wahl, vor)).join('')}</div></div></div>
+<div class="techrechts">${laufend(g, bar)}<aside class="part" aria-live="polite">${s ? seiteFein(g, s) : m ? seiteMeister(g, m) : seiteTechnik(g, wahl)}</aside></div></div>`;
 }
 export { EFF };
