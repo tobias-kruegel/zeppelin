@@ -28,7 +28,7 @@ describe('Über mehrere Halte mitfahren', () => {
   });
   it('große Umwege will niemand, und im Kreis fährt keiner die lange Runde', () => {
     expect(W.umwegK({ a: 'wie', b: 'bud', weg: 5000, i: 0, j: 2 })).toBe(0); expect(W.umwegK({ a: 'wie', b: 'mai', weg: G.dist('wie', 'mai'), i: 0, j: 2 })).toBe(1);
-    const { r } = spiel(['wie', 'mue', 'mai', 'wie']); expect(W.durchgaenge(r.stops)).toEqual([]); expect(W.ziele(r, 0, 1).map(z => z.nach)).toEqual(['mue']);
+    const d = W.durchgaenge(['wie', 'mue', 'mai', 'wie']), k = (a: string, b: string) => W.umwegK(d.find(x => x.a === a && x.b === b)!); expect(k('mue', 'wie')).toBe(0); expect(k('mai', 'mue')).toBe(0); expect(k('wie', 'mai')).toBeGreaterThan(.9);
   });
   it('fährt das Schiff nicht weiter, steigen alle aus und zahlen bis dorthin', () => {
     for (const f of ['linie', 'auftrag', 'verkauf', 'werft', 'kurz'] as const) {

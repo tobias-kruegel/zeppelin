@@ -3,6 +3,7 @@ import { city } from '../sim/data';
 import * as G from '../sim/game';
 import { beschaedigt, frachter } from '../sim/gebraucht';
 import type { Game, Route, Ship } from '../sim/game';
+import { istRund } from '../sim/rundkurs';
 import { face, img } from './bilder';
 import { de, esc, mark } from './fmt';
 import { breite } from './teile';
@@ -12,6 +13,8 @@ import { z } from './zeichen';
 /** Offenes Auswahlfenster: Schiffe für eine Linie oder Linien für ein Schiff. „hand“ ist das Schiff, das gerade gezogen wird. */
 export const zuteilung = { offen: null as { art: 'linie' | 'schiff' | 'ausbau'; id: number } | null, hand: null as number | null };
 export const LEISTE = 84;
+/** Das zweite Bild einer Linie: ihr Ende, bei einem Rundkurs der Ort auf halber Runde */
+const ende = (r: Route) => istRund(r.stops) ? r.stops[r.stops.length >> 1] : r.stops[r.stops.length - 1];
 const auf = (g: Game, r: Route) => g.ships.filter(s => s.route === r.id), kmVon = (r: Route) => r.stops.slice(1).reduce((a, c, i) => a + G.dist(r.stops[i], c), 0);
 /** Was die Schiffe einer Linie zusammen etwa im Monat einfahren. Mehrere teilen sich die Reisenden. */
 export const ertrag = (g: Game, r: Route, ss: Ship[]) => ss.reduce((a, s) => a + G.tripEstimate(g, s, r), 0) / Math.max(1, ss.length * .6);
@@ -44,11 +47,11 @@ export function zuteilungHtml(g: Game) {
     return huelle('Schiffe zuteilen', `${esc(r.name)}, ${de(kmVon(r))} km. Ein Klick teilt zu, ein zweiter nimmt das Schiff wieder ab.`, l.sort((a, b) => +(!!a.p && !a.an) - +(!!b.p && !b.an)).map(x => zeile({ act: 'zu-setz', id: `${x.s.id}:${r.id}`, bild: face(x.s.captain.name), titel: esc(x.s.design.name), sub: x.an ? 'fährt auf dieser Linie' : esc(wo(g, x.s)), wert: geld(x.m), knopf: x.an ? 'Zugeteilt' : x.s.route != null ? 'Umsetzen' : 'Zuteilen', an: x.an, nein: x.an ? null : x.p })).join('') || '<p class="soft">Du hast noch kein Schiff. In der Werft beginnt alles.</p>');
   }
   const s = g.ships.find(x => x.id === o.id); if (!s) return ''; const l = g.routes.map(r => ({ r, an: s.route === r.id, p: G.routeProblem(g, s, r), m: mehr(g, r, s), n: auf(g, r).filter(x => x !== s).length }));
-  return huelle(`Linie für ${esc(s.design.name)}`, `${esc(s.design.name)} schafft ${de(G.shipSpecs(s).range)} km am Stück und trägt ${frachter(s) ? `${s.design.freight.toLocaleString('de-DE')} t Fracht` : `${de(s.design.pax)} Gäste`}.`, l.sort((a, b) => +(!!a.p && !a.an) - +(!!b.p && !b.an)).map(x => zeile({ act: 'zu-setz', id: `${s.id}:${x.r.id}`, bild: `<span class="paar">${img('ort_' + x.r.stops[0])}${img('ort_' + x.r.stops.at(-1))}</span>`, titel: esc(x.r.name), sub: `${de(kmVon(x.r))} km, ${x.n ? `${x.n} ${x.n === 1 ? 'anderes Schiff' : 'andere Schiffe'}` : 'sonst kein Schiff'}`, wert: geld(x.m), knopf: x.an ? 'Zugeteilt' : 'Zuteilen', an: x.an, nein: x.an ? null : x.p })).join('') || '<p class="soft">Es gibt noch keine Linie.</p>', `<button data-act="line-new">${z('plus')}Neue Linie planen</button>`);
+  return huelle(`Linie für ${esc(s.design.name)}`, `${esc(s.design.name)} schafft ${de(G.shipSpecs(s).range)} km am Stück und trägt ${frachter(s) ? `${s.design.freight.toLocaleString('de-DE')} t Fracht` : `${de(s.design.pax)} Gäste`}.`, l.sort((a, b) => +(!!a.p && !a.an) - +(!!b.p && !b.an)).map(x => zeile({ act: 'zu-setz', id: `${s.id}:${x.r.id}`, bild: `<span class="paar">${img('ort_' + x.r.stops[0])}${img('ort_' + ende(x.r))}</span>`, titel: esc(x.r.name), sub: `${de(kmVon(x.r))} km, ${x.n ? `${x.n} ${x.n === 1 ? 'anderes Schiff' : 'andere Schiffe'}` : 'sonst kein Schiff'}`, wert: geld(x.m), knopf: x.an ? 'Zugeteilt' : 'Zuteilen', an: x.an, nein: x.an ? null : x.p })).join('') || '<p class="soft">Es gibt noch keine Linie.</p>', `<button data-act="line-new">${z('plus')}Neue Linie planen</button>`);
 }
 /** Knopf auf der Seite Flotte: zeigt die jetzige Linie und öffnet die Auswahl */
 export function linienKnopf(g: Game, s: Ship) {
-  const r = g.routes.find(x => x.id === s.route); return `<button class="card zeil ${r ? '' : 'leerlauf'}" data-act="zu-schiff" data-id="${s.id}">${r ? `<span class="paar">${img('ort_' + r.stops[0])}${img('ort_' + r.stops.at(-1))}</span>` : `<span class="punkt">${z('linie')}</span>`}<span class="wer"><b>${r ? esc(r.name) : 'Noch keine Linie'}</b><small>${r ? `${de(kmVon(r))} km, etwa ${mark(mehr(g, r, s))} im Monat` : 'Anklicken und eine Linie wählen'}</small></span><span class="tat">${r ? 'Ändern' : 'Wählen'}</span></button>`;
+  const r = g.routes.find(x => x.id === s.route); return `<button class="card zeil ${r ? '' : 'leerlauf'}" data-act="zu-schiff" data-id="${s.id}">${r ? `<span class="paar">${img('ort_' + r.stops[0])}${img('ort_' + ende(r))}</span>` : `<span class="punkt">${z('linie')}</span>`}<span class="wer"><b>${r ? esc(r.name) : 'Noch keine Linie'}</b><small>${r ? `${de(kmVon(r))} km, etwa ${mark(mehr(g, r, s))} im Monat` : 'Anklicken und eine Linie wählen'}</small></span><span class="tat">${r ? 'Ändern' : 'Wählen'}</span></button>`;
 }
 /** Ziehen mit der Maus. „setze“ bekommt Schiff und Linie, Linie 0 nimmt das Schiff ab. */
 export function zieheEingaben(ui: HTMLElement, render: () => void, setze: (schiff: number, linie: number) => void) {
