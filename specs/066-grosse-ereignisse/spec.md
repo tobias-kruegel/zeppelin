@@ -15,7 +15,7 @@ Olympia und Weltausstellung waren nur Karten mit einer Entscheidung. Nun kündig
 
 ## Plötzliche Ereignisse
 - Etwa alle neun bis siebzehn Monate, nie zwei zugleich und nicht während eines Festes. Es trifft immer Linien oder Häfen von dir.
-- Vulkanausbruch: Eine Aschewolke zieht 9 bis 15 Tage über die Karte. Linien weichen von selbst aus, Orte unter der Wolke ruhen. Wahlweise bleiben die Schiffe am Boden oder fahren hindurch, das kostet Zustand. Gäste der Rivalen zählen dort solange nicht. Danach reisen 60 Tage lang Schaulustige an.
+- Vulkanausbruch: Eine Aschewolke zieht 9 bis 15 Tage über die Karte. Linien weichen von selbst aus, Orte unter der Wolke ruhen. Wahlweise bleiben die Schiffe am Boden oder fahren hindurch, das kostet Zustand. Danach reisen 60 Tage lang Schaulustige an.
 - Bahnstreik in einer Region, 12 bis 20 Tage: Züge stehen auf der Karte still. Gäste, Post und Fracht steigen stark, die Abfertigung dauert 40 % länger. Einmal entscheiden: Notfahrplan (Fahrgeld −20 %, Ruf und Gunst) oder Aufschlag (+25 %, kostet Ruf und Gunst).
 
 ## Anzeige
