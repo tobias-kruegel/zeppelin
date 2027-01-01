@@ -27,6 +27,24 @@ function bisher(b: P[], x: number): P[] { const o: P[] = [b[0]]; for (let i = 1;
 /** Weiche Kurve von a über v nach e, ohne a selbst */
 export function kurve(a: P, v: P, e: P): P[] { const nah = (x: number) => a[0] + ((x - a[0] + 540) % 360 + 360) % 360 - 180, V = [nah(v[0]), v[1]], E = [nah(e[0]), e[1]], p = km(a, v), q = km(v, e), t = G.clamp(p / Math.max(1, p + q), .25, .75), c = [0, 1].map(i => (V[i] - (1 - t) ** 2 * a[i] - t * t * E[i]) / (2 * t * (1 - t))), o: P[] = []; for (let i = 1; i <= 16; i++) { const u = i / 16; o.push([(((1 - u) ** 2 * a[0] + 2 * u * (1 - u) * c[0] + u * u * E[0] + 540) % 360 + 360) % 360 - 180, G.clamp((1 - u) ** 2 * a[1] + 2 * u * (1 - u) * c[1] + u * u * E[1], -88, 89)]); } o[15] = e; return o; }
 
+/** Weicher Weg von a durch alle Punkte nach e, ohne a selbst */
+export function bogen(a: P, via: P[], e: P): P[] {
+  if (!via.length) return [e]; if (via.length === 1) return kurve(a, via[0], e);
+  const l: P[] = [a]; for (const p of [...via, e]) { const x = l[l.length - 1][0]; l.push([x + ((p[0] - x + 540) % 360 + 360) % 360 - 180, p[1]]); } const o: P[] = [], N = 12, rund = (x: number) => ((x + 540) % 360 + 360) % 360 - 180;
+  for (let i = 1; i < l.length; i++) { const p0 = l[Math.max(0, i - 2)], p1 = l[i - 1], p2 = l[i], p3 = l[Math.min(l.length - 1, i + 1)]; for (let j = 1; j <= N; j++) { const t = j / N, f = (k: 0 | 1) => .5 * (2 * p1[k] + (p2[k] - p0[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t * t + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t ** 3); o.push([rund(f(0)), G.clamp(f(1), -88, 89)]); } } o[o.length - 1] = e; return o;
+}
+/** Kilometer ab Start, an denen ein Weg einem Punkt am nächsten kommt */
+function stelle(b: P[], v: P) { let x = 0, top = 1e9, o = 0; for (let i = 1; i < b.length; i++) { const l = km(b[i - 1], b[i]), n = Math.max(1, Math.ceil(l / 25)); for (let j = 0; j <= n; j++) { const d = km(punkt([b[i - 1], b[i]], l * j / n), v); if (d < top) { top = d; o = x + l * j / n; } } x += l; } return o; }
+/** Gezogene Punkte, die noch vor dem Schiff liegen */
+const offeneVia = (s: Ship) => (s.via ?? []).map(p => ({ p, x: stelle(weg(s), p) })).filter(o => o.x > s.done + 4);
+/** Anfasser auf dem Weg. neu: Hier entsteht beim Ziehen ein weiterer Punkt vor dem i-ten, sonst wandert der i-te */
+export interface Griff { i: number; neu: boolean; x: number }
+export function griffe(s: Ship, max: number): Griff[] {
+  const v = offeneVia(s), xs = [s.done, ...v.map(o => o.x), s.km], o: Griff[] = v.map((q, i) => ({ i, neu: false, x: q.x })); if (v.length < max) for (let i = 1; i < xs.length; i++) if (xs[i] - xs[i - 1] > 30) o.push({ i: i - 1, neu: true, x: (xs[i - 1] + xs[i]) / 2 }); return o;
+}
+/** Welcher Griff gemeint ist, wenn jemand den Weg an der Stelle x anfasst. Ist kein Platz für einen weiteren Punkt, wandert der nächste */
+export function griffAn(s: Ship, max: number, x: number): Griff { const v = offeneVia(s); if (v.length < max) return { i: v.filter(o => o.x < x).length, neu: true, x }; const i = v.reduce((a, o, j) => Math.abs(o.x - x) < Math.abs(v[a].x - x) ? j : a, 0); return { i, neu: false, x }; }
+
 // ---------- Wind ----------
 /** Wind in km/h nach Osten und Norden. Die Felder ziehen langsam über die Karte, im Mittel hebt sich alles auf */
 export function windAt(lon: number, lat: number, h: number): P { const a = lon * grad, b = lat * grad; return [7.5 * Math.sin(26 * b + h * .013 + 1.4 * Math.sin(6 * a - h * .021)) + 2.5 * Math.sin(17 * a + 9 * b + h * .03), 6 * Math.sin(17 * a - h * .024 + 1.2 * Math.sin(11 * b + h * .009)) + 2 * Math.sin(31 * b - 11 * a - h * .017)]; }
@@ -38,7 +56,7 @@ export function rueckenwind(g: Game, s: Ship, p: P) {
 }
 
 // ---------- Kurs ziehen ----------
-export interface Plan { bahn: P[]; km: number; ziel?: { id: string; km: number }; name?: string; /** Mehrweg in km */ mehr: number; /** Stunden bis zur Ankunft */ zeit: number; /** Unterschied zum bisherigen Kurs */ dz: number; sturm: number; sturmAlt: number; fehler?: string; ausflug: boolean; /** Was der Kurs für einen Sonderauftrag bringt */ auftrag?: { text: string; gut: boolean } | null; /** Nächster Halt eines Sonderauftrags statt eines Kurses */ halt?: string }
+export interface Plan { bahn: P[]; km: number; ziel?: { id: string; km: number }; name?: string; /** Mehrweg in km */ mehr: number; /** Stunden bis zur Ankunft */ zeit: number; /** Unterschied zum bisherigen Kurs */ dz: number; sturm: number; sturmAlt: number; fehler?: string; ausflug: boolean; /** Was der Kurs für einen Sonderauftrag bringt */ auftrag?: O.Urteil | null; /** Punkte, durch die der Kurs führt */ via?: P[]; /** Nächster Halt eines Sonderauftrags statt eines Kurses */ halt?: string }
 export const tempo = (g: Game, s: Ship) => G.shipSpecs(s).cruise * D.speedK(g, s) * (s.cond < 40 ? .8 : 1) * (G.has(g, 'peilung') ? 1.05 : 1);
 /** Fährt einen Weg in Gedanken ab: Stunden bis zum Ende und wie viele sichtbare Gewitter ihn kreuzen */
 function vorschau(g: Game, s: Ship, b: P[], ab: number, je?: (p: P, h: number, an: boolean) => void) {
@@ -48,6 +66,9 @@ function vorschau(g: Game, s: Ship, b: P[], ab: number, je?: (p: P, h: number, a
 }
 /** Stunden bis zum Ziel auf dem jetzigen Kurs */
 export const fahrzeit = (g: Game, s: Ship) => vorschau(g, s, weg(s), s.done).h;
+/** Was der jetzige Kurs für den Auftrag des Schiffs bringt. Gemerkt bis zur nächsten Stunde oder zum nächsten Kurs */
+const gemerkt = new WeakMap<Ship, { h: number; b?: P[]; done: number; u: O.Urteil | null }>();
+export function aussicht(g: Game, s: Ship): O.Urteil | null { const a = gemerkt.get(s); if (a && a.h === g.hour && a.b === s.bahn && a.done === s.done) return a.u; const pr = O.pruefer(g, s), u = pr ? pr.urteil(vorschau(g, s, weg(s), s.done, pr.je).h) : null; gemerkt.set(s, { h: g.hour, b: s.bahn, done: s.done, u }); return u; }
 /** Ausflüge fahren mit Reserve und ohne Gäste, darum geht etwas mehr als auf Linie */
 const weite = (s: Ship) => G.shipSpecs(s).range * 1.1 + 220;
 export function lenkbar(g: Game, s: Ship): string | null {
@@ -56,21 +77,25 @@ export function lenkbar(g: Game, s: Ship): string | null {
 }
 export const ziele = (g: Game): { id: string; name: string; p: P; fund?: Fund; gegend?: Gegend }[] => [...stand(g).funde.map(f => ({ id: 'f' + f.id, name: f.name, p: f.p, fund: f })), ...GEGENDEN.filter(o => !stand(g).gegend.includes(o.id)).map(o => ({ id: 'g' + o.id, name: o.name, p: o.p, gegend: o }))];
 export const ziel = (g: Game, id: string) => ziele(g).find(z => z.id === id);
-export function planen(g: Game, s: Ship, v: P, zid?: string | null): Plan {
+/** griff: Nur dieser Punkt des Kurses ändert sich, die übrigen bleiben. v = null: wieder geradeaus */
+export function planen(g: Game, s: Ship, v: P | null, zid?: string | null, griff?: Griff | null): Plan {
   if (zid?.[0] === 's') v = O.markePunkt(g, zid) ?? v;
   const z = zid ? ziel(g, zid) : undefined, dock = s.status === 'dock', leer: Plan = { bahn: [], km: 0, mehr: 0, zeit: 0, dz: 0, sturm: 0, sturmAlt: 0, ausflug: dock, name: z?.name }, f = lenkbar(g, s); if (f) return { ...leer, fehler: f };
   if (dock) {
     if (!z) return { ...leer, fehler: 'Zieh das Schiff auf einen Fund oder eine ferne Gegend.' }; const a = city(s.at), A: P = [a.lon, a.lat], d = km(A, z.p), b: P[] = [A, z.p, A], w = vorschau(g, s, b, 0), p: Plan = { ...leer, bahn: b, km: d * 2, ziel: { id: z.id, km: d }, mehr: d * 2, zeit: w.h, dz: w.h, sturm: w.n };
     return { ...p, fehler: vergeben(g, s, z.id) ?? (p.km > weite(s) ? 'Hin und zurück ist zu weit für dieses Schiff.' : undefined) };
   }
-  const alt = weg(s), hier = punkt(alt, s.done), vor = bisher(alt, s.done), e = alt[alt.length - 1], vorKm = bahnKm(vor), b: P[] = z ? [...vor, z.p, e] : [...vor, ...kurve(hier, v, e)], L = bahnKm(b), pr = O.pruefer(g, s), neu = vorschau(g, s, b, vorKm, pr?.je), war = vorschau(g, s, alt, s.done), mehr = (L - vorKm) - (bahnKm(alt) - s.done), direkt = km(hier, e);
-  return { ...leer, bahn: b, km: L, ziel: z && { id: z.id, km: vorKm + km(hier, z.p) }, mehr, zeit: neu.h, dz: neu.h - war.h, sturm: neu.n, sturmAlt: war.n, auftrag: pr?.urteil(neu.h), fehler: (z && vergeben(g, s, z.id)) ?? (L > Math.max(weite(s), bahnKm(alt)) ? 'So weit reicht der Kraftstoff nicht.' : !z && L - vorKm > direkt * 2.2 + 200 ? 'Der Umweg ist zu groß.' : undefined) };
+  const alt = weg(s), hier = punkt(alt, s.done), vor = bisher(alt, s.done), e = alt[alt.length - 1], vorKm = bahnKm(vor), via = z || !v ? [] : griff ? offeneVia(s).map(o => o.p) : [v]; if (griff && v && !z) via.splice(griff.i, griff.neu ? 0 : 1, v); const b: P[] = z ? [...vor, z.p, e] : [...vor, ...bogen(hier, via, e)], L = bahnKm(b), pr = O.pruefer(g, s), neu = vorschau(g, s, b, vorKm, pr?.je), war = vorschau(g, s, alt, s.done), mehr = (L - vorKm) - (bahnKm(alt) - s.done), direkt = km(hier, e);
+  return { ...leer, bahn: b, via, km: L, ziel: z && { id: z.id, km: vorKm + km(hier, z.p) }, mehr, zeit: neu.h, dz: neu.h - war.h, sturm: neu.n, sturmAlt: war.n, auftrag: pr?.urteil(neu.h), fehler: (z && vergeben(g, s, z.id)) ?? (L > Math.max(weite(s), bahnKm(alt)) ? 'So weit reicht der Kraftstoff nicht.' : !z && L - vorKm > direkt * 2.2 + 200 ? 'Der Umweg ist zu groß.' : undefined) };
 }
 const vergeben = (g: Game, s: Ship, id: string) => { const o = g.ships.find(x => x !== s && x.ziel?.id === id); return o ? `Die ${o.design.name} ist schon dorthin unterwegs.` : null; };
-/** Setzt den gezogenen Kurs. Mehr Kilometer kosten mehr Kraftstoff */
+/** Setzt den gezogenen Kurs. Mehr Kilometer kosten mehr Kraftstoff, ein wieder verkürzter Umweg gibt ihn zurück */
 export function kursSetzen(g: Game, s: Ship, p: Plan): string | null {
   if (p.fehler) return p.fehler; if (p.ausflug) G.ausflug(g, s, p.bahn);
-  else { if (p.mehr > 0) G.pay(g, 'gas', -D.use(g, 'benzin', G.shipSpecs(s).burn * p.mehr / Math.max(15, G.shipSpecs(s).cruise) * D.fuelK(g, s))); s.bahn = p.bahn; s.km = p.km; s.done = Math.min(s.done, s.km); }
+  else {
+    if (p.mehr > 0) { const geld = D.use(g, 'benzin', G.shipSpecs(s).burn * p.mehr / Math.max(15, G.shipSpecs(s).cruise) * D.fuelK(g, s)); G.pay(g, 'gas', -geld); s.mehr = { km: (s.mehr?.km ?? 0) + p.mehr, geld: (s.mehr?.geld ?? 0) + geld }; }
+    else if (p.mehr < 0 && s.mehr) { const t = Math.min(1, -p.mehr / s.mehr.km), geld = s.mehr.geld * t; G.pay(g, 'gas', geld); s.mehr = t < .9999 ? { km: s.mehr.km * (1 - t), geld: s.mehr.geld - geld } : undefined; if (!s.mehr) delete s.mehr; }
+    if (p.via?.length) s.via = p.via; else delete s.via; s.bahn = p.bahn; s.km = p.km; s.done = Math.min(s.done, s.km); }
   if (p.ziel) s.ziel = p.ziel; else delete s.ziel; S.zaehle(g, 'kurs'); if (p.ziel) G.note(g, `Die ${s.design.name} nimmt Kurs auf: ${p.name}.`); return null;
 }
 /** Kurs für die Anzeige: Wohin fährt ein Schiff, wenn es nicht einfach auf Linie ist? */

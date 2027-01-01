@@ -25,13 +25,13 @@ export const neuerSonder = (): SonderStand => ({ seed: 1907, nr: 0, ab: 0, kunde
 
 interface Kunde { name: string; bild: string; regel: string; lohn: { name: string; text: string; eff: S.Schub['eff'] }; /** Titel und Text je Stufe der Bekanntschaft */ folge: [string, string][] }
 export const KUNDEN: Record<SonderArt, Kunde> = {
-  film: { name: 'Regisseurin Mia Morgenstern', bild: 'mod_kanzel', regel: 'Zieh das Schiff unterwegs so auf der Karte, dass es durch die drei Kreise fährt. Hin- und Rückweg zählen.', lohn: { name: 'Wochenschau', text: '15 % mehr Fahrgäste.', eff: { nachfrage: .15 } }, folge: [
+  film: { name: 'Regisseurin Mia Morgenstern', bild: 'mod_kanzel', regel: 'Zieh den Weg des Schiffs auf der Karte durch die drei Kreise. Hin- und Rückweg zählen.', lohn: { name: 'Wochenschau', text: '15 % mehr Fahrgäste.', eff: { nachfrage: .15 } }, folge: [
     ['Probeaufnahmen', 'Eine junge Regisseurin mit geliehener Kamera möchte den Himmel filmen. Drei Einstellungen hat sie im Kopf.'], ['Der zweite Film', 'Der erste lief im Hinterzimmer einer Gastwirtschaft und war ausverkauft. Jetzt gibt es einen echten Kameramann.'], ['Wolken über Europa', 'Ein Lichtspielhaus hat bestellt. Frau Morgenstern trägt neuerdings eine Reitpeitsche und schreit gegen den Wind.'], ['Das große Epos', 'Zwölf Rollen Film, ein Orchester und keine zweite Aufnahme.']] },
-  ballon: { name: 'Zirkusdirektor Bombasto', bild: 'tech_korb', regel: 'Der Ballon treibt mit dem Wind. Zieh das Schiff dorthin, wo er sein wird, nicht dorthin, wo er ist. Auf dem Hinweg gefangen bringt er drei Sterne, auf dem Rückweg zwei.', lohn: { name: 'Zirkus in der Stadt', text: '50 % mehr Ruf je Fahrt.', eff: { ruhm: .5 } }, folge: [
+  ballon: { name: 'Zirkusdirektor Bombasto', bild: 'tech_korb', regel: 'Der Ballon treibt mit dem Wind. Zieh den Weg des Schiffs dorthin, wo er sein wird, nicht dorthin, wo er ist. Auf dem Hinweg gefangen bringt er drei Sterne, auf dem Rückweg zwei.', lohn: { name: 'Zirkus in der Stadt', text: '50 % mehr Ruf je Fahrt.', eff: { ruhm: .5 } }, folge: [
     ['Das entlaufene Schwein', 'Ein Reklameballon in Form eines Schweins hat sich losgerissen. Der Direktor hängt sehr daran, zum Glück nicht wörtlich.'], ['Das Schwein ist wieder weg', 'Diesmal war es doppelt festgebunden. Das Schwein hat beide Pfosten mitgenommen.'], ['Der fliegende Elefant', 'Der neue Ballon ist ein Elefant. Größer, schneller und genauso undankbar.'], ['Die ganze Menagerie', 'Vorn treibt der Elefant, dahinter der Rest. Wer den Elefanten fängt, hat alle.']] },
-  sturm: { name: 'Professor Lindqvist', bild: 'tech_wetter', regel: 'Halte das Schiff im hellen Ring um das Gewitter. Dort misst der Professor. Im Gewitter selbst wird es gefährlich.', lohn: { name: 'Wetterkunde', text: '35 % weniger Gewitter.', eff: { gewitter: -.35 } }, folge: [
+  sturm: { name: 'Professor Lindqvist', bild: 'tech_wetter', regel: 'Zieh den Weg des Schiffs durch den hellen Ring um das Gewitter. Dort misst der Professor. Im Gewitter selbst wird es gefährlich.', lohn: { name: 'Wetterkunde', text: '35 % weniger Gewitter.', eff: { gewitter: -.35 } }, folge: [
     ['Am Rand des Gewitters', 'Der Professor will wissen, was in einer Gewitterwolke vorgeht. Er möchte dazu sehr nah heran, aber bitte nicht hinein.'], ['Die zweite Messreihe', 'Die erste Kurve sah aus wie eine Katze. Der Professor braucht mehr Werte.'], ['Drachen am langen Draht', 'Jetzt mit Messdrachen. Die Mannschaft trägt Gummistiefel und fragt lieber nicht.'], ['Die Akademie schaut zu', 'Drei Gelehrte aus Uppsala fahren mit und glauben kein Wort.']] },
-  hoheit: { name: 'Hofmarschall von Zitzen', bild: 'platz_salon', regel: 'Zu früh ist so schlimm wie zu spät. Die gerade Fahrt kommt zu früh an. Zieh einen Umweg, bis die Ankunft auf die Stunde passt.', lohn: { name: 'Hoflieferant', text: 'Fahrgelder 10 % höher.', eff: { fahrgeld: .1 } }, folge: [
+  hoheit: { name: 'Hofmarschall von Zitzen', bild: 'platz_salon', regel: 'Zu früh ist so schlimm wie zu spät, und auf geradem Weg kommt das Schiff zu früh. Zieh den Weg auf der Karte länger, bis die Ankunft passt.', lohn: { name: 'Hoflieferant', text: 'Fahrgelder 10 % höher.', eff: { fahrgeld: .1 } }, folge: [
     ['Die Großherzogin reist', 'Der rote Teppich liegt nur eine Stunde lang. Vorher wird er noch gebürstet, danach regnet es.'], ['Der König kommt zum Tee', 'Der Tee zieht genau vier Minuten. Seine Majestät ist in dieser Frage unerbittlich.'], ['Zwei Könige, ein Bahnsteig', 'Beide wollen zuletzt ankommen. Der Hofmarschall schläft seit Tagen nicht.'], ['Die Krönung', 'Um Punkt läuten alle Glocken. Das Schiff soll mit dem ersten Schlag über dem Dom stehen.']] },
   schatz: { name: 'Baronin von Rabenau', bild: 'tech_karten', regel: 'Jeder Zettel beschreibt eine Stadt. Tippe sie auf der Karte an und schick das Schiff hin. Jeder Irrtum kostet einen Stern, bringt aber einen Hinweis.', lohn: { name: 'Alte Seekarten', text: 'Alle Schiffe fahren 6 % schneller.', eff: { tempo: .06 } }, folge: [
     ['Großvaters Zettel', 'Im Schreibtisch des alten Barons lag ein Umschlag: „Für den, der fliegen kann.“ Darin steckt ein Rätsel.'], ['Der doppelte Boden', 'In der Kiste vom letzten Mal war noch ein Fach. Und noch ein Zettel.'], ['Die Spur des Kartenzeichners', 'Großvater hatte einen Freund, der Karten fälschte. Seine Hinweise sind leider sehr geistreich.'], ['Das Vermächtnis', 'Der letzte Umschlag. Die Baronin fährt selbst mit und hat eine Schaufel dabei.']] },
@@ -183,14 +183,15 @@ export function halt(g: Game, s: Ship, c: Charter): boolean {
 }
 
 // ---------- Wertung ----------
+const messSterne = (n: number, soll = 1) => { const q = n / Math.max(1, soll); return q >= 1 ? 3 : q >= .6 ? 2 : q >= .25 ? 1 : 0; };
 /** Sterne nach heutigem Stand. ankunft: angenommene Stunde der Ankunft beim Hofmarschall */
 export function sterne(g: Game, c: Charter, ankunft = g.hour): number {
   const o = c.sonder!;
   switch (o.art) {
     case 'film': return o.motive!.filter(m => m.da).length;
     case 'ballon': return o.gefangen ? o.gefangen === 1 ? 3 : 2 : 0;
-    case 'sturm': { const q = (o.mess ?? 0) / Math.max(1, o.soll ?? 1); return q >= 1 ? 3 : q >= .6 ? 2 : q >= .25 ? 1 : 0; }
-    case 'hoheit': { if (o.ziel === undefined) return 0; const d = Math.abs(ankunft - o.ziel), z = o.spiel ?? 3; return d <= Math.max(1, z * .15) ? 3 : d <= Math.max(2, z * .4) ? 2 : d < z * .85 ? 1 : 0; }
+    case 'sturm': return messSterne(o.mess ?? 0, o.soll);
+    case 'hoheit': { if (o.ziel === undefined) return 0; const d = Math.abs(ankunft - o.ziel), [a, b, e] = spielraum(o); return d <= a ? 3 : d <= b ? 2 : d < e ? 1 : 0; }
     case 'schatz': return Math.max(1, 3 - (o.fehler ?? 0));
     case 'runde': { const q = rundeKm(o.besucht!) / Math.max(1, o.opt ?? 1); return Math.max(1, (q < 1.02 ? 3 : q < 1.15 ? 2 : 1) - (o.eil && o.besucht!.indexOf(o.eil) > 1 ? 1 : 0)); }
   }
@@ -208,13 +209,13 @@ export function sonderFertig(g: Game, s: Ship, c: Charter) {
 }
 
 // ---------- Anzeige ----------
-const uhr = (h: number) => `${new Date(G.START + h * 3600e3).toLocaleDateString('de-DE', { weekday: 'long', timeZone: 'UTC' })} ${(h % 24 + 24) % 24} Uhr`;
+export const uhr = (h: number) => `${new Date(G.START + h * 3600e3).toLocaleDateString('de-DE', { weekday: 'long', timeZone: 'UTC' })} ${(h % 24 + 24) % 24} Uhr`;
 /** Ein Satz zum Verlauf */
 export function lageText(g: Game, c: Charter): string {
   const o = c.sonder!, s = schiffVon(g, c); if (!s) return ''; const halt = naechsterHalt(g, c), dann = o.folge?.[0]; if (!c.step) return halt && s.at === HOME ? halt : s.at === HOME && s.status !== 'fahrt' ? `Die ${s.design.name} macht sich bereit.` : `Die ${s.design.name} kommt erst nach Friedrichshafen.${dann ? ` Danach geht es nach ${city(dann).name}.` : ''}`;
   switch (o.art) {
     case 'film': return `${o.motive!.filter(m => m.da).length} von ${o.motive!.length} Motiven im Kasten.`; case 'ballon': return o.gefangen ? 'Der Ballon ist am Haken. Jetzt nach Hause.' : c.step > 1 ? 'Der Ballon treibt noch. Auf dem Rückweg ist die letzte Gelegenheit.' : 'Der Ballon treibt mit dem Wind.';
-    case 'sturm': return `${Math.min(o.mess ?? 0, o.soll ?? 0)} von ${o.soll ?? '?'} Stunden gemessen.`; case 'hoheit': return o.ziel === undefined ? '' : `Der Empfang ist ${uhr(o.ziel)}. Jetzt ist es ${uhr(g.hour)}.`;
+    case 'sturm': return `${Math.min(o.mess ?? 0, o.soll ?? 0)} von ${o.soll ?? '?'} Stunden gemessen.`; case 'hoheit': return o.ziel === undefined ? '' : `Der Empfang ist ${uhr(o.ziel)}.`;
     case 'schatz': return s.status === 'fahrt' ? `Unterwegs nach ${city(s.to).name}.`  : halt || `Zettel ${geloest(o) + 1} von ${o.orte!.length}. Das Schiff liegt in ${city(s.at).name}.`; case 'runde': return `${o.besucht!.length} von ${o.orte!.length} Orten beliefert.${halt && ` ${halt}`}`;
   }
 }
@@ -225,16 +226,23 @@ export function sonderMarken(g: Game): Marke[] {
   return laufend(g).flatMap((c): Marke[] => { const o = c.sonder!, id = `s${c.id}:`, m = { art: o.art };
     if (o.motive) return o.motive.filter(q => !q.da).map((q): Marke => ({ ...m, id: id + o.motive!.indexOf(q), p: q.p, name: q.name, r: o.r })); if (o.ballon && !o.gefangen) return [{ ...m, id: id + 'b', p: o.ballon, name: 'Ausreißer', r: o.r }];
     if (o.art === 'sturm') { const st = g.storms.find(x => x.id === o.sturm); return st && (o.mess ?? 0) < (o.soll ?? 0) ? [{ ...m, id: id + 'r', p: [st.lon, st.lat], name: `${o.mess} von ${o.soll} Stunden`, innen: st.r * G.stormLife(st, g.hour), r: st.r * G.stormLife(st, g.hour) + o.r }] : []; }
+    if (o.art === 'hoheit' && o.ziel !== undefined && c.step) return [{ ...m, id: id + 'h', p: ort(c.stops[1]), name: `Empfang ${uhr(o.ziel)}` }];
     if (o.art === 'runde') return o.orte!.filter(x => !o.besucht!.includes(x)).map((x): Marke => { const i = o.folge!.indexOf(x), faehrt = c.stops[c.step] === x; return { ...m, id: id + x, p: ort(x), name: city(x).name, zahl: faehrt ? '→' : i < 0 ? '' : String(i + 1 + o.besucht!.length + (c.step < c.stops.length && c.step ? 1 : 0)), eilig: x === o.eil }; }); return []; });
 }
 /** Festes Ziel hinter einer Marke, auf das ein gezogener Kurs einrastet */
 export function markePunkt(g: Game, id: string): P | null { const [c, i] = id.slice(1).split(':'); return g.charters.find(x => x.id === +c)?.sonder?.motive?.[+i]?.p ?? null; }
+/** So viele Punkte darf der gezogene Kurs haben. Für eine Ankunftszeit reicht einer */
+export const BIEGUNGEN: Partial<Record<SonderArt, number>> = { hoheit: 1, ballon: 1, sturm: 3, film: 4 };
+/** Grenzen der Pünktlichkeit in Stunden für drei, zwei und einen Stern */
+export const spielraum = (o: Sonder): [number, number, number] => { const z = o.spiel ?? 3; return [Math.max(1, z * .15), Math.max(2, z * .4), z * .85]; };
+/** Was ein Kurs für den Auftrag bringt. d: Stunden zu spät, negativ zu früh. auf: Motive, die der Kurs trifft. spur: Weg des Ballons bis zur Begegnung */
+export interface Urteil { text: string; gut: boolean; sterne: number; zusatz?: string; d?: number; auf?: string[]; spur?: P[] }
 /** Beobachtet eine Fahrt in Gedanken und sagt, was sie für den Auftrag bringt */
-export function pruefer(g: Game, s: Ship): { je: (p: P, h: number, an: boolean) => void; urteil: (h: number) => { text: string; gut: boolean } | null } | null {
+export function pruefer(g: Game, s: Ship): { je: (p: P, h: number, an: boolean) => void; urteil: (h: number) => Urteil | null } | null {
   const c = g.charters.find(x => x.id === s.charter), o = c?.sonder; if (!c || !o || !c.step || s.to !== c.stops[c.step]) return null;
-  if (o.motive) { const da = new Set(o.motive.filter(m => m.da)), n = o.motive.length; let alt: P | null = null; return { je: p => { for (const m of o.motive!) if (!da.has(m) && [p, ...(alt ? [.25, .5, .75].map(t => geoInterpolate(alt!, p)(t) as P) : [])].some(q => km(q, m.p) < o.r)) da.add(m); alt = p; }, urteil: () => ({ text: `${da.size} von ${n} Motiven`, gut: da.size > o.motive!.filter(m => m.da).length }) }; }
-  if (o.ballon && !o.gefangen) { let b = o.ballon, nah = 1e9; return { je: (p, h, an) => { if (an) return; b = ballonWeiter(o, b, g.hour + h); nah = Math.min(nah, km(p, b)); }, urteil: () => nah < o.r ? { text: 'Fängt den Ballon ein', gut: true } : { text: `Verfehlt den Ballon um ${de(nah - o.r + 1)} km`, gut: false } }; }
-  if (o.art === 'sturm') { const st = g.storms.find(x => x.id === o.sturm); let n = o.mess ?? 0; return st ? { je: (p, h, an) => { if (!an && imRing(st, p, g.hour + h, o.r, st.lon + st.vx / 6 * h, st.lat + st.vy / 6 * h)) n++; }, urteil: () => ({ text: `${Math.min(n, o.soll ?? n)} von ${o.soll} Messstunden`, gut: n > (o.mess ?? 0) }) } : null; }
-  if (o.art === 'hoheit' && o.ziel !== undefined) return { je: () => {}, urteil: h => { const d = Math.round(g.hour + h - o.ziel!); return { text: d ? `${Math.abs(d)} ${Math.abs(d) === 1 ? 'Stunde' : 'Stunden'} ${d < 0 ? 'zu früh' : 'zu spät'} zum Empfang` : 'Genau pünktlich zum Empfang', gut: sterne(g, c, o.ziel! + d) === 3 }; } };
+  if (o.motive) { const da = new Set(o.motive.filter(m => m.da)), n = o.motive.length; let alt: P | null = null; return { je: p => { for (const m of o.motive!) if (!da.has(m) && [p, ...(alt ? [.25, .5, .75].map(t => geoInterpolate(alt!, p)(t) as P) : [])].some(q => km(q, m.p) < o.r)) da.add(m); alt = p; }, urteil: () => ({ text: `${da.size} von ${n} Motiven`, gut: da.size > o.motive!.filter(m => m.da).length, sterne: da.size, auf: [...da].map(m => m.name) }) }; }
+  if (o.ballon && !o.gefangen) { let b = o.ballon, nah = 1e9, n = 1; const spur: P[] = [b]; return { je: (p, h, an) => { if (an) return; b = ballonWeiter(o, b, g.hour + h); spur.push(b); const d = km(p, b); if (d < nah) { nah = d; n = spur.length; } }, urteil: () => ({ ...(nah < o.r ? { text: 'Fängt den Ballon ein', gut: true, sterne: c.step === 1 ? 3 : 2 } : { text: `Verfehlt den Ballon um ${de(nah - o.r + 1)} km`, gut: false, sterne: 0 }), spur: spur.slice(0, n) }) }; }
+  if (o.art === 'sturm') { const st = g.storms.find(x => x.id === o.sturm); let n = o.mess ?? 0; return st ? { je: (p, h, an) => { if (!an && imRing(st, p, g.hour + h, o.r, st.lon + st.vx / 6 * h, st.lat + st.vy / 6 * h)) n++; }, urteil: () => ({ text: `${Math.min(n, o.soll ?? n)} von ${o.soll} Messstunden`, gut: n > (o.mess ?? 0), sterne: messSterne(n, o.soll) }) } : null; }
+  if (o.art === 'hoheit' && o.ziel !== undefined) return { je: () => {}, urteil: h => { const d = Math.round(g.hour + h - o.ziel!), n = sterne(g, c, o.ziel! + d); return { d, sterne: n, zusatz: `Ankunft ${uhr(g.hour + h)}`, text: d ? `${Math.abs(d)} ${Math.abs(d) === 1 ? 'Stunde' : 'Stunden'} ${d < 0 ? 'zu früh' : 'zu spät'}` : 'Genau pünktlich', gut: n === 3 }; } };
   return null;
 }

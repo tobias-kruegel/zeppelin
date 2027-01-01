@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as G from '../src/sim/game';
 import * as K from '../src/sim/karte';
 import { anflug, landungFertig } from '../src/sim/fliegen';
+import { neben } from '../src/sim/sonder';
 /** Eine kleine Reederei mit einem Schiff zwischen Friedrichshafen und Frankfurt */
 function spiel() { const g = G.newGame(5); g.cash = 9e5; G.orderShip(g, 1, G.starterDesign(g)); G.buildPort(g, 'fra'); while (!g.ships.length) lauf(g, 1); G.assign(g, g.ships[0], (G.createRoute(g, ['fri', 'fra']) as G.Route).id); lauf(g, 1500); return g; }
 const lauf = (g: G.Game, n: number) => { for (let i = 0; i < n; i++) { G.tick(g); g.crises = []; g.storms = []; g.x.event = null; for (const s of g.ships) s.cond = 90; } };
@@ -10,6 +11,11 @@ const faehrt = (g: G.Game) => bis(g, () => g.ships[0].status === 'fahrt' && g.sh
 const fund = (g: G.Game, art: K.FundArt = 'fest'): K.Fund => { const f = { id: g.nid++, art, name: 'Probe', p: [10, 50.4] as K.P, bis: g.hour + 900, geld: 5000, ruf: 2 }; g.x.s.karte.funde = [f]; g.x.s.karte.fundAb = 1e9; return f; };
 describe('Kurs auf der Karte', () => {
   it('ein gezogener Kurs ist länger, beginnt beim Schiff und führt ans Ziel', () => { const g = spiel(); faehrt(g); const s = g.ships[0], vor = G.pos(s), p = K.planen(g, s, [10.6, 48.8]); expect(p.fehler).toBeUndefined(); expect(p.mehr).toBeGreaterThan(20); const kasse = g.cash; expect(K.kursSetzen(g, s, p)).toBeNull(); expect(G.kmBetween(vor, G.pos(s))).toBeLessThan(1); expect(g.cash).toBeLessThan(kasse); const ziel = s.to; bis(g, () => s.status === 'dock'); expect(s.at).toBe(ziel); bis(g, () => s.status === 'fahrt'); expect(s.bahn).toBeUndefined(); });
+  it('Griffe: jeder biegt nur sein Stück, zurückgenommene Umwege geben das Geld zurück', () => {
+    const g = spiel(); faehrt(g); const s = g.ships[0], a = K.punkt(K.weg(s), s.done), e = K.punkt(K.weg(s), 1e9), d = G.kmBetween(a, e), q = (t: number, x: number) => neben(a, e, t, x * d), kasse = g.cash; expect(K.griffe(s, 3).map(f => f.neu)).toEqual([true]);
+    expect(K.kursSetzen(g, s, K.planen(g, s, q(.3, .15), null, K.griffe(s, 3)[0]))).toBeNull(); expect(g.cash).toBeLessThan(kasse); expect(K.griffe(s, 3)).toHaveLength(3); const erster = s.via![0];
+    expect(K.kursSetzen(g, s, K.planen(g, s, q(.75, -.15), null, K.griffe(s, 3).filter(f => f.neu)[1]))).toBeNull(); expect(s.via).toHaveLength(2); expect(s.via![0]).toEqual(erster); for (const v of s.via!) expect(Math.min(...Array.from({ length: 200 }, (_, i) => G.kmBetween(K.punkt(K.weg(s), s.km * i / 199), v)))).toBeLessThan(6);
+    expect(K.griffAn(s, 2, s.km).neu).toBe(false); expect(K.kursSetzen(g, s, K.planen(g, s, null))).toBeNull(); expect(s.via).toBeUndefined(); expect(s.mehr).toBeUndefined(); expect(Math.abs(g.cash - kasse)).toBeLessThan(1); });
   it('große Umwege und Schiffe in der Werft lehnt die Karte ab', () => { const g = spiel(); faehrt(g); const s = g.ships[0]; expect(K.planen(g, s, [-30, 40]).fehler).toBeTruthy(); s.status = 'werft'; expect(K.planen(g, s, [10, 49]).fehler).toBeTruthy(); });
   it('gezogene Kurse zählen nicht als weiteste Etappe', () => { const g = spiel(); faehrt(g); const s = g.ships[0], m = g.stats.maxLeg; K.kursSetzen(g, s, K.planen(g, s, [10.9, 48.9])); expect(s.km).toBeGreaterThan(m); bis(g, () => s.status === 'dock'); expect(g.stats.maxLeg).toBeCloseTo(m, 3); });
   it('der Wind hebt sich im Mittel auf und bleibt mäßig', () => { let u = 0, v = 0, m = 0, n = 0; for (let h = 0; h < 9000; h += 37) for (let i = -170; i < 180; i += 23) for (let j = -60; j < 80; j += 11) { const w = K.windAt(i, j, h); u += w[0]; v += w[1]; m = Math.max(m, Math.hypot(...w)); n++; } expect(Math.abs(u / n)).toBeLessThan(.6); expect(Math.abs(v / n)).toBeLessThan(.6); expect(m).toBeLessThan(16); });

@@ -9,6 +9,7 @@ import { de, esc, mark } from './fmt';
 import { img } from './bilder';
 import { ARTEN, planen, ziel } from '../sim/karte';
 import { sonderKarte } from './sonder';
+import type { Urteil } from '../sim/sonder';
 import { wettKarte } from './regionen';
 import { wegZeile } from './wege';
 import { expKarte, expPille, expZeile } from './expedition';
@@ -16,7 +17,7 @@ export interface Ergebnis { titel: string; text: string; chips: [string, 'gut' |
 /** Bedenkzeit in Sekunden */
 export const FRIST = 16, KURSZEIT = 25;
 const BILD: Record<string, string> = { motor: 'motor_e30', zelle: 'tech_haut', eis: 'tech_wetter', gast: 'platz_kabine', blinder: 'gerippe_holz', funkenflug: 'tech_strom', post: 'tech_post', flugzeug: 'tech_strom', nebel: 'hafen_2', sturm: 'tech_erdung' };
-export const karten = { krise: -1, rest: 0, ruhe: 0, brief: false, brieftId: '', erg: null as Ergebnis | null, offen: false, landung: null as { ship: number; name: string; ort: string; bild: string; wert: number; rest: number } | null, /** angetippter Fund */ fund: null as string | null, /** angetippte Region oder Plan eines Rivalen */ wett: null as string | null, /** begleiteter Sonderauftrag und die angetippte Stadt */ sonder: null as number | null, ort: null as string | null, /** Sekunden, in denen die Zeit fast steht, damit der Kurs in Ruhe gezogen werden kann */ kursRest: 0, daRest: 0, jubel: [] as { titel: string; text: string; bild: string; rest: number }[], halt: false };
+export const karten = { krise: -1, rest: 0, ruhe: 0, brief: false, brieftId: '', erg: null as Ergebnis | null, offen: false, landung: null as { ship: number; name: string; ort: string; bild: string; wert: number; rest: number } | null, /** angetippter Fund */ fund: null as string | null, /** angetippte Region oder Plan eines Rivalen */ wett: null as string | null, /** begleiteter Sonderauftrag und die angetippte Stadt */ sonder: null as number | null, ort: null as string | null, /** Sekunden, in denen die Zeit fast steht, damit der Kurs in Ruhe gezogen werden kann */ kursRest: 0, /** Urteil über den Kurs, der gerade gezogen wird */ zieht: null as Urteil | null, /** Die Strecke des begleiteten Auftrags soll ins Bild, sobald die Landkarte zu sehen ist */ rahmen: false, daRest: 0, jubel: [] as { titel: string; text: string; bild: string; rest: number }[], halt: false };
 const ring = (p: number, n: number) => `<i class="uhr" style="--p:${p.toFixed(3)}"><b>${Math.ceil(n)}</b></i>`;
 const kbild = (g: Game, c: G.Crisis) => { const s = g.ships.find(x => x.id === c.ship)!; return c.def === 'nebel' ? 'ort_' + s.to : c.def === 'motor' ? 'motor_' + s.design.engine : BILD[c.def] ?? 'raum_flotte'; };
 
@@ -44,7 +45,7 @@ function fundkarte(g: Game) {
 }
 /** Ein Schiff steht über seinem Fund */
 function dakarte(g: Game) { const d = g.x.s.karte.da!, f = ziel(g, d.id)?.fund, s = g.ships.find(x => x.id === d.ship); if (!f || !s) return ''; const a = ARTEN[f.art]; return `<section class="karte rennkarte bereit" data-key="da${d.id}"><div class="kopf">${img(a.bild)}${ring(karten.daRest / FRIST, karten.daRest)}<h2>${esc(s.design.name)} ist da</h2></div><p>${esc(f.name)}. ${a.text}</p><div class="chips"><i class="gut">Selbst: bis ${mark(Math.round(f.geld * 1.2 / 100) * 100)}</i><i>Kapitän: ${mark(Math.round(f.geld * .4 / 100) * 100)}</i></div><div class="row"><button class="main" data-act="da-selbst">Ans Steuer</button><button data-act="da-kapitaen">Der Kapitän macht das</button></div></section>`; }
-function begleitung(g: Game) { const c = karten.sonder === null ? null : g.charters.find(x => x.id === karten.sonder && x.sonder && x.ship != null); if (!c) { karten.sonder = null; return ''; } return sonderKarte(g, c, karten.ort, karten.kursRest > 0 ? ring(karten.kursRest / KURSZEIT, karten.kursRest) : ''); }
+function begleitung(g: Game) { const c = karten.sonder === null ? null : g.charters.find(x => x.id === karten.sonder && x.sonder && x.ship != null); if (!c) { karten.sonder = null; return ''; } return sonderKarte(g, c, karten.ort, karten.kursRest > 0 ? ring(karten.kursRest / KURSZEIT, karten.kursRest) : '', karten.zieht); }
 /** Linke Spalte. Auf ganzen Seiten bleibt nur ein schmaler Hinweis, der sich aufklappen lässt. */
 export function kartenHtml(g: Game, seite: boolean) {
   const c = g.crises[0], show = c && karten.krise === c.id; if (g.x.event) { const e = eventDef(g.x.event.id), x = eventCtx(g); if ((e.need === 'ship' && !x.ship) || (e.need === 'rival' && !x.rival)) g.x.event = null; }
