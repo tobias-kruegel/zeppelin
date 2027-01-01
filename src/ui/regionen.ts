@@ -11,6 +11,8 @@ type C = CanvasRenderingContext2D; type Pr = (p: [number, number]) => [number, n
 type Text = (t: string, x: number, y: number, s: number, w?: number, col?: string, halo?: string) => void;
 /** Trefferfläche auf der Karte. id: „R:alpen“ für eine Region, „P:midi“ für einen Plan */
 export interface Treffer { id: string; b: number[] }
+/** Wo ein Ort auf dem Schirm steht, mit den Halbachsen seines Rings. Stadtbilder rücken vom Wasser weg, die Koordinaten allein träfen sie nicht */
+export type Ring = (id: string) => { q: number[]; rx: number; ry: number } | null;
 const punkt = (o: string): [number, number] => [city(o).lon, city(o).lat];
 
 // ---------- Gebiete ----------
@@ -20,16 +22,16 @@ function gebiet(p: number[][], rand: number) {
   h.forEach((q, i) => { const v = h[(i + h.length - 1) % h.length], n = h[(i + 1) % h.length], w = (a: number[], b: number[]) => Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2; f.arc(q[0], q[1], rand, w(v, q), w(q, n)); }); f.closePath(); return f;
 }
 /** Zarte Umrisse in der Farbe dessen, der führt. Die gewählte Region zeichnet zeichneWahl */
-export function zeichneGebiete(c: C, pr: Pr, g: Game, k: number, an: string | null) {
+export function zeichneGebiete(c: C, ring: Ring, g: Game, k: number, an: string | null) {
   if (k < 420 || k > 7000) return; const zart = Math.min(1, (k - 420) / 300, (7000 - k) / 2000);
-  for (const r of REGIONEN) { const q = r.orte.map(o => pr(punkt(o))); if (an === 'R:' + r.id || q.some(x => !x)) continue; const f = gebiet(q as number[][], 12 + k * .012), farbe = farbeVon(fuehrt(g, r.id)); c.save(); c.globalAlpha = zart * .07; c.fillStyle = farbe; c.fill(f); c.globalAlpha = zart * .5; c.setLineDash([7, 6]); c.lineWidth = 1.5; c.strokeStyle = farbe; c.stroke(f); c.restore(); }
+  for (const r of REGIONEN) { const q = r.orte.map(o => ring(o)?.q); if (an === 'R:' + r.id || q.some(x => !x)) continue; const f = gebiet(q as number[][], 12 + k * .012), farbe = farbeVon(fuehrt(g, r.id)); c.save(); c.globalAlpha = zart * .07; c.fillStyle = farbe; c.fill(f); c.globalAlpha = zart * .5; c.setLineDash([7, 6]); c.lineWidth = 1.5; c.strokeStyle = farbe; c.stroke(f); c.restore(); }
 }
 /** Die gewählte Region über Wolken und Nacht: Ringsum wird die Karte dunkler, ein kräftiger Rand und Ringe zeigen, was dazugehört */
-export function zeichneWahl(c: C, pr: Pr, g: Game, k: number, W: number, H: number, an: string | null, ring: number) {
-  const r = an?.[0] === 'R' ? region(an.slice(2)) : null, q = r?.orte.map(o => pr(punkt(o))); if (!r || !q || q.some(x => !x)) return;
-  const wer = fuehrt(g, r.id), farbe = wer ? farbeVon(wer) : '#f4ead0', f = gebiet(q as number[][], 16 + k * .016), rund = new Path2D(f); rund.rect(0, 0, W, H); c.save(); c.fillStyle = '#0a1218'; c.globalAlpha = .46; c.fill(rund, 'evenodd'); c.fillStyle = farbe; c.globalAlpha = .13; c.fill(f); c.globalAlpha = 1; c.lineJoin = 'round';
+export function zeichneWahl(c: C, ring: Ring, g: Game, k: number, W: number, H: number, an: string | null) {
+  const r = an?.[0] === 'R' ? region(an.slice(2)) : null, l = r?.orte.map(ring); if (!r || !l || l.some(x => !x)) return;
+  const wer = fuehrt(g, r.id), farbe = wer ? farbeVon(wer) : '#f4ead0', f = gebiet(l.map(x => x!.q), 16 + k * .016), rund = new Path2D(f); rund.rect(0, 0, W, H); c.save(); c.fillStyle = '#0a1218'; c.globalAlpha = .46; c.fill(rund, 'evenodd'); c.fillStyle = farbe; c.globalAlpha = .13; c.fill(f); c.globalAlpha = 1; c.lineJoin = 'round';
   for (const [b, s] of [[8, '#11181cb0'], [4.5, farbe], [1.2, '#fff6e0c0']] as const) { c.lineWidth = b; c.strokeStyle = s; c.stroke(f); }
-  for (const p of q as number[][]) for (const [b, s] of [[5, '#11181cb0'], [2.5, '#fff6e0']] as const) { c.beginPath(); c.ellipse(p[0], p[1], ring, ring * .74, 0, 0, 7); c.lineWidth = b; c.strokeStyle = s; c.stroke(); } c.restore();
+  for (const p of l) for (const [b, s] of [[5, '#11181cb0'], [2.5, '#fff6e0']] as const) { c.beginPath(); c.ellipse(p!.q[0], p!.q[1], p!.rx, p!.ry, 0, 0, 7); c.lineWidth = b; c.strokeStyle = s; c.stroke(); } c.restore();
 }
 /** Name der Region und darunter, wie sich die Gäste verteilen */
 export function zeichneRegionSchilder(c: C, pr: Pr, g: Game, k: number, W: number, H: number, an: string | null, voll: number[][]): Treffer[] {
