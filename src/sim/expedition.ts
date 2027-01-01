@@ -1,5 +1,6 @@
 // Expeditionen: Ein Schiff fährt mit knapper Ausrüstung über mehrere Etappen ins Unbekannte. Nach jeder Etappe geht es weiter oder heim
 import { geoDistance } from 'd3-geo';
+import * as A from './anlass';
 import { TECHS, city } from './data';
 import * as D from './depth';
 import * as G from './game';
@@ -95,7 +96,7 @@ export function gesperrt(g: Game): string | null {
   if (g.hour < x.ruhe) { const t = Math.ceil((x.ruhe - g.hour) / 24); return `Die Ausrüstung wird noch getrocknet und geflickt, ${t > 1 ? `${t} Tage` : 'einen Tag'}.`; } return null;
 }
 export function schiffProblem(g: Game, s: Ship): string | null {
-  if (s.status === 'fahrt') return 'unterwegs'; if (s.status === 'werft') return 'in der Halle'; if (H.beschaedigt(s)) return 'beschädigt'; if (s.charter != null) return 'hat einen Auftrag'; if (s.plan) return 'wartet auf den Umbau'; if (g.x.s.rennen?.ship === s.id || g.crises.some(c => c.ship === s.id) || g.x.s.karte.da?.ship === s.id) return 'gerade beschäftigt'; if (s.cond < 60) return 'Zustand unter 60 %'; if (etappenKm(s) < 560) return 'Reichweite zu klein'; return null;
+  if (s.status === 'fahrt') return 'unterwegs'; if (s.status === 'werft') return 'in der Halle'; if (H.beschaedigt(s)) return 'beschädigt'; if (s.charter != null) return 'hat einen Auftrag'; if (s.plan) return 'wartet auf den Umbau'; if (A.zugesagt(g, s) && g.hour > A.anreise(g.x.gross.fest!) - 24 * 45) return 'für das Fest vorgemerkt'; if (g.x.s.rennen?.ship === s.id || g.crises.some(c => c.ship === s.id) || g.x.s.karte.da?.ship === s.id) return 'gerade beschäftigt'; if (s.cond < 60) return 'Zustand unter 60 %'; if (etappenKm(s) < 560) return 'Reichweite zu klein'; return null;
 }
 export const startbar = (g: Game) => !gesperrt(g) && g.ships.some(s => !schiffProblem(g, s));
 export const anreise = (s: Ship) => { const c = city(s.at); return km([c.lon, c.lat], BASIS.p); };

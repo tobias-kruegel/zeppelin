@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as G from '../src/sim/game';
+import * as A from '../src/sim/anlass';
 import * as E from '../src/sim/expedition';
 import { MODULES, modK } from '../src/sim/extras';
 import { lenkbar, kursText } from '../src/sim/karte';
@@ -45,4 +46,10 @@ describe('Spielstände', () => {
   it('ein alter Stand ohne Expeditionen lädt', () => { const o = JSON.parse(JSON.stringify(bereit())); delete o.x.exp; const g = G.migrate(o); expect(g.x.exp).toEqual(E.neueExpeditionen()); for (let i = 0; i < 72; i++) G.tick(g); expect(E.startbar(g)).toBe(true); });
   it('eine laufende Expedition übersteht Speichern und Laden', () => { let g = bereit(); los(g); E.weiter(g, 0); for (let i = 0; i < 3; i++) G.tick(g); g = G.migrate(JSON.parse(JSON.stringify(g))); expect(spiele(g, 'kuehn', 3)).toBeTruthy(); });
   it('ohne Schiff endet die Expedition', () => { const g = bereit(); los(g); g.ships = []; for (let i = 0; i < 30; i++) G.tick(g); expect(E.laeuft(g)).toBeNull(); });
+});
+describe('Zusammen mit großen Ereignissen', () => {
+  const fest = (g: G.Game, tage: number) => { g.ports.stu = { level: 2, next: 0, ready: 0 }; A.festStarten(g, 'expo', 'stu', 1903, g.hour + tage * 24); return g.x.gross.fest!; };
+  it('ein Schiff auf Expedition lässt sich nicht vormerken, danach schon', () => { const g = bereit(), f = fest(g, 200); los(g); expect(A.einplanen(g, g.ships[0].id)).toMatch(/Expedition/); expect(f.zusagen).toEqual([]); spiele(g, 'ruhig', 1); expect(A.einplanen(g, g.ships[0].id)).toBeNull(); });
+  it('kurz vor dem Fest bleibt ein vorgemerktes Schiff da, lange vorher darf es los', () => { const g = bereit(), f = fest(g, 200), s = g.ships[0]; expect(A.einplanen(g, s.id)).toBeNull(); expect(E.schiffProblem(g, s)).toBeNull(); f.ab = g.hour + 30 * 24; expect(E.schiffProblem(g, s)).toMatch(/Fest/); });
+  it('Fest und Ausbruch stören eine laufende Expedition nicht, auch nicht nach dem Laden', () => { let g = bereit(); fest(g, 14); los(g); const v = A.VULKANE[0]; A.stoerungStarten(g, { art: 'vulkan', name: v.name, seit: g.hour, bis: g.hour + 300, p: v.p, r: 700, dreh: 90, zug: 800 }); g = G.migrate(JSON.parse(JSON.stringify(g))); expect(spiele(g, 'kuehn', 3).titel).toBeTruthy(); for (let i = 0; i < 2400; i++) { G.tick(g); g.x.event = null; } expect(g.ships[0].cond).toBeGreaterThan(0); });
 });

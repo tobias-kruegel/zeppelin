@@ -15,6 +15,8 @@ Das Spiel soll abwechslungsreicher werden. Eine Expedition ist eine Reise, die m
 - Eine Kiste reicht für zwei Abschnitte von 450 km. Jeder fehlende Vorrat kostet 9 Punkte Zustand. Das gilt auch für den Rückweg bis Hammerfest.
 - Das Schiff wartet im Lager beliebig lange. Es geht nie verloren: Bei höchstens 15 % Zustand wird es heimgeholt, mit der Hälfte der Funde.
 
+- Ein Schiff auf Expedition lässt sich nicht für ein großes Fest vormerken. Wer vorgemerkt ist, bricht in den 45 Tagen vor der Anreise zum Fest nicht mehr auf. Asche und Streik betreffen Expeditionen nicht.
+
 ## Heimkehr
 - Funde bringen Geld, Ruf, Forschung und einen Platz in der Sammlung (13 Funde). Je tiefer im Eis, desto mehr.
 - Vier Einbauten gibt es nur hier: Nordkompass, Polarhaut, Polaröl und Kufen. Erst nach dem Fund stehen sie in der Werft.
