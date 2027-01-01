@@ -39,5 +39,13 @@ const schild = (c: C, x: number, y: number, r: number, z: Zug, eckig: boolean, f
 export const hafenZeichen = (c: C, x: number, y: number, r: number, stufe: number, fertig = true) => schild(c, x, y, r, HAFEN[Math.min(stufe, 4)], false, fertig);
 /** Eckiges Schild einer Anlage, ab der zweiten Ausbaustufe mit goldenen Punkten */
 export const anlageZeichen = (c: C, x: number, y: number, r: number, id: string, fertig = true, stufe = 1) => { const z = ANLAGE[id]; if (z) schild(c, x, y, r, z, true, fertig); if (stufe > 1) for (let i = 0; i < stufe; i++) { c.beginPath(); c.arc(x + (i - (stufe - 1) / 2) * r * .62, y + r, r * .24, 0, 7); c.fillStyle = GOLD; c.fill(); c.lineWidth = 1; c.strokeStyle = '#5a2417'; c.stroke(); } };
+/** Was aus einem Ort geworden ist: Kurort, Industriestadt, Postknoten oder auf dem Rückzug. Ab der zweiten Ausprägung mit Punkten */
+const WANDEL: Record<string, Zug> = {
+  kur: c => { c.beginPath(); c.arc(0, .1, .46, Math.PI, 0); c.fill(); linie(c, [-.72, .14], [.72, .14]); linie(c, [0, -.36], [0, -.62]); for (const y of [.4, .66]) { c.beginPath(); c.moveTo(-.6, y); c.bezierCurveTo(-.3, y - .22, -.3, y + .22, 0, y); c.bezierCurveTo(.3, y - .22, .3, y + .22, .6, y); c.stroke(); } },
+  industrie: c => { c.beginPath(); c.moveTo(-.7, .62); c.lineTo(-.7, -.02); c.lineTo(-.28, -.3); c.lineTo(-.28, -.02); c.lineTo(.12, -.3); c.lineTo(.12, -.02); c.lineTo(.3, -.02); c.lineTo(.36, -.72); c.lineTo(.6, -.72); c.lineTo(.7, .62); c.fill(); },
+  post: ANLAGE.postamt,
+  fort: c => { linie(c, [-.6, -.42], [-.1, .1], [.12, -.12], [.58, .42]); linie(c, [.6, 0], [.6, .46], [.14, .46]); },
+};
+export const wandelZeichen = (c: C, x: number, y: number, r: number, art: string, n: number) => { schild(c, x, y, r, WANDEL[art], false, art !== 'fort'); if (n > 1) for (let i = 0; i < n; i++) { c.beginPath(); c.arc(x + (i - (n - 1) / 2) * r * .62, y + r, r * .22, 0, 7); c.fillStyle = GOLD; c.fill(); c.lineWidth = .8; c.strokeStyle = MATT; c.stroke(); } };
 /** Feiner heller Ring um das Gelände, angewählt in Gold */
 export const gelaende = (c: C, x: number, y: number, rx: number, an: boolean) => { c.beginPath(); c.ellipse(x, y, rx, rx * .52, 0, 0, 7); c.strokeStyle = an ? '#3a2a1a90' : '#3a2a1a38'; c.lineWidth = an ? 3.6 : 2.4; c.stroke(); c.strokeStyle = an ? GOLD : '#f4ead09c'; c.lineWidth = an ? 2 : 1.1; c.stroke(); };

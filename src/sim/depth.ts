@@ -9,6 +9,7 @@ import { neueRegionen, type RegionStand } from './regionen';
 import { neueSpannung, zaehle, type Spannung } from './spannung';
 import { neuerHandel, type Handel } from './gebraucht';
 import { neuesBuero, type Buero } from './ingenieure';
+import { nachfrageK, umschlag, wandelTag, type Wandel } from './wandel';
 import { bauPreis, jeWare, market, materialNehmen, neuerMarkt, workIncome, type Markt } from './markt';
 export * from './markt';
 import type { Captain, Game, Rival, Route, Ship } from './game';
@@ -24,9 +25,10 @@ export interface Anlage { id: string; ready: number; /** fehlt in Stufe 1 */ stu
 export interface Depth {
   policies: string[]; crew: Captain[]; applicants: Captain[]; favor: Record<string, number>; build: Record<string, Anlage[]>; wishes: Wish[];
   price: Record<Good, number>; stock: Record<Good, number>; works: Record<string, number>; econ: { level: number; until: number }; trust: number; race: Record<string, number>; transfers: number;
+  /** Wachstum und Art der Orte */ orte: Record<string, Wandel>;
   event: { id: string; ship?: number; rival?: string; city?: string; bis?: number } | null; later: { h: number; id: string; ship?: number; rival?: string; city?: string }[]; flags: Record<string, number>; nextEvent: number; film: Film | null; szenen: Szene[]; /** Erfahrung der Reederei */ xp: number; /** Stufen der Verfeinerungen und Meisterschaften */ skills: Record<string, number>; /** zählt Änderungen am Baum */ skillsN: number; /** Ziele, Glückssträhne, Wettfahrten */ s: Spannung; /** Gebrauchte Schiffe */ handel: Handel; /** Wettstreit um Regionen */ reg: RegionStand; /** Ingenieure mit Namen */ buero: Buero; /** Verbrauch, Einkaufspreise und Wirkung der Märkte */ markt: Markt;
 }
-export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { ...jeWare(1), helium: 1.1 }, stock: jeWare(0), works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null, szenen: [], xp: 0, skills: {}, skillsN: 0, s: neueSpannung(), handel: neuerHandel(), reg: neueRegionen(), buero: neuesBuero(), markt: neuerMarkt() });
+export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { ...jeWare(1), helium: 1.1 }, stock: jeWare(0), works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null, szenen: [], xp: 0, skills: {}, skillsN: 0, s: neueSpannung(), handel: neuerHandel(), reg: neueRegionen(), buero: neuesBuero(), markt: neuerMarkt(), orte: {} });
 export const pol = (g: Game, id: string) => g.x.policies.includes(id);
 export const openPolicies = (g: Game) => { for (let e = 0; e <= g.epoch; e++) if (!POLICIES.some(p => p.epoch === e && pol(g, p.id))) return POLICIES.filter(p => p.epoch === e); return []; };
 export function choosePolicy(g: Game, id: string) { if (!openPolicies(g).some(p => p.id === id)) return 'Diese Leitlinie steht jetzt nicht zur Wahl.'; g.x.policies.push(id); G.note(g, `Neue Leitlinie: ${POLICIES.find(p => p.id === id)!.name}.`, 'gut'); return null; }
@@ -91,7 +93,7 @@ function wishes(g: Game) {
   x.wishes.push(w); G.note(g, `Der Stadtrat von ${city(c).name} hat einen Wunsch: ${wishText(w)}.`);
 }
 /** Ein Ort dankt für die Gäste, die dort ein- oder aussteigen. Wer nur durchfährt, zählt nicht. */
-export function served(g: Game, s: Ship) { const an = anBord(g, s), gaeste = (c: string) => an.reduce((a, x) => a + ((c === s.from ? x.von : x.nach) === c ? x.n : 0), 0); for (const c of [s.from, s.to]) { addFavor(g, c, .02 + gaeste(c) * .004 * (built(g, c, 'hotel') ? 1.6 : 1) * (built(g, c, 'garten') ? 1.25 : 1)); for (const w of g.x.wishes) if (w.city === c) { if (w.kind === 'gaeste') w.got += gaeste(c); if (w.kind === 'fracht') w.got += s.load.mail + s.load.freight; } } const gast = bauK(g, s.to, 'hotel') * 7 + bauK(g, s.to, 'garten') * 2; if (gast && gaeste(s.to)) G.pay(g, 'praemien', gaeste(s.to) * gast * G.wages(g)); if (built(g, s.to, 'dock')) s.cond = Math.min(100, s.cond + 1.6 * bauK(g, s.to, 'dock')); s.captain.tired = Math.max(0, s.captain.tired - 5 * bauK(g, s.to, 'heimstatt')); }
+export function served(g: Game, s: Ship) { const an = anBord(g, s), gaeste = (c: string) => an.reduce((a, x) => a + ((c === s.from ? x.von : x.nach) === c ? x.n : 0), 0); for (const c of [s.from, s.to]) { umschlag(g, c, gaeste(c), s.load.mail, s.load.freight); addFavor(g, c, .02 + gaeste(c) * .004 * (built(g, c, 'hotel') ? 1.6 : 1) * (built(g, c, 'garten') ? 1.25 : 1)); for (const w of g.x.wishes) if (w.city === c) { if (w.kind === 'gaeste') w.got += gaeste(c); if (w.kind === 'fracht') w.got += s.load.mail + s.load.freight; } } const gast = bauK(g, s.to, 'hotel') * 7 + bauK(g, s.to, 'garten') * 2; if (gast && gaeste(s.to)) G.pay(g, 'praemien', gaeste(s.to) * gast * G.wages(g)); if (built(g, s.to, 'dock')) s.cond = Math.min(100, s.cond + 1.6 * bauK(g, s.to, 'dock')); s.captain.tired = Math.max(0, s.captain.tired - 5 * bauK(g, s.to, 'heimstatt')); }
 
 // ---------- Umsteiger ----------
 /** Reisende über einen Umsteigeort: Zwei Linien, die sich an einer Fahrgasthalle treffen, füllen einander die Plätze */
@@ -101,8 +103,8 @@ export function transfers(g: Game, r: Route, a: string, b: string) {
 /** Alles, was die Nachfrage zwischen zwei Orten zusätzlich verändert */
 export function demandK(g: Game, a: string, b: string) {
   const e = ECON[g.x.econ.level].d, f = .9 + (favor(g, a) + favor(g, b)) / 1000, tr = .5 + g.x.trust / 156, h = (c: string) => (1 + .08 * bauK(g, c, 'gasthalle')) * bahn(c) * (G.portLevel(g, c) > 3 ? 1.1 : 1), bahn = (c: string) => 1 + .06 * bauK(g, c, 'bahn'), alle = bahn(a) * bahn(b), zoll = G.dist(a, b) > 500 ? (1 + .12 * bauK(g, a, 'zoll')) * (1 + .12 * bauK(g, b, 'zoll')) : 1, m = G.dateOf(g).getUTCMonth(), warm = g.ships.some(s => mod(s, 'heizung') && g.routes.some(r => r.id === s.route && r.stops.includes(a) && r.stops.includes(b))), winter = Math.abs(city(a).lat) > 40 && [11, 0, 1].includes(m) && !warm ? .8 : m === 6 || m === 7 ? 1.1 : 1, he = g.ships.length && pol(g, 'heliumwelt') ? 1 + .15 * g.ships.filter(s => s.design.gas === 'He').length / g.ships.length : 1;
-  const war = g.rivals.some(r => !r.owned && r.war > g.hour && r.links.some(l => l.includes(a) || l.includes(b))) ? .9 : 1;
-  return { pax: G.K(g, 'nachfrage') * e * f * tr * h(a) * h(b) * zoll * winter * he * war * (pol(g, 'volk') ? 1.2 : 1), mail: e * alle * (1 + .45 * bauK(g, a, 'postamt')) * (1 + .45 * bauK(g, b, 'postamt')), freight: e * alle * zoll * (1 + .5 * bauK(g, a, 'schuppen')) * (1 + .5 * bauK(g, b, 'schuppen')) * (1 + .4 * bauK(g, a, 'kuehlhaus')) * (1 + .4 * bauK(g, b, 'kuehlhaus')) };
+  const war = g.rivals.some(r => !r.owned && r.war > g.hour && r.links.some(l => l.includes(a) || l.includes(b))) ? .9 : 1, o = nachfrageK(g, a, b);
+  return { pax: o.pax * G.K(g, 'nachfrage') * e * f * tr * h(a) * h(b) * zoll * winter * he * war * (pol(g, 'volk') ? 1.2 : 1), mail: o.mail * e * alle * (1 + .45 * bauK(g, a, 'postamt')) * (1 + .45 * bauK(g, b, 'postamt')), freight: o.freight * e * alle * zoll * (1 + .5 * bauK(g, a, 'schuppen')) * (1 + .5 * bauK(g, b, 'schuppen')) * (1 + .4 * bauK(g, a, 'kuehlhaus')) * (1 + .4 * bauK(g, b, 'kuehlhaus')) };
 }
 
 // ---------- Rivalen ----------
@@ -130,7 +132,7 @@ export const rivalMay = (g: Game, r: Rival, a: string, b: string) => !(r.pact > 
 export const taxRate = (p: number) => clamp(.1 + Math.log10(Math.max(1, p / 1e5)) * .12, .08, .5);
 // ---------- Tagesablauf ----------
 export function depthDay(g: Game) {
-  const x = g.x, d = G.dateOf(g); market(g); wishes(g); rivalry(g); G.pay(g, 'werke', workIncome(g)); G.pay(g, 'loehne', -x.crew.reduce((a, c) => a + c.wage * .7, 0) * G.wages(g)); G.pay(g, 'unterhalt', -Object.values(x.build).flat().reduce((a, b) => a + (b.ready <= g.hour ? BUILDINGS.find(q => q.id === b.id)!.upkeep * BAU_UNTERHALT[b.stufe ?? 1] : 0), 0) * G.wages(g));
+  const x = g.x, d = G.dateOf(g); market(g); wishes(g); rivalry(g); wandelTag(g); G.pay(g, 'werke', workIncome(g)); G.pay(g, 'loehne', -x.crew.reduce((a, c) => a + c.wage * .7, 0) * G.wages(g)); G.pay(g, 'unterhalt', -Object.values(x.build).flat().reduce((a, b) => a + (b.ready <= g.hour ? BUILDINGS.find(q => q.id === b.id)!.upkeep * BAU_UNTERHALT[b.stufe ?? 1] : 0), 0) * G.wages(g));
   for (const [c, l] of Object.entries(x.build)) for (const b of l) if (b.aus && b.aus <= g.hour) { b.stufe = (b.stufe ?? 1) + 1; delete b.aus; delete b.gezahlt; G.note(g, `${BUILDINGS.find(q => q.id === b.id)!.name} in ${city(c).name}: Stufe ${b.stufe} ist fertig.`, 'gut'); }
   if (built(g, HOME, 'museum')) G.pay(g, 'praemien', (30 + g.rep * 1.6) * bauK(g, HOME, 'museum') * G.wages(g));
   for (const c of x.crew) c.tired = Math.max(0, c.tired - 3.2); for (const s of g.ships) if (s.status !== 'fahrt') s.captain.tired = Math.max(0, s.captain.tired - (s.status === 'werft' ? 3 : .9));
