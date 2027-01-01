@@ -140,8 +140,8 @@ export const CABINS: Cabin[] = [
   { id: 'offen', name: 'Offene Gondel', kg: 100, cost: 900, fare: 1, maxH: 9 }, { id: 'salon', name: 'Salon', kg: 145, cost: 3200, fare: 1.4, maxH: 22, req: 'salon' },
   { id: 'kabine', name: 'Schlafkabinen', kg: 260, cost: 8000, fare: 1.45, maxH: 140, req: 'kabine' }, { id: 'decks', name: 'Decks im Rumpf', kg: 340, cost: 14000, fare: 1.75, maxH: 200, req: 'decks' },
 ];
-/** Ein Spieltag dauert auf dem Schirm viermal so lange wie früher. Bau, Umbau, Überholung und Forschung brauchen dafür nur ein Viertel der Tage, die Wartezeit am Schirm bleibt also gleich */
-export const STRAFF = 4;
+/** Ein Spieltag dauert auf dem Schirm achtmal so lange wie ganz am Anfang. Bau, Umbau, Überholung und Forschung brauchen dafür nur ein Achtel der Tage, die Wartezeit am Schirm bleibt also gleich. Wer das ändert, muss in game.ts die Fassung der Spielstände erhöhen und laufende Arbeiten umrechnen */
+export const STRAFF = 8;
 /** Kürzt eine Dauer oder Arbeitsmenge im gleichen Verhältnis */
 export const gestrafft = (tage: number) => Math.ceil(tage / STRAFF);
 export interface HallType { id: string; name: string; L: number; D: number; workers: number; cost: number; days: number; req?: string }

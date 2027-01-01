@@ -29,7 +29,7 @@ export function quote(g: Game, s: Ship, d: Design): Quote {
   if (d.L < o.L || d.L > maxLength(g, s) || d.D !== o.D || d.frame !== o.frame) problems.push('Durchmesser und Gerippe stehen fest, die Länge kann höchstens um ein Viertel wachsen.');
   const r = g.routes.find(x => x.id === s.route); if (r) for (let i = 1; i < r.stops.length; i++) { const p = legProblem(g, { design: d, techs: T } as Ship, r.stops[i - 1], r.stops[i]); if (p) { warnings.unshift(`Danach fällt die Linie weg. ${p}`); break; } }
   if (changed && fit.some(h => hallenTeil(g, h, 'dreherei'))) items.push(['Eigene Dreherei', -Math.round(items.reduce((x, i) => x + i[1], 0) * .08)]);
-  const work = b.work * Math.min(.85, w), workers = Math.max(1, ...fit.map(h => umbauKraft(g, h, HALLS.find(t => t.id === h.type)!.workers))); return { items, cost: items.reduce((x, i) => x + i[1], 0), work, days: Math.max(2, Math.ceil(work / workers)), problems, warnings };
+  const work = b.work * Math.min(.85, w), workers = Math.max(1, ...fit.map(h => umbauKraft(g, h, HALLS.find(t => t.id === h.type)!.workers))); return { items, cost: items.reduce((x, i) => x + i[1], 0), work, days: Math.max(1, Math.ceil(work / workers)), problems, warnings };
 }
 const umbauKraft = (g: Game, h: Hall, workers: number) => workers * (hallenTeil(g, h, 'dreherei') ? 1.3 : 1) * (hallenTeil(g, h, 'kranbahn') ? 1.15 : 1);
 /** Eine freie Halle, am liebsten eine mit eigener Dreherei */
