@@ -48,12 +48,21 @@ export function pickTalent(g: Game, name: string, id: string) { const c = allCap
 export const allCaptains = (g: Game) => [...g.ships.map(s => s.captain), ...g.x.crew];
 export function hireCaptain(g: Game, name: string) { const c = g.x.applicants.find(x => x.name === name); if (!c) return 'Dieser Bewerber ist nicht mehr da.'; const p = hirePrice(c); if (g.cash < p) return 'Dafür reicht das Geld nicht.'; G.pay(g, 'loehne', -p); g.x.applicants = g.x.applicants.filter(x => x !== c); g.x.crew.push(c); return null; }
 export const hirePrice = (c: Captain) => Math.round((400 + c.skill * 45) / 100) * 100;
-export function fireCaptain(g: Game, name: string) { g.x.crew = g.x.crew.filter(c => c.name !== name); }
-export function swapCaptain(g: Game, s: Ship, name: string) { if (s.status === 'fahrt') return 'Den Wechsel gibt es erst am Boden.'; const c = g.x.crew.find(x => x.name === name); if (!c) return 'Nicht in der Reserve.'; g.x.crew = g.x.crew.filter(x => x !== c); g.x.crew.push(s.captain); s.captain = c; return null; }
+export function fireCaptain(g: Game, name: string) { g.x.crew = g.x.crew.filter(c => c.name !== name); for (const s of g.ships) if (s.abloese === name) delete s.abloese; }
+/** Das Schiff, auf dem dieser Kapitän nach der nächsten Landung übernimmt */
+export const vorgemerkt = (g: Game, name: string) => g.ships.find(s => s.abloese === name);
+/** Kapitäne an Land, die noch keinem Schiff versprochen sind */
+export const freieReserve = (g: Game) => g.x.crew.filter(c => !vorgemerkt(g, c.name));
+/** Ein Schiff verliert seinen Kapitän: Erst kommt der vorgemerkte, dann die freie Reserve, sonst ein neuer */
+export function nachruecken(g: Game, s: Ship) { const c = g.x.crew.find(c => c.name === s.abloese) ?? freieReserve(g)[0]; delete s.abloese; if (c) g.x.crew = g.x.crew.filter(x => x !== c); s.captain = c ?? newCaptain(g); }
+/** Nach der Landung in einer Stadt geht der vorgemerkte Kapitän an Bord */
+export function abloesen(g: Game, s: Ship) { const n = s.abloese, alt = s.captain.name; if (!n || s.status === 'fahrt') return; delete s.abloese; if (!swapCaptain(g, s, n)) G.note(g, `${n} löst ${alt} in ${city(s.at).name} auf ${s.design.name} ab.`); }
+/** Am Boden wechselt der Kapitän sofort, während der Fahrt wird der Wechsel für die nächste Landung vorgemerkt */
+export function swapCaptain(g: Game, s: Ship, name: string) { const c = g.x.crew.find(x => x.name === name); if (!c) return 'Nicht in der Reserve.'; const o = vorgemerkt(g, name); if (o && o !== s) return `${name} ist schon für die ${o.design.name} vorgemerkt.`; if (s.status === 'fahrt') { s.abloese = name; return null; } delete s.abloese; g.x.crew = g.x.crew.filter(x => x !== c); g.x.crew.push(s.captain); s.captain = c; return null; }
 export function tire(g: Game, s: Ship) { const c = s.captain; c.tired = Math.min(100, c.tired + .085 * (trait(c, 'ruhig') ? .65 : 1) * (trait(c, 'morgenmuffel') ? 1.5 : 1) * (pol(g, 'schule') ? .8 : 1) * G.K(g, 'ermuedung') * modK(s.design, 'ermuedung')); }
 /** Ein müder Kapitän macht Fehler */
 export const tiredFactor = (c: Captain) => 1 + Math.max(0, c.tired - 60) / 80;
-export function relieve(g: Game, s: Ship) { if (s.at !== HOME || s.captain.tired < 65 || s.charter != null) return; const c = g.x.crew.filter(c => c.tired < 25).sort((a, b) => b.skill - a.skill)[0]; if (c) { const o = s.captain; swapCaptain(g, s, c.name); G.note(g, `${c.name} löst ${o.name} auf ${s.design.name} ab.`); } }
+export function relieve(g: Game, s: Ship) { if (s.at !== HOME || s.captain.tired < 65 || s.charter != null || s.abloese) return; const c = freieReserve(g).filter(c => c.tired < 25).sort((a, b) => b.skill - a.skill)[0]; if (c) { const o = s.captain; swapCaptain(g, s, c.name); G.note(g, `${c.name} löst ${o.name} auf ${s.design.name} ab.`); } }
 
 // ---------- Ausstattung und Werte eines Schiffs ----------
 export const mod = (s: { design: { mods?: string[] } }, id: string) => !!s.design.mods?.includes(id);
@@ -137,7 +146,7 @@ export function depthDay(g: Game) {
   for (const [c, l] of Object.entries(x.build)) for (const b of l) if (b.aus && b.aus <= g.hour) { b.stufe = (b.stufe ?? 1) + 1; delete b.aus; delete b.gezahlt; G.note(g, `${BUILDINGS.find(q => q.id === b.id)!.name} in ${city(c).name}: Stufe ${b.stufe} ist fertig.`, 'gut'); }
   if (built(g, HOME, 'museum')) G.pay(g, 'praemien', (30 + g.rep * 1.6) * bauK(g, HOME, 'museum') * G.wages(g));
   for (const c of x.crew) c.tired = Math.max(0, c.tired - 3.2); for (const s of g.ships) if (s.status !== 'fahrt') s.captain.tired = Math.max(0, s.captain.tired - (s.status === 'werft' ? 3 : .9));
-  if (d.getUTCDate() === 2 && d.getUTCMonth() === 0) for (const c of allCaptains(g)) if (G.yearOf(g) - c.born > 61 + G.rnd(g) * 5) { const s = g.ships.find(s => s.captain === c); x.crew = x.crew.filter(o => o !== c); if (s) s.captain = x.crew.shift() ?? newCaptain(g); G.addRep(g, 1); G.note(g, `${c.name} geht in den Ruhestand${s ? `. ${s.captain.name} übernimmt die ${s.design.name}` : ''}.`); }
+  if (d.getUTCDate() === 2 && d.getUTCMonth() === 0) for (const c of allCaptains(g)) if (G.yearOf(g) - c.born > 61 + G.rnd(g) * 5) { const s = g.ships.find(s => s.captain === c); x.crew = x.crew.filter(o => o !== c); const v = vorgemerkt(g, c.name); if (v) delete v.abloese; if (s) nachruecken(g, s); G.addRep(g, 1); G.note(g, `${c.name} geht in den Ruhestand${s ? `. ${s.captain.name} übernimmt die ${s.design.name}` : ''}.`); }
   if (d.getUTCDate() === 3 && d.getUTCMonth() === 0) { const p = g.books.slice(-12).reduce((a, b) => a + Object.values(b.book).reduce((q, v) => q + v, 0), 0); if (p > 20000) { const t = p * taxRate(p); G.pay(g, 'steuern', -t); G.note(g, `Steuerbescheid: ${Math.round(t).toLocaleString('de-DE')} Mark, das sind ${Math.round(taxRate(p) * 100)} % des Jahresgewinns.`); } }
   const cap = 72 + 24 * (g.ships.length ? g.ships.filter(s => s.design.gas === 'He' || mod(s, 'schutzgas')).length / g.ships.length : 0) + g.ships.filter(s => s.captain.talents.includes('vorbild')).length; if (x.trust < cap) x.trust = Math.min(cap, x.trust + .02 * G.K(g, 'vertrauen') * (1 + .4 * bauK(g, HOME, 'museum')) * (pol(g, 'vorsicht') ? 2 : 1) * (g.ships.some(s => s.captain.talents.includes('vorbild')) ? 1.4 : 1)); else x.trust -= .01;
   if (d.getUTCDate() === 1 && d.getUTCMonth() % 2 === 0) { x.applicants = []; const n = 2 + Math.floor(G.rnd(g) * 2); for (let i = 0; i < n; i++) x.applicants.push(newCaptain(g, 15 + g.epoch * 4, 50 + g.epoch * 6)); }

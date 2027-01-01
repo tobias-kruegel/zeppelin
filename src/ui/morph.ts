@@ -4,5 +4,5 @@ function kids(a: Node, b: Node) { let x = a.firstChild, y = b.firstChild; while 
 function one(a: Element, b: Element) {
   for (const t of [...a.attributes]) if (!b.hasAttribute(t.name) && !(a instanceof HTMLDetailsElement && t.name === 'open')) a.removeAttribute(t.name); for (const t of [...b.attributes]) if (a.getAttribute(t.name) !== t.value) a.setAttribute(t.name, t.value);
   if (a.hasAttribute('data-keep')) return; if (a instanceof HTMLInputElement) { const v = b.getAttribute('value') ?? ''; if (a.type === 'checkbox' || a.type === 'radio') a.checked = b.hasAttribute('checked'); else if (a.value !== v && document.activeElement !== a) a.value = v; return; }
-  if (a instanceof HTMLSelectElement) { kids(a, b); const s = [...a.options].find(o => o.hasAttribute('selected')); if (s) a.value = s.value; return; } kids(a, b);
+  if (a instanceof HTMLSelectElement) { kids(a, b); const s = [...a.options].find(o => o.hasAttribute('selected')); if (s && a.value !== s.value) a.value = s.value; return; } kids(a, b);
 }

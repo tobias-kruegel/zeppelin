@@ -85,7 +85,7 @@ export function handelEroeffnen(g: Game) { g.x.handel.seed ^= Math.imul(g.seed, 
 export function kaufen(g: Game, id: number): string | null {
   const h = g.x.handel, a = h.angebote.find(x => x.id === id); if (!a) return 'Dieses Schiff ist schon verkauft.'; if (g.cash < a.preis) return 'Dafür reicht das Geld nicht.';
   pay(g, 'schiffe', -a.preis); h.angebote = h.angebote.filter(x => x !== a); pause(g); g.used.push(a.design.name);
-  const res = g.x.crew.slice().sort((x, y) => y.skill - x.skill)[0]; g.x.crew = g.x.crew.filter(c => c !== res); const cap: Captain = res ?? D.newCaptain(g);
+  const res = D.freieReserve(g).sort((x, y) => y.skill - x.skill)[0]; g.x.crew = g.x.crew.filter(c => c !== res); const cap: Captain = res ?? D.newCaptain(g);
   const s: Ship = { id: g.nid++, design: a.design, techs: a.techs, built: a.built, cond: a.cond, status: 'dock', at: HOME, route: null, leg: 0, dir: 1, from: HOME, to: HOME, km: 1, done: 0, wait: 0, captain: cap, auto: 'fragen', load: { pax: 0, mail: 0, freight: 0 }, late: 0, earned: 0, trips: 0, calm: 0, charter: null, overhaulAt: 55, hoursTotal: 0, gebraucht: true, schaden: a.schaden };
   g.ships.push(s); erfahrung(g, 10); note(g, `Die ${a.design.name} gehört jetzt dir, das Kommando hat ${cap.name}.${a.schaden.length ? ' Vor der ersten Fahrt muss sie in die Halle.' : ''}`, 'gut');
   while (offene(g).length < 2 && frachtauftrag(g)); return null;
