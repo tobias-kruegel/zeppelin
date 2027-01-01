@@ -5,6 +5,7 @@ import { BAU_KRAFT, BAU_PREIS, BAU_STUFEN, BAU_UNTERHALT, BUILDINGS, ECON, MODUL
 import { specs } from './design';
 import { anBord } from './durchgang';
 import * as G from './game';
+import { neueRegionen, type RegionStand } from './regionen';
 import { neueSpannung, zaehle, type Spannung } from './spannung';
 import { neuerHandel, type Handel } from './gebraucht';
 import { neuesBuero, type Buero } from './ingenieure';
@@ -23,9 +24,9 @@ export interface Anlage { id: string; ready: number; /** fehlt in Stufe 1 */ stu
 export interface Depth {
   policies: string[]; crew: Captain[]; applicants: Captain[]; favor: Record<string, number>; build: Record<string, Anlage[]>; wishes: Wish[];
   price: Record<Good, number>; stock: Record<Good, number>; works: Record<string, number>; econ: { level: number; until: number }; trust: number; race: Record<string, number>; transfers: number;
-  event: { id: string; ship?: number; rival?: string; city?: string; bis?: number } | null; later: { h: number; id: string; ship?: number; rival?: string; city?: string }[]; flags: Record<string, number>; nextEvent: number; film: Film | null; szenen: Szene[]; /** Erfahrung der Reederei */ xp: number; /** Stufen der Verfeinerungen und Meisterschaften */ skills: Record<string, number>; /** zählt Änderungen am Baum */ skillsN: number; /** Ziele, Glückssträhne, Wettfahrten */ s: Spannung; /** Gebrauchte Schiffe */ handel: Handel; /** Ingenieure mit Namen */ buero: Buero; /** Verbrauch, Einkaufspreise und Wirkung der Märkte */ markt: Markt;
+  event: { id: string; ship?: number; rival?: string; city?: string; bis?: number } | null; later: { h: number; id: string; ship?: number; rival?: string; city?: string }[]; flags: Record<string, number>; nextEvent: number; film: Film | null; szenen: Szene[]; /** Erfahrung der Reederei */ xp: number; /** Stufen der Verfeinerungen und Meisterschaften */ skills: Record<string, number>; /** zählt Änderungen am Baum */ skillsN: number; /** Ziele, Glückssträhne, Wettfahrten */ s: Spannung; /** Gebrauchte Schiffe */ handel: Handel; /** Wettstreit um Regionen */ reg: RegionStand; /** Ingenieure mit Namen */ buero: Buero; /** Verbrauch, Einkaufspreise und Wirkung der Märkte */ markt: Markt;
 }
-export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { ...jeWare(1), helium: 1.1 }, stock: jeWare(0), works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null, szenen: [], xp: 0, skills: {}, skillsN: 0, s: neueSpannung(), handel: neuerHandel(), buero: neuesBuero(), markt: neuerMarkt() });
+export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { ...jeWare(1), helium: 1.1 }, stock: jeWare(0), works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null, szenen: [], xp: 0, skills: {}, skillsN: 0, s: neueSpannung(), handel: neuerHandel(), reg: neueRegionen(), buero: neuesBuero(), markt: neuerMarkt() });
 export const pol = (g: Game, id: string) => g.x.policies.includes(id);
 export const openPolicies = (g: Game) => { for (let e = 0; e <= g.epoch; e++) if (!POLICIES.some(p => p.epoch === e && pol(g, p.id))) return POLICIES.filter(p => p.epoch === e); return []; };
 export function choosePolicy(g: Game, id: string) { if (!openPolicies(g).some(p => p.id === id)) return 'Diese Leitlinie steht jetzt nicht zur Wahl.'; g.x.policies.push(id); G.note(g, `Neue Leitlinie: ${POLICIES.find(p => p.id === id)!.name}.`, 'gut'); return null; }
@@ -105,6 +106,7 @@ export function demandK(g: Game, a: string, b: string) {
 }
 
 // ---------- Rivalen ----------
+const klein = (r: Rival) => !!RIVALS.find(x => x.id === r.id)?.klein;
 const rname = (r: Rival) => RIVALS.find(x => x.id === r.id)!.name;
 export const mood = (v: number) => v > 45 ? 'freundlich' : v > 12 ? 'umgänglich' : v > -20 ? 'kühl' : 'feindselig';
 export const pactPrice = (g: Game, r: Rival) => Math.round((9000 + r.links.length * 9000) * (1.4 - r.rel / 100) * G.wages(g) / 1000) * 1000;
@@ -115,14 +117,14 @@ export const giftPrice = (g: Game) => Math.round(6000 * G.wages(g) * (1 + g.epoc
 export const warCost = (g: Game, r: Rival) => (60 + r.links.length * 28) * G.wages(g);
 function rivalry(g: Game) {
   const y = G.yearOf(g); for (const r of g.rivals) { if (r.owned || !r.links.length) continue; r.rel += ((pol(g, 'diplomat') ? 25 : 0) - r.rel) * .0012;
-    if (r.war > g.hour) { G.pay(g, 'praemien', -warCost(g, r)); r.cash -= 130 + r.links.length * 70; if (r.cash < -20000 && r.links.length > 1) { const l = r.links.pop()!; r.cash = 10000; G.note(g, `${rname(r)} gibt ${city(l[0]).name} – ${city(l[1]).name} auf.`, 'gut'); } if (r.war <= g.hour + 24) G.note(g, `Der Preiskampf gegen ${rname(r)} ist vorbei.`); }
+    if (r.war > g.hour) { G.pay(g, 'praemien', -warCost(g, r)); r.cash -= klein(r) ? 130 + r.links.length * 70 : 340 + r.links.length * 190; if (r.cash < -20000 && r.links.length > 1) { const l = r.links.pop()!; r.cash = 10000; G.note(g, `${rname(r)} gibt ${city(l[0]).name} – ${city(l[1]).name} auf.`, 'gut'); } if (r.war <= g.hour + 24) G.note(g, `Der Preiskampf gegen ${rname(r)} ist vorbei.`); }
     else if (r.pact < g.hour && r.rel < -25 && G.rnd(g) < .0012) { r.war = g.hour + 24 * 120; G.note(g, `${rname(r)} beginnt einen Preiskampf gegen dich!`, 'schlecht'); }
     if (G.rnd(g) < .00012) { g.x.trust = Math.max(5, g.x.trust - 14); r.cash = Math.max(-10000, r.cash - 90000); G.note(g, `Unglück bei ${rname(r)}: Ein Schiff ist verbrannt. Das Vertrauen in alle Luftschiffe sinkt.`, 'schlecht'); }
-    if (y > 1920.5 && !g.stats.marks.includes('atlantik') && !g.x.flags.atlantikRival) { g.x.race[r.id] = (g.x.race[r.id] ?? 0) + (.00016 + r.links.length * .00002) * (.7 + G.rnd(g) * .6); if (g.x.race[r.id] >= 1) { g.x.flags.atlantikRival = 1; const c = g.charters.find(c => c.kind === 'atlantik'); if (c) { c.pay = Math.round(c.pay * .4); c.rep = Math.round(c.rep * .5); c.title = 'Atlantiküberquerung'; } G.addRep(g, -4); G.note(g, `${rname(r)} hat als Erste den Atlantik überquert. Der Ruhm ist vergeben.`, 'schlecht'); } }
+    if (y > 1920.5 && !klein(r) && !g.stats.marks.includes('atlantik') && !g.x.flags.atlantikRival) { g.x.race[r.id] = (g.x.race[r.id] ?? 0) + (.00016 + r.links.length * .00002) * (.7 + G.rnd(g) * .6); if (g.x.race[r.id] >= 1) { g.x.flags.atlantikRival = 1; const c = g.charters.find(c => c.kind === 'atlantik'); if (c) { c.pay = Math.round(c.pay * .4); c.rep = Math.round(c.rep * .5); c.title = 'Atlantiküberquerung'; } G.addRep(g, -4); G.note(g, `${rname(r)} hat als Erste den Atlantik überquert. Der Ruhm ist vergeben.`, 'schlecht'); } }
   }
 }
-/** Verdrängte Rivalen meiden Orte mit hoher Gunst für dich */
-export const rivalMay = (g: Game, r: Rival, a: string, b: string) => !(r.pact > g.hour && (G.portLevel(g, a) || G.portLevel(g, b))) && (favor(g, a) < 70 || !G.portLevel(g, a)) && (favor(g, b) < 70 || !G.portLevel(g, b));
+/** Verdrängte Rivalen meiden Orte mit hoher Gunst für dich. Aus ihrer Heimatstadt vertreibt sie niemand */
+export const rivalMay = (g: Game, r: Rival, a: string, b: string) => !(r.pact > g.hour && (G.portLevel(g, a) || G.portLevel(g, b))) && [a, b].every(c => favor(g, c) < 70 || !G.portLevel(g, c) || RIVALS.find(x => x.id === r.id)?.home === c);
 
 /** Steuer auf den Jahresgewinn. Wer investiert, zahlt weniger. */
 export const taxRate = (p: number) => clamp(.1 + Math.log10(Math.max(1, p / 1e5)) * .12, .08, .5);

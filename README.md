@@ -17,7 +17,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 | --- | --- |
 | `npm test` | Berechnung der Schiffe gegen echte Vorbilder, Wirtschaft über alle Epochen (rund 45 Sekunden) |
 | `npm run build` | Typprüfung und fertige Dateien in `dist/` |
-| `npm run e2e` | Spielt die wichtigsten Wege in Edge durch, während `npm run dev` läuft. Einzeln: `node scripts/e2e.mjs spiel`, `flug`, `karte`, `kurs`, `wetter`, `seiten`, `platz`, `fenster`, `umbau`, `gebraucht`, `ausbau`, `abbruch` oder `film` |
+| `npm run e2e` | Spielt die wichtigsten Wege in Edge durch, während `npm run dev` läuft. Einzeln: `node scripts/e2e.mjs spiel`, `flug`, `karte`, `kurs`, `wetter`, `seiten`, `platz`, `fenster`, `umbau`, `gebraucht`, `ausbau`, `abbruch`, `regionen` oder `film` |
 | `node scripts/e2e-sonder.mjs` (einzeln: `film`, `ballon`, `sturm`, `hoheit`, `schatz`, `runde`, `griffe`) | Spielt die Sonderaufträge im Browser bis zum Ergebnis |
 | `node scripts/e2e-flug.mjs sturm` (oder `schau`, `landung`, `rettung`, `rettung-see`, `abwurf`, `pass`) | Fliegt einen Auftrag mit Autopilot bis zum Ziel |
 
@@ -31,6 +31,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 - `src/ui/betrieb.ts`: Monatskosten der Schiffe und Vorteil durch die Märkte in Flotte und Werft
 - `src/sim/markt.ts`, `src/ui/markt.ts`: Rohstoffe, Lager, eigene Werke und die Übersicht, was sie der Kasse bringen
 - `src/sim/extras.ts`, `src/ui/ausbau.ts`: Einbauten, Hafenanlagen, Hallenteile und Linienausbau mit ihren Stufen
+- `src/sim/regionen.ts`, `src/ui/regionen.ts`: Wettstreit um die Regionen Europas, angekündigte Linien und Schiffe der Rivalen
 - `src/sim/sonder.ts`, `src/ui/sonder.ts`: Sonderaufträge von sechs Auftraggebern, die auf der Karte gelöst und mit Sternen bewertet werden
 - `src/sim/durchgang.ts`: Gäste, die auf einer Linie über mehrere Halte mitfahren
 - `src/sim/linienfarben.ts`: eigene Farbe je Linie, auch für die Schiffe darauf
