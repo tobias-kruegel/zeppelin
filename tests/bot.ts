@@ -5,6 +5,7 @@ import * as D from '../src/sim/depth';
 import * as S from '../src/sim/spannung';
 import { answer, eventCtx, eventDef } from '../src/sim/events';
 import { BUILDINGS, HALLENTEILE, LINIENTEILE, MODULES, WERK_STUFEN, WORKS } from '../src/sim/extras';
+import { WEGE, waehleWeg, wegOffen } from '../src/sim/wege';
 import { MASTERS, MEISTER_STUFEN, MEISTER_TECHNIK, SKILLS } from '../src/sim/baum';
 const has = (g: G.Game, x: { req?: string }) => !x.req || g.techs.includes(x.req);
 const last = <T extends { req?: string }>(g: G.Game, a: T[]) => a.filter(x => has(g, x)).at(-1)!;
@@ -14,6 +15,7 @@ export function bot(g: G.Game) {
   if (g.x.event) { const d = eventDef(g.x.event.id), c = eventCtx(g), i = d.options.findIndex(o => !o.can || o.can(g, c)); answer(g, i); }
   if (g.hour % 24) return;
   if (g.x.s.wahl) S.waehle(g, g.hour / 24 % g.x.s.wahl.length | 0); if (g.x.s.serie.n > 40 * Math.max(1, g.ships.length) || (S.einloesbar(g) && g.x.s.serie.lampen === 1)) S.einloesen(g); if (g.x.s.angebot) { S.rennenStarten(g); S.kapitaenFaehrt(g); S.rennenEnde(g); }
+  if (wegOffen(g)) waehleWeg(g, WEGE[g.epoch % 3].id);
   const po = D.openPolicies(g)[0]; if (po) D.choosePolicy(g, po.id); for (const c of D.allCaptains(g)) while (c.picks) D.pickTalent(g, c.name, D.talentChoice(c)[0].id);
   if (G.patente(g)) { const m = MASTERS.find(m => !G.skillProblem(g, m.id)), s = SKILLS.filter(s => !G.skillProblem(g, s.id)).sort((a, b) => G.rang(g, b.id) - G.rang(g, a.id))[0]; const reif = MASTERS.some(m => { const f = G.meisterStand(g, m.branch); return f.technik >= MEISTER_TECHNIK && f.stufen >= MEISTER_STUFEN && !MASTERS.some(o => o.branch === m.branch && G.rang(g, o.id)); }); if (m) G.lernen(g, m.id); else if (s && !reif) G.lernen(g, s.id); }
   if (g.ships.length && g.x.crew.length < Math.ceil(g.ships.length / 3) && g.x.applicants.length && g.cash > 60e3) D.hireCaptain(g, g.x.applicants[0].name);

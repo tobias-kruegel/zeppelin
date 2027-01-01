@@ -12,6 +12,7 @@ const Z = {
   haken: '<path d="M5 12.500l4.500 4.500L19 7"/>', achtung: '<path d="M12 4l9 16H3zM12 10v4M12 17v.01"/>',
   kompass: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.500 8.500l-2 5-5 2 2-5z"/>', brief: '<path d="M3 6h18v13H3zM3 7l9 7 9-7"/>',
   barometer: '<path d="M4 18a9.500 9.500 0 1 1 16 0zM12 15l4-6M6.500 13H8M16.500 13H18M12 7.500V9"/>', waage: '<path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/>',
+  kiste: '<path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/>',
   muenzen: '<path d="M4 7c0-3 10-3 10 0s-10 3-10 0zM4 7v5c0 3 10 3 10 0V7M10 16c0 3 10 3 10 0s-10-3-10 0zM10 16v3c0 3 10 3 10 0v-3"/>',
   bank: '<path d="M3 9l9-5 9 5zM5 9v8M10 9v8M14 9v8M19 9v8M3 20h18M4 17h16"/>', buch: '<path d="M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>',
   pokal: '<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 4 2 5 4 5M16 6h4c0 4-2 5-4 5M12 14v4M8 20h8"/>', werkzeug: '<path d="M14.500 6.500a4 4 0 0 0-5 5L3 18l3 3 6.500-6.500a4 4 0 0 0 5-5L15 12l-3-3z"/>',

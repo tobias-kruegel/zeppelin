@@ -9,6 +9,7 @@ import { neueRegionen, type RegionStand } from './regionen';
 import { neueSpannung, zaehle, type Spannung } from './spannung';
 import { neuerHandel, type Handel } from './gebraucht';
 import { neuesBuero, type Buero } from './ingenieure';
+import type { Weg } from './wege';
 import { nachfrageK, umschlag, wandelTag, type Wandel } from './wandel';
 import { bauPreis, jeWare, market, materialNehmen, neuerMarkt, workIncome, type Markt } from './markt';
 export * from './markt';
@@ -26,9 +27,9 @@ export interface Depth {
   policies: string[]; crew: Captain[]; applicants: Captain[]; favor: Record<string, number>; build: Record<string, Anlage[]>; wishes: Wish[];
   price: Record<Good, number>; stock: Record<Good, number>; works: Record<string, number>; econ: { level: number; until: number }; trust: number; race: Record<string, number>; transfers: number;
   /** Wachstum und Art der Orte */ orte: Record<string, Wandel>;
-  event: { id: string; ship?: number; rival?: string; city?: string; bis?: number } | null; later: { h: number; id: string; ship?: number; rival?: string; city?: string }[]; flags: Record<string, number>; nextEvent: number; film: Film | null; szenen: Szene[]; /** Erfahrung der Reederei */ xp: number; /** Stufen der Verfeinerungen und Meisterschaften */ skills: Record<string, number>; /** zählt Änderungen am Baum */ skillsN: number; /** Ziele, Glückssträhne, Wettfahrten */ s: Spannung; /** Gebrauchte Schiffe */ handel: Handel; /** Wettstreit um Regionen */ reg: RegionStand; /** Ingenieure mit Namen */ buero: Buero; /** Verbrauch, Einkaufspreise und Wirkung der Märkte */ markt: Markt;
+  event: { id: string; ship?: number; rival?: string; city?: string; bis?: number } | null; later: { h: number; id: string; ship?: number; rival?: string; city?: string }[]; flags: Record<string, number>; nextEvent: number; film: Film | null; szenen: Szene[]; /** Erfahrung der Reederei */ xp: number; /** Stufen der Verfeinerungen und Meisterschaften */ skills: Record<string, number>; /** zählt Änderungen am Baum */ skillsN: number; /** Ziele, Glückssträhne, Wettfahrten */ s: Spannung; /** Gebrauchte Schiffe */ handel: Handel; /** Wettstreit um Regionen */ reg: RegionStand; /** Ingenieure mit Namen */ buero: Buero; /** Verbrauch, Einkaufspreise und Wirkung der Märkte */ markt: Markt; /** Gewählter Weg je Epoche */ wege: Record<number, Weg>;
 }
-export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { ...jeWare(1), helium: 1.1 }, stock: jeWare(0), works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null, szenen: [], xp: 0, skills: {}, skillsN: 0, s: neueSpannung(), handel: neuerHandel(), reg: neueRegionen(), buero: neuesBuero(), markt: neuerMarkt(), orte: {} });
+export const newDepth = (): Depth => ({ policies: [], crew: [], applicants: [], favor: { [HOME]: 60 }, build: {}, wishes: [], price: { ...jeWare(1), helium: 1.1 }, stock: jeWare(0), works: {}, econ: { level: 2, until: 24 * 400 }, trust: 62, race: {}, transfers: 0, event: null, later: [], flags: {}, nextEvent: 24 * 50, film: null, szenen: [], xp: 0, skills: {}, skillsN: 0, s: neueSpannung(), handel: neuerHandel(), reg: neueRegionen(), buero: neuesBuero(), markt: neuerMarkt(), orte: {}, wege: {} });
 export const pol = (g: Game, id: string) => g.x.policies.includes(id);
 export const openPolicies = (g: Game) => { for (let e = 0; e <= g.epoch; e++) if (!POLICIES.some(p => p.epoch === e && pol(g, p.id))) return POLICIES.filter(p => p.epoch === e); return []; };
 export function choosePolicy(g: Game, id: string) { if (!openPolicies(g).some(p => p.id === id)) return 'Diese Leitlinie steht jetzt nicht zur Wahl.'; g.x.policies.push(id); G.note(g, `Neue Leitlinie: ${POLICIES.find(p => p.id === id)!.name}.`, 'gut'); return null; }
