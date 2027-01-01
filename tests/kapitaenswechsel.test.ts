@@ -4,7 +4,7 @@ import * as D from '../src/sim/depth';
 import { run } from './bot';
 /** Ein Schiff im Linienverkehr, gerade in der Luft, und zwei Kapitäne an Land */
 const spiel = () => {
-  const g = G.newGame(4); g.cash = 3e6; run(g, 3); g.crises = []; g.storms = []; g.x.event = null; g.x.crew = [D.newCaptain(g), D.newCaptain(g)]; const s = g.ships[0];
+  const g = G.newGame(4); g.cash = 3e6; run(g, 3); g.crises = []; g.storms = []; g.x.event = null; g.x.crew = [D.newCaptain(g)]; g.x.crew.push(D.newCaptain(g)); const s = g.ships[0];
   Object.assign(s, { status: 'fahrt', from: 'fri', to: 'mue', km: 170, done: 10, cond: 100, charter: null, schaden: undefined, bahn: undefined, ziel: undefined }); delete s.abloese; s.captain.tired = 0; return { g, s, alt: s.captain, neu: g.x.crew[0], rest: g.x.crew[1] };
 };
 const lande = (g: G.Game, s: G.Ship) => { for (let i = 0; i < 72 && s.status === 'fahrt'; i++) { G.tick(g); g.crises = []; g.x.event = null; } expect(s.status).not.toBe('fahrt'); };
