@@ -21,6 +21,8 @@ Auftrag: Die Seiten sollen vertikal weniger Platz brauchen, möglichst ohne Scro
 7. Im Konstruktionsbüro stehen alle 13 Einbauten auf einen Blick, mit kurzer Wirkung, Gewicht und Preis. Der ausführliche Satz erscheint beim Darüberfahren.
 8. Das Ereignisfenster liegt auf Seiten klein links neben dem Menü und verdeckt nichts. Auf der Karte bleibt es links oben.
 
+9. Im Ortsfenster passt der Tab „Ort“ auch mit Wunsch des Stadtrats, voller Gunst und Entwicklung für jede Stadt, zusätzlich bei 1366 × 700. Das Bild gibt dafür zuerst Höhe ab. Das Wahrzeichen steht im Bild, Anlage und Schiffsgröße teilen sich eine Zeile.
+
 ## Grenzen
 
 Auf kleineren Fenstern, zum Beispiel 1000 × 760, bleibt im Konstruktionsbüro und im Technikbaum das Rollen als Ausweg.

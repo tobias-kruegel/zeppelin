@@ -356,3 +356,9 @@ button.card.zeil{flex:none;display:flex;flex-direction:row;align-items:center;ga
 .bord small em{display:none;font-style:normal;color:#f3e2b8}
 /* Flache Bildschirme: Die Werkbank bekommt Platz für die Zeile „An Bord“, das Schild wandert in die Textzeile */
 @media(max-height:800px){.p-buero.refit{grid-template-rows:auto minmax(110px,1fr) minmax(320px,54%)}.refit .bordfach{gap:5px}.refit .fach{padding:8px 14px}.refit .bordfach>.tabs button:not(.card):not(.tech){min-height:28px}.refit .anbord button:not(.card):not(.tech){min-height:23px}.bord .marke{display:none}.bord small em{display:inline}}
+
+/* Ortsfenster: Das Bild gibt zuerst nach, damit mit Wunsch und Entwicklung alles ohne Rollen passt. Das Wahrzeichen steht im Bild */
+.panel>.shot{position:relative;flex:0 100000 auto;min-height:60px}.panel>.shot+header+.tabs+.body{flex:1 1 auto}.shot>span{position:absolute;left:0;right:0;bottom:0;padding:14px 16px 5px;background:linear-gradient(#0000,#0c1318d9);color:#fff;font-size:15px;line-height:1.2;text-shadow:0 1px 3px #000}
+.panel>header,.panel>.tabs{flex-shrink:0}.panel .wunsch{gap:5px;padding-block:9px 10px}
+@media(max-height:800px){.panel>.shot+header+.tabs+.body{gap:7px;padding-top:9px;padding-bottom:10px}.panel>.shot~.body .card{gap:4px;padding-block:7px 8px}.panel>.shot~.body p{line-height:1.25}}
+@media(max-height:720px){.panel>.shot{min-height:38px}}
