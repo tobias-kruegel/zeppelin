@@ -45,10 +45,17 @@ export const MOD_STUFEN = 3, MOD_PREIS = [0, 1, 1.9, 3.2], MOD_LAST = [0, 1, 1.2
 export const modStufe = (d: { mods?: string[] }, id: string) => { let n = 0; while (n < MOD_STUFEN && d.mods?.includes(marke(id, n + 1))) n++; return n; };
 /** Dieselbe Liste mit dem Einbau in einer anderen Stufe, 0 baut ihn aus. Er behält seinen Rang, Neues kommt ans Ende. */
 export const mitStufe = (mods: string[] | undefined, id: string, stufe: number) => { const a = mods ?? [], i = a.findIndex(m => m.split('#')[0] === id), n = i < 0 ? a.length : i, rest = (x: string[]) => x.filter(m => m.split('#')[0] !== id); return [...rest(a.slice(0, n)), ...Array.from({ length: stufe }, (_, j) => marke(id, j + 1)), ...rest(a.slice(n))]; };
-/** Der zuletzt gewählte Einbau: Er macht Platz, wenn alle Plätze belegt sind und ein neuer gewählt wird */
-export const weicht = (d: { mods?: string[] }, slots: number) => einbauten(d).length >= slots ? MODULES.find(m => m.id === d.mods!.at(-1)?.split('#')[0]) : undefined;
-/** Wählt einen Einbau und tauscht ihn bei vollem Schiff gegen den zuletzt gewählten */
-export const einbauen = (d: { mods?: string[] }, id: string, stufe: number, slots: number) => { const alt = d.mods?.includes(id) ? undefined : weicht(d, slots); return mitStufe(alt ? mitStufe(d.mods, alt.id, 0) : d.mods, id, stufe); };
+/** Einbauten, die denselben Ort im Schiff brauchen. Wer den einen wählt, wählt den anderen ab. Alte Schiffe mit beiden behalten sie. */
+export const AUSSCHLUSS: [string, string][] = [['rauchsalon', 'lesezimmer'], ['promenade', 'kanzel'], ['funkpost', 'abwurf'], ['kufen', 'landeanker'], ['polarhaut', 'nase']];
+/** Womit sich ein Einbau nicht verträgt */
+export const gegenteile = (id: string) => AUSSCHLUSS.flatMap(([a, b]) => a === id ? [b] : b === id ? [a] : []);
+/** Was weichen muss, wenn dieser Einbau neu dazukommt: erst was sich mit ihm ausschließt, und nur wenn dann noch kein Platz frei ist, der zuletzt gewählte */
+export function weichen(d: { mods?: string[] }, id: string, slots: number): Module[] {
+  if (d.mods?.includes(id)) return []; const da = einbauten(d), G = gegenteile(id), weg = da.filter(m => G.includes(m.id)); if (da.length - weg.length < slots) return weg;
+  const letzter = d.mods!.map(m => m.split('#')[0]).filter(m => !weg.some(w => w.id === m)).at(-1); return [...weg, ...da.filter(m => m.id === letzter)];
+}
+/** Wählt einen Einbau in einer Stufe, 0 baut ihn aus. Was ihm im Weg steht, wird dabei abgewählt. */
+export const einbauen = (d: { mods?: string[] }, id: string, stufe: number, slots: number) => mitStufe((stufe ? weichen(d, id, slots) : []).reduce((a, m) => mitStufe(a, m.id, 0), d.mods ?? []), id, stufe);
 export const einbauten = (d: { mods?: string[] }) => MODULES.filter(m => d.mods?.includes(m.id));
 const GEMERKT = new WeakMap<string[], { n: string; k: Partial<Record<Eff, number>> }>();
 /** Faktor einer Wirkung aus allen Einbauten eines Schiffs. Wird jede Stunde oft gefragt, deshalb gemerkt, bis sich die Liste ändert. */

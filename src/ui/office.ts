@@ -2,10 +2,9 @@
 import { entwurfVorteil } from './betrieb';
 import { HALLS } from '../sim/data';
 import { balance, engineOf, hallFits, specs, type Design } from '../sim/design';
-import { einbauen } from '../sim/extras';
 import { buildTechs, shipCostK, type Game } from '../sim/game';
 import { engineSpots, profile } from '../flight/ship.js';
-import { bauteile, buero, gewichte, reiter, seite } from './entwurf';
+import { bauteile, buero, gewichte, reiter, seite, waehle } from './entwurf';
 import { de, esc, mark, t1 } from './fmt';
 export function blueprint(d: Design) {
   const W = 1172, H = 196, s = Math.min(1080 / d.L, 98 / d.D, 8.4), R = d.D / 2 * s, L = d.L * s, x0 = (W - L) / 2, cy = 80, p = profile(d.shape), P: string[] = [], Q: string[] = []; for (let i = 0; i <= 90; i++) { const t = i / 90, x = x0 + t * L, r = p(t) * R; P.push(`${x.toFixed(1)},${(cy - r).toFixed(1)}`); Q.unshift(`${x.toFixed(1)},${(cy + r).toFixed(1)}`); }
@@ -25,5 +24,5 @@ export function officeHtml(g: Game) {
 ${probs.map(p => `<p class="bad">${p}</p>`).join('')}${probs.length ? '' : s.warnings.map(p => `<p class="soft sm">${p}</p>`).join('')}</div>
 <div class="abschluss"><span class="soft sm">Anzahlung ${mark(down)}, Rest während des Baus</span><button class="main" data-act="office-build" ${probs.length || g.cash < down ? 'disabled' : ''}>${g.cash < down ? 'Geld fehlt' : 'Kiel legen'}</button></div>` });
 }
-export function officeStufe(g: Game, id: string, stufe: number) { const d = officeState.d; if (d) officeState.d = balance({ ...d, mods: einbauen(d, id, stufe, specs(d, buildTechs(g)).slots) }, buildTechs(g), officeState.target); }
+export function officeStufe(g: Game, id: string, stufe: number) { const d = officeState.d; if (d) officeState.d = balance({ ...d, mods: waehle(d, id, stufe, specs(d, buildTechs(g)).slots) }, buildTechs(g), officeState.target); }
 export function officeInput(g: Game, el: HTMLInputElement | HTMLSelectElement) { const d = officeState.d!; if (el.dataset.mod) { officeStufe(g, el.dataset.mod, +(el as HTMLInputElement).checked); return; } const k = el.dataset.d as keyof Design | undefined; if (el.hasAttribute('data-target')) { officeState.target = +el.value; officeState.d = balance(d, buildTechs(g), officeState.target); return; } if (!k) return; officeState.d = { ...d, [k]: typeof d[k] === 'number' ? +el.value : k === 'name' ? el.value.trimStart() || 'Luftschiff' : el.value } as Design; if (['L', 'D', 'shape', 'frame', 'engine', 'engines', 'cabin', 'gas'].includes(k)) officeState.d = balance(officeState.d, buildTechs(g), officeState.target); }

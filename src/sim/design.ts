@@ -16,7 +16,7 @@ export function specs(d: Design, techs: readonly string[] = []): Specs {
   const lift = V / 1000 * (d.gas === 'H2' ? 1.1 : 1.02) * .96 * K('auftrieb');
   const frame = f.k * V / 1000 * (has('dreieck') ? .88 : 1) * K('gerippe') * (1 + Math.max(0, slim - 9) * .035);
   const hull = area * .00048, cells = area * (has('gelatine') ? .00016 : .00026) * K('zelle'), engines = d.engines * (e.kg * 1.35 + 120) / 1000, crew = Math.round(5 + V / 5200), base = .4 + V * .000022 + crew * .1, cabin = d.pax * c.kg / 1000;
-  const M = einbauten(d), size = Math.sqrt(Math.max(.35, V / 20000)), mods = M.reduce((a, m) => a + m.t * MOD_LAST[modStufe(d, m.id)], 0) * size, slots = 2 + Math.floor(Math.sqrt(V / 14000));
+  const M = einbauten(d), size = Math.sqrt(Math.max(.35, V / 20000)), mods = M.reduce((a, m) => a + m.t * MOD_LAST[modStufe(d, m.id)], 0) * size, slots = 4 + Math.floor(Math.sqrt(V / 14000));
   const empty = frame + hull + cells + engines + base + mods, useful = lift - empty, reserve = useful - cabin - d.mail - d.freight - d.fuel;
   const kw = d.engines * e.kw, v = Math.cbrt(kw * 1000 * e.eta * K('schraube') / (.6 * s.cd * K('widerstand') * Math.pow(V, 2 / 3)));
   const kmh = v * 3.6, cruise = kmh * .82, burn = kw * .56 * e.sfc / 1000, hours = burn > 0 ? d.fuel / burn * (has('blaugas') ? 1.25 : 1) * (d.mods?.includes('tanks') ? 1.18 : 1) * (has('entdecker') ? 1.08 : 1) * K('reichweite') : 0, range = hours * cruise * .85;

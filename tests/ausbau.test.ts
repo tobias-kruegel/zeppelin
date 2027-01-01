@@ -3,7 +3,7 @@ import * as D from '../src/sim/depth';
 import * as G from '../src/sim/game';
 import { HOME, PORTS, TECHS } from '../src/sim/data';
 import { specs } from '../src/sim/design';
-import { einbauen, BUILDINGS, HALLENTEILE, LINIENTEILE, MODULES, MOD_ARTEN, SLOTS, WERK_STUFEN, einbauten, mitStufe, modK, modStufe } from '../src/sim/extras';
+import { AUSSCHLUSS, einbauen, weichen, BUILDINGS, HALLENTEILE, LINIENTEILE, MODULES, MOD_ARTEN, SLOTS, WERK_STUFEN, einbauten, mitStufe, modK, modStufe } from '../src/sim/extras';
 import { quote } from '../src/sim/refit';
 import { run } from './bot';
 const reich = (seed = 11) => { const g = G.newGame(seed); g.cash = 5e7; g.techs = TECHS.map(t => t.id); return g; };
@@ -19,6 +19,10 @@ describe('Ausbau der Schiffe', () => {
     expect(einbauen({ mods: ['erdung', 'abtrift', 'abtrift#2'] }, 'tanks', 1, 2)).toEqual(['erdung', 'tanks']);
     expect(einbauen({ mods: ['erdung', 'abtrift'] }, 'erdung', 2, 2)).toEqual(['erdung', 'erdung#2', 'abtrift']);
     expect(einbauen({ mods: ['erdung', 'abtrift'] }, 'abtrift', 0, 2)).toEqual(['erdung']);
+  });
+  it('mehrere Einbauten lassen sich zusammen wählen, nur was sich ausschließt, weicht', () => {
+    const g = G.newGame(), slots = specs(G.starterDesign(g)).slots; expect(slots).toBeGreaterThanOrEqual(4); let mods: string[] = []; for (const id of ['erdung', 'tanks', 'sessel', 'kojen']) mods = einbauen({ mods }, id, 1, slots); expect(mods).toEqual(['erdung', 'tanks', 'sessel', 'kojen']);
+    for (const [a, b] of AUSSCHLUSS.filter(p => p.every(x => MODULES.some(m => m.id === x)))) { expect(einbauen({ mods: ['erdung', ...mitStufe([], a, 2), 'tanks'] }, b, 1, 5)).toEqual(['erdung', 'tanks', b]); expect(einbauen({ mods: [b, 'erdung'] }, a, 1, 2)).toEqual(['erdung', a]); expect(einbauen({ mods: [a, b] }, a, 2, 5)).toEqual([a, a + '#2', b]); expect(weichen({ mods: [a, b] }, a, 5)).toEqual([]); }
   });
   it('der Umbau rechnet nur den Unterschied der Stufen ab', () => { const g = reich(), s = schiff(g), leer = { ...s.design, mods: [] as string[], pax: 0 }; s.design = leer; const eins = quote(g, s, { ...leer, mods: mitStufe([], 'nase', 1) }).items.find(i => i[0].startsWith('Versteifter'))![1]; s.design = { ...leer, mods: mitStufe([], 'nase', 1) }; const zwei = quote(g, s, { ...leer, mods: mitStufe([], 'nase', 2) }).items.find(i => i[0].startsWith('Versteifter'))!; expect(zwei[0]).toContain('Stufe II'); expect(zwei[1]).toBeGreaterThan(0); expect(zwei[1]).toBeLessThan(eins); });
   it('Einbauten wirken auf das Schiff im Betrieb', () => { const g = G.newGame(12), s = schiff(g), mit = (id: string, f: () => number) => { s.design = { ...s.design, mods: [] }; const a = f(); s.design = { ...s.design, mods: [id] }; return f() / a; }; expect(mit('sessel', () => D.fareK(g, s))).toBeCloseTo(1.04); expect(mit('landeanker', () => D.turnK(g, s))).toBeCloseTo(.85); expect(mit('abtrift', () => D.speedK(g, s))).toBeCloseTo(1.03); expect(mit('tresor', () => D.mailK(g, s))).toBeCloseTo(1.1); });
