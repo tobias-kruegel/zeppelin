@@ -6,6 +6,7 @@
 | d3-geo | ISC | Kartenprojektion |
 | topojson-client | ISC | Lesen der Küstendaten |
 | world-atlas | ISC, Daten von Natural Earth (gemeinfrei) | Küstenlinien und Grundlage der Grenzen von 1900 |
+| Natural Earth, Flüsse 1:10 Mio. (github.com/nvkelso/natural-earth-vector) | gemeinfrei | Flussverläufe, geladen am 1.1.2027, ausgewählt und vereinfacht |
 | Satellitenbild und Höhenkarte aus three-globe 2.45.7 (`src/assets/`) | MIT, © 2019 Vasco Asturiano; Bild: NASA Blue Marble (gemeinfrei) | Karte und Globus |
 | Jost (@fontsource/jost) | OFL 1.1 | Schrift |
 

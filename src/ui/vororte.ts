@@ -9,7 +9,7 @@ import type { createLandschaft } from './landschaft';
 type C = CanvasRenderingContext2D;
 /** Zufall, der für denselben Ort immer gleich ausfällt */
 const wurf = (s: string, n: number) => { let h = 2166136261 ^ n * 7919; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822507); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
-/** Halbmesser des Stadtbildes, gemessen an seiner Kantenlänge */ const halb = (pop: number) => (2.75 + .135 * Math.pow(pop, .4)) / 20;
+/** Halbmesser des Stadtbildes, gemessen an seiner Kantenlänge */ export const halb = (pop: number) => (2.75 + .135 * Math.pow(pop, .4)) / 20;
 const BILD: Record<OrtArt, string> = { kur: 'kur', industrie: 'fabrik', post: 'post' };
 /** Schlote der Fabrik im Bild, von der Mitte aus */ const SCHLOTE = [[-.3, -.33], [.23, -.37], [.31, -.32]];
 /** So weit hält eine gewachsene Stadt Wälder und Höfe auf Abstand, gemessen an der Kantenlänge */
