@@ -1,5 +1,5 @@
 // Spannung und Spielfluss: Lage der Zeit, Halbjahresziele, Glückssträhne, Wettfahrten, Daueranweisungen, nächste Schritte
-import { startbar } from './expedition';
+import { dabei, startbar } from './expedition';
 import { CITIES, CRISES, HOME, RIVALS, TECHS, city } from './data';
 import { hallFits, specs } from './design';
 import type { Eff } from './baum';
@@ -93,7 +93,7 @@ export function einloesen(g: Game) { const s = g.x.s.serie; if (!einloesbar(g)) 
 
 // ---------- Wettfahrten ----------
 export const FELDER = 12;
-const flott = (g: Game, km: number) => g.ships.filter(s => !G.linieVon(g, s) && s.status === 'dock' && s.charter == null && s.cond > 42 && !s.schaden?.length && !g.crises.some(c => c.ship === s.id) && G.shipSpecs(s).range >= km).sort((a, b) => G.shipSpecs(b).cruise * D.speedK(g, b) - G.shipSpecs(a).cruise * D.speedK(g, a));
+const flott = (g: Game, km: number) => g.ships.filter(s => !G.linieVon(g, s) && !dabei(g, s) && s.status === 'dock' && s.charter == null && s.cond > 42 && !s.schaden?.length && !g.crises.some(c => c.ship === s.id) && G.shipSpecs(s).range >= km).sort((a, b) => G.shipSpecs(b).cruise * D.speedK(g, b) - G.shipSpecs(a).cruise * D.speedK(g, a));
 /** Abgelehnt, abgesagt oder verfallen: Das Angebot ist sofort weg, das nächste kommt erst nach Wochen */
 export function angebotWeg(g: Game) { const s = g.x.s; s.angebot = null; s.angebotAb = g.hour + 24 * (30 + G.rnd(g) * 60); }
 export const startklar = (g: Game, a: Angebot) => flott(g, a.km);
