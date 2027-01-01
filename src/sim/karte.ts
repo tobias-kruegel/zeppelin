@@ -37,7 +37,7 @@ export function rueckenwind(g: Game, s: Ship, p: P) {
 }
 
 // ---------- Kurs ziehen ----------
-export interface Plan { bahn: P[]; km: number; ziel?: { id: string; km: number }; name?: string; /** Mehrweg in km */ mehr: number; /** Stunden bis zur Ankunft */ zeit: number; /** Unterschied zum bisherigen Kurs */ dz: number; sturm: number; sturmAlt: number; fehler?: string; ausflug: boolean; /** Was der Kurs für einen Sonderauftrag bringt */ auftrag?: { text: string; gut: boolean } | null }
+export interface Plan { bahn: P[]; km: number; ziel?: { id: string; km: number }; name?: string; /** Mehrweg in km */ mehr: number; /** Stunden bis zur Ankunft */ zeit: number; /** Unterschied zum bisherigen Kurs */ dz: number; sturm: number; sturmAlt: number; fehler?: string; ausflug: boolean; /** Was der Kurs für einen Sonderauftrag bringt */ auftrag?: { text: string; gut: boolean } | null; /** Nächster Halt eines Sonderauftrags statt eines Kurses */ halt?: string }
 export const tempo = (g: Game, s: Ship) => G.shipSpecs(s).cruise * D.speedK(g, s) * (s.cond < 40 ? .8 : 1) * (G.has(g, 'peilung') ? 1.05 : 1);
 /** Fährt einen Weg in Gedanken ab: Stunden bis zum Ende und wie viele sichtbare Gewitter ihn kreuzen */
 function vorschau(g: Game, s: Ship, b: P[], ab: number, je?: (p: P, h: number, an: boolean) => void) {

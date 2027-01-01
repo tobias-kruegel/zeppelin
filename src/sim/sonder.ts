@@ -5,7 +5,7 @@ import { CITIES, HOME, city } from './data';
 import * as D from './depth';
 import * as G from './game';
 import type { Charter, Game, Ship } from './game';
-import { frachter } from './gebraucht';
+import { beschaedigt, frachter } from './gebraucht';
 import * as Karte from './karte';
 import type { P } from './karte';
 import { gewittertage } from './klima';
@@ -145,7 +145,27 @@ export function weiter(g: Game, s: Ship, c: Charter): boolean {
 /** Kann dieser Ort jetzt gewählt werden? */
 export function waehlbar(g: Game, c: Charter, id: string): boolean {
   const o = c.sonder, s = schiffVon(g, c); if (!o || !s || !wahlArt(o)) return false; if (o.art === 'runde') return o.orte!.includes(id) && !o.besucht!.includes(id) && !(c.step < c.stops.length && c.stops[c.step] === id);
-  return o.seit !== undefined && id !== s.at && id !== HOME && !o.besucht!.includes(id) && G.dist(s.at, id) <= G.shipSpecs(s).range;
+  // Die gemeinte Stadt steht immer zur Wahl, auch wenn ein Irrtum das Schiff weit weggeführt hat
+  const von = frageOrt(c, s); return nimmtAntwort(c) && id !== von && id !== HOME && !o.besucht!.includes(id) && (G.dist(von, id) <= G.shipSpecs(s).range || id === o.orte![geloest(o)]);
+}
+/** Von hier aus geht es nach der Antwort weiter. Vor dem ersten Zettel ist das die Heimat, auch wenn das Schiff noch anderswo ist */
+export const frageOrt = (c: Charter, s: Ship) => c.step ? s.at : HOME;
+/** Der Zettel lässt sich jetzt beantworten: von der Zusage bis zum ersten Ablegen und danach in jedem Hafen */
+export const nimmtAntwort = (c: Charter) => c.sonder?.art === 'schatz' && c.ship != null && (!c.step || c.sonder.seit !== undefined);
+/** Schickt das Schiff als Nächstes an diesen Ort. Bei der Postrunde rückt er an die erste Stelle */
+export function schicken(g: Game, c: Charter, id: string): string | null { if (!waehlbar(g, c, id)) return 'Dieser Ort steht gerade nicht zur Wahl.'; const o = c.sonder!; o.folge = o.art === 'schatz' ? [id] : [id, ...o.folge!.filter(x => x !== id)]; return null; }
+/** Was ein Zug mit der Maus bedeutet, wenn das Schiff auf einen Ort geschickt wird. null: Es wird ein gewöhnlicher Kurs gezogen */
+export function haltPlan(g: Game, s: Ship, id: string | null): Karte.Plan | null {
+  const c = g.charters.find(x => x.id === s.charter), o = c?.sonder; if (!c || !o) return null; const dock = s.status === 'dock', p: Karte.Plan = { bahn: [], km: 0, mehr: 0, zeit: 0, dz: 0, sturm: 0, sturmAlt: 0, ausflug: false };
+  if (!wahlArt(o)) return dock ? { ...p, fehler: `Die ${s.design.name} ist noch nicht unterwegs. Nach dem Ablegen kannst du sie ziehen.` } : null;
+  if (id && waehlbar(g, c, id)) { const von = dock ? s.at : s.to; return { ...p, bahn: [dock ? ort(von) : G.pos(s), ort(id)], km: G.dist(von, id), name: `Nach ${city(id).name}`, halt: id }; } if (!dock) return null;
+  if (o.art === 'runde') return { ...p, fehler: 'Zieh das Schiff auf eines der Fähnchen.' }; const von = frageOrt(c, s);
+  return { ...p, fehler: !id || id === von ? 'Zieh das Schiff auf die Stadt, die der Zettel meint.' : id === HOME || o.besucht!.includes(id) ? `${city(id).name} ist nicht gemeint.` : `Bis ${city(id).name} reicht der Kraftstoff nicht. Dort kann es nicht sein.` };
+}
+/** Wohin es als Nächstes geht und wann das Schiff ablegt */
+export function naechsterHalt(g: Game, c: Charter): string {
+  const s = schiffVon(g, c), n = c.sonder?.folge?.[0]; if (!s || !n || s.status === 'fahrt') return ''; const h = (g.hour + s.wait) % 24;
+  return `Nächster Halt: ${city(n).name}. Die ${s.design.name} legt ${beschaedigt(s) ? 'nach der Reparatur' : G.has(g, 'nacht') || h >= 4 && h < 13 ? s.wait > 2 ? `in ${s.wait} Stunden` : 'gleich' : 'am Morgen'} ab.`;
 }
 /** Auf dieser Teilstrecke lohnt es sich, den Kurs selbst zu ziehen */
 export const kursGefragt = (g: Game, c: Charter) => { const o = c.sonder!; return !wahlArt(o) && c.step > 0 && (o.art === 'hoheit' || (o.art === 'ballon' ? !o.gefangen : sterne(g, c) < 3)); };
@@ -191,11 +211,11 @@ export function sonderFertig(g: Game, s: Ship, c: Charter) {
 const uhr = (h: number) => `${new Date(G.START + h * 3600e3).toLocaleDateString('de-DE', { weekday: 'long', timeZone: 'UTC' })} ${(h % 24 + 24) % 24} Uhr`;
 /** Ein Satz zum Verlauf */
 export function lageText(g: Game, c: Charter): string {
-  const o = c.sonder!, s = schiffVon(g, c); if (!s) return ''; if (!c.step) return s.at === HOME && s.status !== 'fahrt' ? `Die ${s.design.name} macht sich bereit.` : `Die ${s.design.name} kommt erst nach Friedrichshafen.`;
+  const o = c.sonder!, s = schiffVon(g, c); if (!s) return ''; const halt = naechsterHalt(g, c), dann = o.folge?.[0]; if (!c.step) return halt && s.at === HOME ? halt : s.at === HOME && s.status !== 'fahrt' ? `Die ${s.design.name} macht sich bereit.` : `Die ${s.design.name} kommt erst nach Friedrichshafen.${dann ? ` Danach geht es nach ${city(dann).name}.` : ''}`;
   switch (o.art) {
     case 'film': return `${o.motive!.filter(m => m.da).length} von ${o.motive!.length} Motiven im Kasten.`; case 'ballon': return o.gefangen ? 'Der Ballon ist am Haken. Jetzt nach Hause.' : c.step > 1 ? 'Der Ballon treibt noch. Auf dem Rückweg ist die letzte Gelegenheit.' : 'Der Ballon treibt mit dem Wind.';
     case 'sturm': return `${Math.min(o.mess ?? 0, o.soll ?? 0)} von ${o.soll ?? '?'} Stunden gemessen.`; case 'hoheit': return o.ziel === undefined ? '' : `Der Empfang ist ${uhr(o.ziel)}. Jetzt ist es ${uhr(g.hour)}.`;
-    case 'schatz': return s.status === 'fahrt' ? `Unterwegs nach ${city(s.to).name}.` : `Zettel ${geloest(o) + 1} von ${o.orte!.length}. Das Schiff liegt in ${city(s.at).name}.`; case 'runde': return `${o.besucht!.length} von ${o.orte!.length} Orten beliefert.`;
+    case 'schatz': return s.status === 'fahrt' ? `Unterwegs nach ${city(s.to).name}.`  : halt || `Zettel ${geloest(o) + 1} von ${o.orte!.length}. Das Schiff liegt in ${city(s.at).name}.`; case 'runde': return `${o.besucht!.length} von ${o.orte!.length} Orten beliefert.${halt && ` ${halt}`}`;
   }
 }
 export const zettel = (o: Sonder) => RAETSEL[o.orte![Math.min(geloest(o), o.orte!.length - 1)]];

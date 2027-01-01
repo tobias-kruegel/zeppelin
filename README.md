@@ -18,7 +18,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 | `npm test` | Berechnung der Schiffe gegen echte Vorbilder, Wirtschaft über alle Epochen (rund 45 Sekunden) |
 | `npm run build` | Typprüfung und fertige Dateien in `dist/` |
 | `npm run e2e` | Spielt die wichtigsten Wege in Edge durch, während `npm run dev` läuft. Einzeln: `node scripts/e2e.mjs spiel`, `flug`, `karte`, `kurs`, `wetter`, `seiten`, `platz`, `fenster`, `umbau`, `gebraucht`, `ausbau`, `abbruch` oder `film` |
-| `node scripts/e2e-sonder.mjs` (einzeln: `film`, `ballon`, `sturm`, `hoheit`, `schatz`, `runde`) | Spielt die Sonderaufträge im Browser bis zum Ergebnis |
+| `node scripts/e2e-sonder.mjs` (einzeln: `film`, `ballon`, `sturm`, `hoheit`, `schatz`, `runde`, `griffe`) | Spielt die Sonderaufträge im Browser bis zum Ergebnis |
 | `node scripts/e2e-flug.mjs sturm` (oder `schau`, `landung`, `rettung`, `rettung-see`, `abwurf`, `pass`) | Fliegt einen Auftrag mit Autopilot bis zum Ziel |
 
 ## Aufbau

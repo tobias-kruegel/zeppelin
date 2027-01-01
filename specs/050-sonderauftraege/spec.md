@@ -17,6 +17,11 @@ Wunsch: „die aufträge sind noch ein bisschen langweilig.“ Abwechslung soll 
 5. Niemand muss eingreifen: Der Kapitän bringt jeden Auftrag allein zu Ende, meist mit weniger Sternen.
 6. Einfache Aufträge, Frachtaufträge und die drei großen Fahrten bleiben. Alte Spielstände laufen weiter.
 7. Wie Städte und Schiffe gezeichnet werden, ändert sich nicht.
+8. Kein Griff auf der Karte bleibt ohne Antwort:
+   - Bei Schatz und Runde lässt sich das Schiff auch im Hafen auf den nächsten Ort ziehen. Beim Schatz schickt zweimaliges Antippen der Stadt es ebenfalls los. Danach steht da, wohin es geht und wann es ablegt.
+   - Geht etwas gerade nicht, sagt das Schild am Schiff, warum.
+   - Die Antwort auf einen Auftrag holt dessen Karte nach vorn, auch wenn ein Fund, ein Brief oder ein Ergebnis davor lag.
+   - Ein Schiff lässt sich am ganzen Rumpf anfassen, auch wenn ein Zeichen darüber liegt.
 
 ## Wo es steht
 
