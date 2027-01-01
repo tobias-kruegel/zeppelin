@@ -10,6 +10,18 @@ export const refitTechs = (g: Game, s: Ship) => [...new Set([...s.techs, ...buil
 /** Neue Technik, die ein Umbau nebenbei mitbringt */
 export const retrofits = (g: Game, s: Ship) => RETRO.filter(t => g.techs.includes(t) && !s.techs.includes(t)).map(t => TECHS.find(x => x.id === t)!.name).concat(buildTechs(g).some(t => /^[vm]_/.test(t) && !fest(t) && !s.techs.includes(t)) ? ['Verfeinerungen der Werft'] : []);
 export const maxLength = (g: Game, s: Ship) => Math.floor(Math.max(s.design.L, Math.min(s.design.L * 1.25, s.design.D * 13, ...[Math.max(...g.halls.filter(h => h.ready <= g.hour && hallFits(h.type, s.design)).map(h => HALLS.find(t => t.id === h.type)!.L - 4), 0)])));
+/** Passt Kraftstoff und Nutzlast an neue Bauteile an. Gerechnet wird immer vom Ausgangsstand b aus, nie vom letzten Zwischenstand:
+ *  Wer ein Teil wählt und wieder zurücknimmt, hat genau die alte Beladung. Die Reichweite bleibt, oder sie folgt dem Ziel in km. */
+export function umladen(b: Design, d: Design, T: readonly string[], ziel?: number): Design {
+  const s = specs(b, T), n = { ...d, pax: b.pax, mail: b.mail, freight: b.freight, fuel: b.fuel }, kg = cabinOf(d).kg / 1000;
+  // Zusatztanks sollen die Reichweite erhöhen und nicht Kraftstoff sparen, deshalb zählen neue Einbauten hier nicht mit
+  const km = specs({ ...n, mods: b.mods }, T).range, k = km > 0 ? (ziel ?? s.range) / km : 1, r = specs(n, T);
+  if (Math.abs(k - 1) > 1e-9) n.fuel = Math.max(.05, Math.min(Math.ceil(b.fuel * k * 20 - 1e-6) / 20, Math.floor(r.useful * .7 * 20) / 20));
+  const last = b.pax * kg + b.mail + b.freight, frei = r.useful - n.fuel, knapp = frei - Math.min(Math.max(0, s.reserve), r.lift * .02); if (last <= 0) return n;
+  const mehr = ziel != null || d.L !== b.L || d.shape !== b.shape || d.gas !== b.gas || d.cabin !== b.cabin, voll = frei - Math.max(s.reserve, r.lift * .035), zuViel = last > knapp + 1e-9;
+  if (!zuViel && !(mehr && voll > last)) return n; const soll = Math.max(0, zuViel ? knapp : voll), f = soll / last;
+  n.mail = Math.floor(b.mail * f * 10 + 1e-6) / 10; n.freight = Math.floor(b.freight * f * 2 + 1e-6) / 2; if (b.pax) { const p = Math.max(0, Math.floor((soll - n.mail - n.freight) / kg + 1e-6)); n.pax = zuViel ? Math.min(b.pax, p) : p; } return n;
+}
 export interface Quote { items: [string, number][]; cost: number; work: number; days: number; problems: string[]; warnings: string[] }
 export function quote(g: Game, s: Ship, d: Design): Quote {
   const o = s.design, T = refitTechs(g, s), a = specs(o, T), b = specs(d, T), e = engineOf(d), oe = engineOf(o), size = Math.sqrt(Math.max(.35, b.V / 20000)), scale = Math.max(1, Math.pow(b.V / 20000, .35)), K = shipCostK(g), items: [string, number][] = [], area = (x: typeof a) => x.parts.hull / .00048;

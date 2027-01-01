@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+vi.hoisted(() => { (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {}; });
 import * as G from '../src/sim/game';
 import { balance, specs, type Design } from '../src/sim/design';
-import { maxLength, orderRefit, quote, refitTechs } from '../src/sim/refit';
+import { maxLength, orderRefit, quote, refitTechs, umladen } from '../src/sim/refit';
+import { openRefit, refitInput, refitState } from '../src/ui/refit';
 const quiet = (g: G.Game) => { G.tick(g); g.x.event = null; g.crises = []; g.storms = []; };
 const start = () => { const g = G.newGame(11); g.cash = 5e6; G.orderShip(g, 1, G.starterDesign(g)); while (!g.ships.length) quiet(g); for (const c of ['stu', 'mue']) g.ports[c] = { level: 1, next: 0, ready: 0 }; return g; };
 const better = (g: G.Game, s: G.Ship): Design => { g.techs.push('m85'); return balance({ ...s.design, engine: 'e85', engines: 3, mods: ['erdung'] }, refitTechs(g, s), 400); };
@@ -17,6 +19,25 @@ describe('Umbau in der Werft', () => {
   });
   it('Grenzen: nichts geändert, zu lang, zu teuer', () => {
     const g = start(), s = g.ships[0]; expect(quote(g, s, s.design).problems[0]).toBe('Noch nichts geändert.'); expect(quote(g, s, { ...s.design, L: maxLength(g, s) + 10 }).problems.length).toBeGreaterThan(0); expect(quote(g, s, { ...s.design, D: s.design.D + 1 }).problems.length).toBeGreaterThan(0); const d = better(g, s); g.cash = 10; expect(orderRefit(g, s, d)).toMatch(/Geld/); expect(s.status).toBe('dock');
+  });
+  describe('Beladung beim Umwählen', () => {
+    const feld = (k: string, v: string | number, o: object = {}) => ({ dataset: k === 'target' ? {} : { [k.startsWith('mod:') ? 'rmod' : 'r']: k.replace('mod:', '') }, value: String(v), hasAttribute: (a: string) => k === 'target' && a === 'data-rtarget', ...o }) as unknown as HTMLInputElement;
+    const offen = (x: Partial<Design> = {}) => { const g = start(), s = g.ships[0]; g.techs.push('m85', 'm145', 'post', 'fracht', 'haut'); Object.assign(s.design, { engine: 'e30', pax: 11, mail: 0, freight: 0 }, x); openRefit(g, s.id); return { g, s, w: (k: string, v: string | number, o?: object) => refitInput(g, feld(k, v, o)) }; };
+    it('zurück zum alten Motor bringt genau die alte Beladung und kostet nichts', () => {
+      const { g, s, w } = offen({ mods: [] }), alt = { ...s.design }; for (const e of ['e85', 'e145', 'e15', 'e85', 'e30']) w('engine', e); expect(refitState.d).toEqual(alt); w('engines', 4); w('engines', alt.engines); expect(refitState.d).toEqual(alt);
+      const ohne = quote(g, s, alt); expect(quote(g, s, refitState.d!)).toEqual(ohne);
+    });
+    it('der Weg spielt keine Rolle, auch nicht bei Länge, Gas, Raum, Ziel und Einbauten', () => {
+      const { s, w } = offen({ mail: .3 }), alt = { ...s.design }, t = refitState.target; w('engine', 'e145'); w('engine', 'e85'); const ueber = { ...refitState.d! }; w('engine', 'e30'); w('engine', 'e85'); expect(refitState.d).toEqual(ueber); w('engine', 'e30');
+      w('gas', 'He'); w('gas', alt.gas); w('cabin', 'salon'); w('cabin', alt.cabin); w('L', alt.L + 8); w('L', alt.L); w('target', t + 400); w('target', t); w('mod:erdung', '', { checked: true }); w('mod:erdung', '', { checked: false }); expect({ ...refitState.d!, mods: [] }).toEqual({ ...alt, mods: [] });
+    });
+    it('ein stärkerer Motor hält die Reichweite, lädt keine Post dazu und bleibt tragbar', () => {
+      const { g, s, w } = offen(), T = refitTechs(g, s), a = specs(s.design, T); w('engine', 'e85'); const d = refitState.d!, b = specs(d, T); expect(b.kmh).toBeGreaterThan(a.kmh); expect(b.range).toBeGreaterThanOrEqual(a.range - 1); expect(b.reserve).toBeGreaterThanOrEqual(0); expect(d.mail + d.freight).toBe(0); expect(d.pax).toBeLessThanOrEqual(11); expect(d.pax).toBeGreaterThan(0);
+    });
+    it('selbst eingestellte Plätze gelten als neuer Ausgangsstand, Verlängern bringt Plätze', () => {
+      const { g, s, w } = offen(), T = refitTechs(g, s); w('pax', 5); w('engine', 'e85'); w('engine', 'e30'); expect(refitState.d!.pax).toBe(5); const d = { ...s.design, L: s.design.L + 15 }; expect(umladen(s.design, d, T).pax).toBeGreaterThan(s.design.pax);
+    });
+    it('Zusatztanks erhöhen die Reichweite', () => { const { g, s, w } = offen(), T = refitTechs(g, s), r = specs(s.design, T).range; w('mod:tanks', '', { checked: true }); expect(specs(refitState.d!, T).range).toBeGreaterThan(r * 1.1); });
   });
   it('Verkauf während des Umbaus gibt die Halle frei, Spielstand bleibt ladbar', () => {
     const g = start(), s = g.ships[0]; orderRefit(g, s, better(g, s)); const h = G.migrate(JSON.parse(JSON.stringify(g))); quiet(h); expect(h.halls[0].refit!.ship).toBe(s.id); G.sellShip(g, s); expect(G.orderShip(g, 1, G.starterDesign(g))).toBeNull(); for (let i = 0; i < 48; i++) quiet(g); expect(g.halls[0].job!.done).toBeGreaterThan(0);
