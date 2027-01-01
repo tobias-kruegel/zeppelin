@@ -25,7 +25,7 @@ import { planen, punkt, richtungAuf, type P, type Plan } from '../sim/karte';
 import { SCHILD, zeichneWechsel } from './gaeste';
 import type { Wechsel } from '../sim/spannung';
 import { umriss, zeichneSchiff, zeichneSchilder, type Schild } from './schiffe';
-import { zeichneGebiete, zeichnePlaene, zeichneRegionSchilder, zeichneRivalLinien, zeichneRivalSchiffe, type Treffer } from './regionen';
+import { zeichneGebiete, zeichnePlaene, zeichneRegionSchilder, zeichneRivalLinien, zeichneRivalSchiffe, zeichneWahl, type Treffer } from './regionen';
 import { createDunst, kursLinie, kursSchild, windPfeile, zeichneZiele, type Zug } from './kurs';
 const L50 = feature(land50 as any, (land50 as any).objects.land) as unknown as GeoPermissibleObjects, L110 = feature(land110 as any, (land110 as any).objects.land) as any;
 const line = (c: number[][]): GeoPermissibleObjects => ({ type: 'LineString', coordinates: c }) as any;
@@ -128,6 +128,7 @@ export function createMap(cv: HTMLCanvasElement, ui: MapUi, onCity: (id: string)
     himmel.himmel(c, blick()); { const n = himmel.nurNachts(nacht, blick(), pr as any); if (n) c.drawImage(n, 0, 0, W, H); } himmel.lichter(c, blick(), pr as any, t => pc(t) as any, nr, Z, [...land.lichter, ...vororte.lichter]);
     for (const { s, q, R } of seen) { const f = clouds?.flashes.get(s.id), p = f && f.k > .05 ? pr([f.x, f.y]) : null; if (p) himmel.blitz(c, p[0], p[1], R * .9, f!.k, s.lon, s.lat); }
     for (const { s, q, R } of seen) { const f = clouds?.flashes.get(s.id); if (f && f.k > .16 && R > 24) { const p = pr([f.x, f.y]); if (p) { let x = p[0], y = p[1] - R * .16, z = f.seed; const rn = () => (z = (z * 9301 + .49297) % 1); c.beginPath(); c.moveTo(x, y); const n = 7, st = R * .34 / n; for (let i = 0; i < n; i++) { const x2 = x + (rn() - .5) * st * 1.7, y2 = y + st; c.lineTo(x2, y2); if (rn() > .66) { c.lineTo(x2 + (rn() - .5) * st * 2.4, y2 + st * 1.2); c.moveTo(x2, y2); } x = x2; y = y2; } c.lineCap = 'round'; c.strokeStyle = `rgba(170,195,255,${f.k * .5})`; c.lineWidth = 6; c.stroke(); c.strokeStyle = `rgba(255,255,255,${Math.min(1, f.k * 1.6)})`; c.lineWidth = 1.8; c.stroke(); } } if (R > 34 && s.a * s.rep > .02) { c.globalAlpha = s.a * s.rep; const kt = `Unwetter, ${s.power > .75 ? 'schwer' : s.power > .5 ? 'stark' : 'mäßig'}`; c.font = '600 13px Jost, sans-serif'; text(kt, q[0] - c.measureText(kt).width / 2, q[1] + R * .8, 13, 600, '#ffe2b8', '#1a2026d8'); c.globalAlpha = 1; } }
+    zeichneWahl(c, pr as any, g, k, W, H, ui.wett ?? null, nr > .5 ? Math.min(Z * .12, 28) : 9);
     // Eigene Linien über Städten und Wolken, sonst verschwinden sie unter den Bildern
     for (const { a, b, linien } of strecken(g.routes.filter(r => r.id !== ui.linie))) { const w = spuren(g, a, b, linien.length); c.lineJoin = 'round'; c.strokeStyle = RAND; c.lineWidth = 3.8; for (const p of w) c.stroke(p); c.lineWidth = 2.2; w.forEach((p, i) => { c.strokeStyle = linienFarbe(linien[i]); c.stroke(p); }); }
     for (const s of g.ships) if (s.bahn && s.status === 'fahrt' && ui.zug?.ship !== s.id) kursLinie(c, pr as any, s.bahn as P[], W, [versatz(g, s.from), versatz(g, s.to)], false);
