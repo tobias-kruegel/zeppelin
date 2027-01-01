@@ -6,6 +6,10 @@ import { buildTechs, dist, hallenTeil, legProblem, note, pay, shipCostK, shipSpe
 /** Technik, die im Gerippe steckt und sich nicht nachrüsten lässt */
 const FIXED = ['dreieck', 'kiel', 'schweiss', 'v_loch', 'v_spanten', 'm_feder'], RETRO = ['haut', 'gelatine', 'blaugas', 'leitwerk', 'lack', 'heck', 'schraube', 'lader', 'reinigung'];
 export const fest = (t: string) => FIXED.includes(t.split('#')[0]);
+/** Technik des Schiffs nach dem Umbau. Ohne Nachrüstung behält es seine alte. */
+export const umbauTechs = (g: Game, s: Ship, mit: boolean) => mit ? refitTechs(g, s) : s.techs;
+/** Preis für andere Motoren samt Einbau, die alten nimmt die Werft in Zahlung */
+export const motorPreis = (g: Game, o: Design, d: Design, V: number) => { const e = engineOf(d).cost * d.engines; return Math.round(Math.max(e * .3, e * 1.1 - o.engines * engineOf(o).cost * .3) * Math.max(1, Math.pow(V / 20000, .35)) * shipCostK(g)); };
 export const refitTechs = (g: Game, s: Ship) => [...new Set([...s.techs, ...buildTechs(g).filter(t => !fest(t))])];
 /** Neue Technik, die ein Umbau nebenbei mitbringt */
 export const retrofits = (g: Game, s: Ship) => RETRO.filter(t => g.techs.includes(t) && !s.techs.includes(t)).map(t => TECHS.find(x => x.id === t)!.name).concat(buildTechs(g).some(t => /^[vm]_/.test(t) && !fest(t) && !s.techs.includes(t)) ? ['Verfeinerungen der Werft'] : []);
@@ -23,18 +27,19 @@ export function umladen(b: Design, d: Design, T: readonly string[], ziel?: numbe
   n.mail = Math.floor(b.mail * f * 10 + 1e-6) / 10; n.freight = Math.floor(b.freight * f * 2 + 1e-6) / 2; if (b.pax) { const p = Math.max(0, Math.floor((soll - n.mail - n.freight) / kg + 1e-6)); n.pax = zuViel ? Math.min(b.pax, p) : p; } return n;
 }
 export interface Quote { items: [string, number][]; cost: number; work: number; days: number; problems: string[]; warnings: string[] }
-export function quote(g: Game, s: Ship, d: Design): Quote {
-  const o = s.design, T = refitTechs(g, s), a = specs(o, T), b = specs(d, T), e = engineOf(d), oe = engineOf(o), size = Math.sqrt(Math.max(.35, b.V / 20000)), scale = Math.max(1, Math.pow(b.V / 20000, .35)), K = shipCostK(g), items: [string, number][] = [], area = (x: typeof a) => x.parts.hull / .00048;
+/** mit: auch neue Technik nachrüsten, die der Umbau nicht braucht */
+export function quote(g: Game, s: Ship, d: Design, mit = true): Quote {
+  const o = s.design, T = umbauTechs(g, s, mit), neu = mit ? retrofits(g, s) : [], a = specs(o, T), b = specs(d, T), e = engineOf(d), size = Math.sqrt(Math.max(.35, b.V / 20000)), scale = Math.max(1, Math.pow(b.V / 20000, .35)), K = shipCostK(g), items: [string, number][] = [], area = (x: typeof a) => x.parts.hull / .00048;
   let w = .03; const add = (n: string, v: number, work: number) => { items.push([n, Math.round(v * K)]); w += work; }, frame = b.parts.frame * frameOf(d).cost;
   if (d.L > o.L) add(`Rumpf ${Math.round(d.L - o.L)} m länger`, scale * 1.4 * (Math.max(0, b.parts.frame - a.parts.frame) * frameOf(d).cost + Math.max(0, area(b) - area(a)) * 21) + frame * .06, .12 + (d.L / o.L - 1) * 1.2);
   if (d.shape !== o.shape) add(`Rumpfform ${SHAPES.find(x => x.id === d.shape)!.name}`, scale * (.45 * frame + area(b) * 21), .38);
-  if (d.engine !== o.engine) add(`${d.engines} × ${e.name}`, Math.max(d.engines * e.cost * .3, d.engines * e.cost * 1.1 - o.engines * oe.cost * .3) * scale, .05 + .02 * d.engines); else if (d.engines > o.engines) add(`${d.engines - o.engines} × ${e.name} mehr`, (d.engines - o.engines) * e.cost * 1.1 * scale, .04 + .02 * (d.engines - o.engines)); else if (d.engines < o.engines) add('Motoren ausbauen', 500, .02);
+  if (d.engine !== o.engine) { items.push([`${d.engines} × ${e.name}`, motorPreis(g, o, d, b.V)]); w += .05 + .02 * d.engines; } else if (d.engines > o.engines) add(`${d.engines - o.engines} × ${e.name} mehr`, (d.engines - o.engines) * e.cost * 1.1 * scale, .04 + .02 * (d.engines - o.engines)); else if (d.engines < o.engines) add('Motoren ausbauen', 500, .02);
   if (d.cabin !== o.cabin && d.pax) add(cabinOf(d).name, d.pax * cabinOf(d).cost * 1.1 * scale, .14); else if (d.pax > o.pax) add(`${d.pax - o.pax} Plätze mehr`, (d.pax - o.pax) * cabinOf(d).cost * 1.1 * scale, .05); else if (d.pax < o.pax) add('Plätze ausbauen', 200, .01);
   const hold = Math.max(0, d.mail - o.mail) + Math.max(0, d.freight - o.freight); if (hold > .05) add('Post- und Laderäume', hold * 1650 * scale, .03);
   if (Math.abs(d.fuel - o.fuel) > .04) add('Tanks anpassen', 200 + Math.max(0, d.fuel - o.fuel) * 150, .01);
   for (const m of MODULES) { const n = modStufe(d, m.id), v = modStufe(o, m.id); if (n > v) add(n > 1 ? `${m.name}, Stufe ${ROEMISCH[n]}` : m.name, m.cost * (MOD_PREIS[n] - MOD_PREIS[v]) * size * 1.1, .02 + .005 * (n - v)); else if (n && v > n) add(`${m.name} auf Stufe ${ROEMISCH[n]} zurückbauen`, 150, .005); else if (v && !n) add(`${m.name} ausbauen`, 150, .005); }
-  const changed = items.length > 0 || retrofits(g, s).length > 0;
-  for (const t of retrofits(g, s)) add(`Neue Technik: ${t}`, b.cost * .03, .03);
+  const changed = items.length > 0 || neu.length > 0;
+  for (const t of neu) add(`Neue Technik: ${t}`, b.cost * .03, .03);
   if (changed) add('Überholung', b.cost * .01 + a.cost * .0009 * (100 - s.cond), .02);
   const gas = d.gas !== o.gas ? b.gasCost : Math.max(0, b.gasCost - a.gasCost); if (gas > 1) items.push([d.gas !== o.gas ? 'Neue Gasfüllung' : 'Gas nachfüllen', Math.round(gas)]);
   const problems = [...b.problems], warnings = [...b.warnings], fit = g.halls.filter(h => h.ready <= g.hour && hallFits(h.type, d)); if (!changed) problems.unshift('Noch nichts geändert.'); if (s.schaden?.length) problems.unshift('Erst müssen die Schäden repariert werden.'); if (!fit.length) problems.push('Keine deiner Hallen ist groß genug für dieses Schiff.');
@@ -47,15 +52,15 @@ const umbauKraft = (g: Game, h: Hall, workers: number) => workers * (hallenTeil(
 /** Eine freie Halle, am liebsten eine mit eigener Dreherei */
 const freeHall = (g: Game, d: Design) => { const l = g.halls.filter(h => h.ready <= g.hour && !h.job && h.service == null && hallFits(h.type, d)); return l.find(h => hallenTeil(g, h, 'dreherei')) ?? l[0]; };
 /** Bucht den Umbau. Ist das Schiff unterwegs oder die Halle voll, wird er vorgemerkt. */
-export function orderRefit(g: Game, s: Ship, d: Design): string | null {
-  const q = quote(g, s, d); if (q.problems.length) return q.problems[0]; if (g.cash < q.cost) return 'Für den Umbau reicht das Geld nicht.';
-  s.plan = { ...d }; if (s.status === 'dock' && s.at === HOME && s.charter == null && startRefit(g, s)) return null;
+export function orderRefit(g: Game, s: Ship, d: Design, mit = true): string | null {
+  const q = quote(g, s, d, mit); if (q.problems.length) return q.problems[0]; if (g.cash < q.cost) return 'Für den Umbau reicht das Geld nicht.';
+  s.plan = { ...d }; if (mit) delete s.planOhneTechnik; else s.planOhneTechnik = true; if (s.status === 'dock' && s.at === HOME && s.charter == null && startRefit(g, s)) return null;
   note(g, `Umbau der ${d.name} vorgemerkt. ${s.at === HOME && s.status !== 'fahrt' ? 'Er beginnt, sobald eine Halle frei ist.' : 'Sie kommt dafür nach Friedrichshafen.'}`); return null;
 }
 /** Holt ein vorgemerktes Schiff in die Halle. Wahr, wenn der Umbau beginnt. */
 export function startRefit(g: Game, s: Ship): boolean {
-  const d = s.plan; if (!d) return false; const h = freeHall(g, d); if (!h) return false; const q = quote(g, s, d); if (q.problems.length || g.cash < q.cost) { s.plan = null; note(g, `Umbau der ${d.name} abgesagt: ${q.problems[0] ?? 'Das Geld reicht nicht.'}`, 'schlecht'); return false; }
-  pay(g, 'schiffe', -q.cost); s.plan = null; s.status = 'werft'; h.service = s.id; h.refit = { ship: s.id, design: { ...d }, techs: refitTechs(g, s), done: 0, work: q.work, gezahlt: q.cost }; note(g, `${d.name} liegt zum Umbau in der Halle, etwa ${q.days} Tage.`); return true;
+  const d = s.plan; if (!d) return false; const h = freeHall(g, d); if (!h) return false; const mit = !s.planOhneTechnik, q = quote(g, s, d, mit); if (q.problems.length || g.cash < q.cost) { s.plan = null; note(g, `Umbau der ${d.name} abgesagt: ${q.problems[0] ?? 'Das Geld reicht nicht.'}`, 'schlecht'); return false; }
+  pay(g, 'schiffe', -q.cost); s.plan = null; s.status = 'werft'; h.service = s.id; h.refit = { ship: s.id, design: { ...d }, techs: [...umbauTechs(g, s, mit)], done: 0, work: q.work, gezahlt: q.cost }; note(g, `${d.name} liegt zum Umbau in der Halle, etwa ${q.days} Tage.`); return true;
 }
 /** Ein Tag Arbeit. Falsch, wenn in der Halle kein Umbau läuft. */
 export function refitDay(g: Game, h: Hall, s: Ship, workers: number): boolean {

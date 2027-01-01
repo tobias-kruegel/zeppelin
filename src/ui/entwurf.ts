@@ -1,7 +1,8 @@
 // Gemeinsamer Aufbau für Konstruktionsbüro und Umbau: Bild der Halle, Modell oder Zeichnung, Bauteile als Bildkarten, Datenblatt
 import { CABINS, ENGINES, FRAMES, SHAPES, TECHS } from '../sim/data';
-import { cabinOf, engineOf, type Design } from '../sim/design';
+import { cabinOf, engineOf, specs, type Design } from '../sim/design';
 import { wirkung } from '../sim/baum';
+import { motorPreis } from '../sim/refit';
 import { teilDa } from '../sim/expedition';
 import { MODULES, MOD_ARTEN, MOD_LAST, MOD_PREIS, ROEMISCH, einbauen, einbauten, gegenteile, modStufe, weichen } from '../sim/extras';
 import type { Game } from '../sim/game';
@@ -41,7 +42,7 @@ export function bauteile(g: Game, d: Design, art: 'd' | 'r', alt?: Design) {
     formen: () => wahl('shape', 'Rumpfform', 'form_', SHAPES, id => `Luftwiderstand ${Math.round(SHAPES.find(x => x.id === id)!.cd / SHAPES[0].cd * 100)} %`),
     gerippe: () => wahl('frame', 'Gerippe', 'gerippe_', FRAMES, id => { const f = FRAMES.find(x => x.id === id)!; return `Festigkeit ${Math.round(f.strength * 100)} %, Gewicht ${Math.round(f.k / FRAMES[0].k * 100)} %`; }),
     gas: () => wahl('gas', 'Traggas', 'gas_', GASE, id => GASE.find(x => x.id === id)!.text),
-    motoren: () => wahl('engine', 'Motor', 'motor_', ENGINES, id => { const e = ENGINES.find(x => x.id === id)!; return `${de(e.kg)} kg${alt?.engine === id ? '' : `, ${mark(e.cost)}`}`; }),
+    motoren: () => wahl('engine', 'Motor', 'motor_', ENGINES, id => { const e = ENGINES.find(x => x.id === id)!; return `${de(e.kg)} kg${alt ? alt.engine === id ? '' : `, ${mark(motorPreis(g, alt, { ...d, engine: id }, specs(d).V))}` : `, ${mark(e.cost)}`}`; }),
     raeume: () => wahl('cabin', 'Unterbringung', 'platz_', CABINS, id => { const c = CABINS.find(x => x.id === id)!; return `${de(c.kg)} kg je Gast, Reisen bis ${c.maxH} Stunden`; }) };
 }
 export function reiter(d: Design, slots: number) {
