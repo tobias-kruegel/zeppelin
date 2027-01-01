@@ -1,6 +1,7 @@
 // Gäste, die auf einer Linie über mehrere Halte mitfahren: Sie behalten ihren Platz bis zum Ziel und zahlen wie für die Direktfahrt
 import { city } from './data';
 import * as G from './game';
+import { umsteigen } from './spannung';
 import type { Game, Route, Ship } from './game';
 import { istRund, kern, strecken } from './rundkurs';
 /** Reisende an Bord mit gleichem Start und Ziel. weg: km entlang der Linie, preis: Preisstufe der Linie beim Einsteigen */
@@ -56,7 +57,7 @@ export function einsteigen(s: Ship, r: Route, i: number, dir: 1 | -1, grenze: (k
 export function aussteigen(g: Game, s: Ship): Gruppe[] { const an = anBord(g, s), aus = an.filter(x => x.nach === s.at); s.gaeste = an.filter(x => x.nach !== s.at); return aus; }
 /** Das Schiff fährt nicht weiter wie geplant: Die Gäste steigen vorzeitig aus und zahlen bis hierher. Ohne „wer“ alle. */
 export function absetzen(g: Game, s: Ship, wer: (x: Gruppe) => boolean = () => true) {
-  const an = s.gaeste ?? [], aus = an.filter(wer), n = summe(aus); if (!n) return; s.gaeste = an.filter(x => !wer(x)); s.load.pax = summe(s.gaeste);
+  const an = s.gaeste ?? [], aus = an.filter(wer), n = summe(aus); if (!n) return; s.gaeste = an.filter(x => !wer(x)); s.load.pax = summe(s.gaeste); umsteigen(g, s, 'aus', n);
   const inc = aus.reduce((a, x) => a + fahrgeld(g, s, x, s.at), 0), r = g.routes.find(x => x.id === s.route); G.pay(g, 'fahrten', inc); s.earned += inc; if (r) r.earned += inc; g.stats.pax += n; g.flow += n;
   G.note(g, `${s.design.name}: ${n === 1 ? 'Ein Gast steigt' : `${n} Gäste steigen`} in ${city(s.at).name} vorzeitig aus und ${n === 1 ? 'zahlt' : 'zahlen'} nur bis hierher.`);
 }

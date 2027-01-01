@@ -17,13 +17,16 @@ export interface Vorhaben { id: string; ziel: number; start: number; bis: number
 export type Gegner = 'zug' | 'rivale' | 'uhr' | 'dampfer' | 'flugzeug' | 'front';
 export interface Angebot { art: Gegner; name: string; bild: string; titel: string; text: string; from: string; to: string; km: number; bis: number; preis: number; einsatz: number; k: number; rival?: string; /** wartet auf ein freies Schiff */ bereit?: boolean }
 export interface Rennen extends Omit<Angebot, 'bis' | 'bereit'> { ship: number; v: number; T: number; t: number; x: number; gx: number; hoehe: 0 | 1 | 2; schub: 0 | 1 | 2; hitze: number; stotter: number; steig: number; schaden: number; wind: number[][]; gefahr: (number | -1)[]; tempo: number[]; ende: null | { ok: boolean; km: number } }
+/** Gäste steigen am Landeplatz ein oder aus. Nur für die Karte, sie räumt die Liste leer */
+export interface Wechsel { ship: number; ort: string; art: 'ein' | 'aus'; n: number }
 export interface Pop { p: [number, number]; text: string; ton: 'gut' | 'schlecht' | 'gold' }
 export interface Spannung {
   schub: Schub[]; lageAb: number; vorhaben: Vorhaben | null; wahl: Vorhaben[] | null; wahlAb: number; erfuellt: number; serie: { n: number; topf: number; lampen: number; seit: number; best: number };
-  angebot: Angebot | null; angebotAb: number; rennen: Rennen | null; siege: number; befehle: Record<string, number>; zaehl: Record<string, number>; flug: Flugbuch; karte: KartenStand; sonder: SonderStand; pops: Pop[]; letzteLage?: string; zaehlArt?: Gegner;
+  angebot: Angebot | null; angebotAb: number; rennen: Rennen | null; siege: number; befehle: Record<string, number>; zaehl: Record<string, number>; flug: Flugbuch; karte: KartenStand; sonder: SonderStand; pops: Pop[]; wechsel: Wechsel[]; letzteLage?: string; zaehlArt?: Gegner;
 }
-export const neueSpannung = (): Spannung => ({ schub: [], lageAb: 24 * 160, vorhaben: null, wahl: null, wahlAb: 24 * 20, erfuellt: 0, serie: { n: 0, topf: 0, lampen: 3, seit: 0, best: 0 }, angebot: null, angebotAb: 24 * 25, rennen: null, siege: 0, befehle: {}, zaehl: {}, flug: neuesFlugbuch(), karte: neueKarte(), sonder: neuerSonder(), pops: [] });
+export const neueSpannung = (): Spannung => ({ schub: [], lageAb: 24 * 160, vorhaben: null, wahl: null, wahlAb: 24 * 20, erfuellt: 0, serie: { n: 0, topf: 0, lampen: 3, seit: 0, best: 0 }, angebot: null, angebotAb: 24 * 25, rennen: null, siege: 0, befehle: {}, zaehl: {}, flug: neuesFlugbuch(), karte: neueKarte(), sonder: neuerSonder(), pops: [], wechsel: [] });
 const de = (v: number) => Math.round(v).toLocaleString('de-DE'), rund = (v: number, s: number) => Math.max(s, Math.round(v / s) * s), pick = <T>(g: Game, a: readonly T[]) => a[Math.floor(G.rnd(g) * a.length)];
+export const umsteigen = (g: Game, s: { id: number; at: string }, art: Wechsel['art'], n: number) => { if (!n) return; const a = g.x.s.wechsel; a.push({ ship: s.id, ort: s.at, art, n }); if (a.length > 30) a.shift(); };
 export const pop = (g: Game, p: [number, number], text: string, ton: Pop['ton'] = 'gut') => { const a = g.x.s.pops; a.push({ p, text, ton }); if (a.length > 14) a.shift(); };
 export const zaehle = (g: Game, k: string, n = 1) => { g.x.s.zaehl[k] = (g.x.s.zaehl[k] ?? 0) + n; };
 export const schubK = (g: Game, e: SchubEff) => { let k = 1; for (const s of g.x.s.schub) { const v = s.eff[e]; if (v && s.bis > g.hour) k *= 1 + v; } return k; };
