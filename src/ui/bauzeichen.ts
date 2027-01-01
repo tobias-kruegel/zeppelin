@@ -1,6 +1,6 @@
 // Zeichen für eigene Bauten auf der Karte: Landeplatz, Ankermast, Luftschiffhafen und die Anlagen daneben
 type C = CanvasRenderingContext2D; type Zug = (c: C) => void;
-const ROT = '#a3301f', HELL = '#fbf3dd', GOLD = '#e0a94a';
+const ROT = '#a3301f', HELL = '#fbf3dd', GOLD = '#e0a94a'; /** Gedämpft, damit Landeplätze neben Linien und Schiffen zurücktreten */ const MATT = '#6b4238', SAND = '#efe3c6';
 const linie = (c: C, ...p: number[][]) => { c.beginPath(); p.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x, y)); c.stroke(); };
 const schiff = (c: C, x: number, y: number, l: number) => { c.beginPath(); c.ellipse(x, y, l, l * .34, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - l * .7, y); c.lineTo(x - l * 1.15, y - l * .4); c.lineTo(x - l * 1.15, y + l * .4); c.fill(); };
 /** Alles in einem Feld von -1 bis 1, Strichstärke .16 */
@@ -31,13 +31,13 @@ const ANLAGE: Record<string, Zug> = {
 };
 const schild = (c: C, x: number, y: number, r: number, z: Zug, eckig: boolean, fertig: boolean) => {
   c.save(); c.translate(x, y); c.beginPath(); if (eckig) c.roundRect(-r, -r, 2 * r, 2 * r, r * .35); else c.arc(0, 0, r, 0, 7);
-  c.shadowColor = '#000a'; c.shadowBlur = 5; c.shadowOffsetY = 2; c.globalAlpha = fertig ? 1 : .82; c.fillStyle = eckig ? HELL : fertig ? ROT : HELL; c.fill(); c.shadowColor = 'transparent';
-  c.lineWidth = eckig ? 1.4 : 2.4; c.strokeStyle = eckig ? ROT : fertig ? HELL : ROT; if (!fertig) c.setLineDash([3, 2.5]); c.stroke(); c.setLineDash([]);
-  const s = r * (eckig ? .78 : .72); c.scale(s, s); c.lineWidth = .17; c.lineCap = c.lineJoin = 'round'; c.fillStyle = c.strokeStyle = eckig ? '#5a2417' : fertig ? HELL : ROT; z(c); c.restore();
+  c.shadowColor = eckig ? '#000a' : '#0006'; c.shadowBlur = eckig ? 5 : 3; c.shadowOffsetY = eckig ? 2 : 1; c.globalAlpha = eckig ? fertig ? 1 : .82 : fertig ? .85 : .75; c.fillStyle = eckig ? HELL : fertig ? MATT : SAND; c.fill(); c.shadowColor = 'transparent';
+  c.lineWidth = eckig ? 1.4 : 1.1; c.strokeStyle = eckig ? ROT : fertig ? SAND : MATT; if (!fertig) c.setLineDash([3, 2.5]); c.stroke(); c.setLineDash([]);
+  const s = r * (eckig ? .78 : .72); c.scale(s, s); c.lineWidth = .17; c.lineCap = c.lineJoin = 'round'; c.fillStyle = c.strokeStyle = eckig ? '#5a2417' : fertig ? SAND : MATT; z(c); c.restore();
 };
 /** Rundes Schild eines Lufthafens. fertig = false: noch im Bau */
 export const hafenZeichen = (c: C, x: number, y: number, r: number, stufe: number, fertig = true) => schild(c, x, y, r, HAFEN[Math.min(stufe, 4)], false, fertig);
 /** Eckiges Schild einer Anlage, ab der zweiten Ausbaustufe mit goldenen Punkten */
 export const anlageZeichen = (c: C, x: number, y: number, r: number, id: string, fertig = true, stufe = 1) => { const z = ANLAGE[id]; if (z) schild(c, x, y, r, z, true, fertig); if (stufe > 1) for (let i = 0; i < stufe; i++) { c.beginPath(); c.arc(x + (i - (stufe - 1) / 2) * r * .62, y + r, r * .24, 0, 7); c.fillStyle = GOLD; c.fill(); c.lineWidth = 1; c.strokeStyle = '#5a2417'; c.stroke(); } };
-/** Heller Ring mit rotem Kern um das Gelände */
-export const gelaende = (c: C, x: number, y: number, rx: number, an: boolean) => { c.beginPath(); c.ellipse(x, y, rx, rx * .52, 0, 0, 7); c.strokeStyle = '#fff6dfe0'; c.lineWidth = 5; c.stroke(); c.strokeStyle = an ? GOLD : ROT; c.lineWidth = 2.2; c.stroke(); };
+/** Feiner heller Ring um das Gelände, angewählt in Gold */
+export const gelaende = (c: C, x: number, y: number, rx: number, an: boolean) => { c.beginPath(); c.ellipse(x, y, rx, rx * .52, 0, 0, 7); c.strokeStyle = an ? '#3a2a1a90' : '#3a2a1a38'; c.lineWidth = an ? 3.6 : 2.4; c.stroke(); c.strokeStyle = an ? GOLD : '#f4ead09c'; c.lineWidth = an ? 2 : 1.1; c.stroke(); };

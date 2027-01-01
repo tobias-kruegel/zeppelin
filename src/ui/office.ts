@@ -2,7 +2,7 @@
 import { entwurfVorteil } from './betrieb';
 import { HALLS } from '../sim/data';
 import { balance, engineOf, hallFits, specs, type Design } from '../sim/design';
-import { mitStufe } from '../sim/extras';
+import { einbauen } from '../sim/extras';
 import { buildTechs, shipCostK, type Game } from '../sim/game';
 import { engineSpots, profile } from '../flight/ship.js';
 import { bauteile, buero, gewichte, reiter, seite } from './entwurf';
@@ -25,5 +25,5 @@ export function officeHtml(g: Game) {
 ${probs.map(p => `<p class="bad">${p}</p>`).join('')}${probs.length ? '' : s.warnings.map(p => `<p class="soft sm">${p}</p>`).join('')}</div>
 <div class="abschluss"><span class="soft sm">Anzahlung ${mark(down)}, Rest während des Baus</span><button class="main" data-act="office-build" ${probs.length || g.cash < down ? 'disabled' : ''}>${g.cash < down ? 'Geld fehlt' : 'Kiel legen'}</button></div>` });
 }
-export function officeStufe(g: Game, id: string, stufe: number) { const d = officeState.d; if (d) officeState.d = balance({ ...d, mods: mitStufe(d.mods, id, stufe) }, buildTechs(g), officeState.target); }
+export function officeStufe(g: Game, id: string, stufe: number) { const d = officeState.d; if (d) officeState.d = balance({ ...d, mods: einbauen(d, id, stufe, specs(d, buildTechs(g)).slots) }, buildTechs(g), officeState.target); }
 export function officeInput(g: Game, el: HTMLInputElement | HTMLSelectElement) { const d = officeState.d!; if (el.dataset.mod) { officeStufe(g, el.dataset.mod, +(el as HTMLInputElement).checked); return; } const k = el.dataset.d as keyof Design | undefined; if (el.hasAttribute('data-target')) { officeState.target = +el.value; officeState.d = balance(d, buildTechs(g), officeState.target); return; } if (!k) return; officeState.d = { ...d, [k]: typeof d[k] === 'number' ? +el.value : k === 'name' ? el.value.trimStart() || 'Luftschiff' : el.value } as Design; if (['L', 'D', 'shape', 'frame', 'engine', 'engines', 'cabin', 'gas'].includes(k)) officeState.d = balance(officeState.d, buildTechs(g), officeState.target); }
