@@ -3,7 +3,7 @@ import type { Game, Route } from '../sim/game';
 import { linienFarbe } from '../sim/linienfarben';
 import { esc } from './fmt';
 export const EBENEN = [
-  ['platz', 'Landeplätze'], ['region', 'Regionen'], ['rivale', 'Konkurrenz'], ['schild', 'Schilder der Schiffe'],
+  ['platz', 'Landeplätze'], ['region', 'Regionen'], ['rivale', 'Konkurrenz'], ['anlass', 'Große Ereignisse'], ['schild', 'Schilder der Schiffe'],
   ['fund', 'Funde und ferne Gegenden'], ['ort', 'Ortsnamen'], ['land', 'Grenzen und Ländernamen'],
 ] as const;
 export type Ebene = typeof EBENEN[number][0];

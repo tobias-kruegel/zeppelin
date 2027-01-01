@@ -4,12 +4,13 @@ import { PORTS, city } from '../sim/data';
 import * as G from '../sim/game';
 import type { Game } from '../sim/game';
 import { DU, FARBE_LEER, MINDEST, abspracheProblem, absprachePreis, farbeVon, fehlen, fuehrt, imDunst, nameVon, offenVon, offene, plaene, planVon, rangliste, region, rivalSchiffe, unentdeckt, zuSehen, type Region } from '../sim/regionen';
+import { anlassBlick, anlassKarte } from './anlass';
 import { img } from './bilder';
 import { de, esc, mark } from './fmt';
 import { zeichneSchiff } from './schiffe';
 type C = CanvasRenderingContext2D; type Pr = (p: [number, number]) => [number, number] | null;
 type Text = (t: string, x: number, y: number, s: number, w?: number, col?: string, halo?: string) => void;
-/** Trefferfläche auf der Karte. id: „R:alpen“ für eine Region, „P:midi“ für einen Plan */
+/** Trefferfläche auf der Karte. id: „R:alpen“ für eine Region, „P:midi“ für einen Plan, „E:fest“ oder „E:stoer“ für ein großes Ereignis */
 export interface Treffer { id: string; b: number[] }
 /** Wo ein Ort auf dem Schirm steht, mit den Halbachsen seines Rings. Stadtbilder rücken vom Wasser weg, die Koordinaten allein träfen sie nicht */
 export type Ring = (id: string) => { q: number[]; rx: number; ry: number } | null;
@@ -78,15 +79,16 @@ function planKarte(g: Game, id: string) {
   const orte = ohne.map(o => g.ports[o]?.next ? `<p class="soft">Dein Landeplatz in ${city(o).name} ist im Bau.</p>` : `<button data-act="goto" data-id="${o}"><b>Landeplatz in ${city(o).name}</b><span>Fehlt dir noch, ab ${mark(G.portCost(g, PORTS[1]))}.</span></button>`).join('');
   return `<section class="karte rennkarte" data-key="plan${id}"><div class="kopf">${img('ort_' + p.b)}<button class="rund-x" data-act="wett-zu" aria-label="Schließen" title="Schließen">×</button><h2>${A.name} – ${B.name}</h2></div><p>${esc(nameVon(id))} will diese Linie in ${Math.max(1, Math.ceil((p.ab - g.hour) / 24))} Tagen eröffnen.${p.eigen ? ' Du fährst hier schon. Danach teilt ihr euch die Gäste.' : ' Kommt vorher eines deiner Linienschiffe dort an, gibt die Konkurrenz auf, und du gewinnst Ruf.'}</p><div class="chips"><i>${de(km)} km</i>${reg.map(n => `<i>${n}</i>`).join('')}${p.eigen ? '' : '<i class="gut">Ruf +1,5</i>'}</div><div class="wahlen">${p.eigen ? '' : orte || `<button class="main" data-act="plan-linie" data-id="${id}"><b>Zuvorkommen</b><span>${!weit ? 'Dir fehlt noch ein Schiff für Gäste.' : weit < km ? `Plane die Linie. Dein weitestes Schiff schafft nur ${de(weit)} km.` : 'Die Linie gleich selbst planen.'}</span></button>`}<button data-act="plan-absprache" data-id="${id}" ${e ? 'disabled' : ''}><b>Absprechen<em>${mark(absprachePreis(g, r))}</em></b><span>${e ?? 'Die Konkurrenz überlässt dir die Strecke.'}</span></button><button data-act="wett-zu"><b>Gewähren lassen</b><span>${offenVon(g, p.a) || offenVon(g, p.b) ? 'Sie gewinnt dort Gäste dazu.' : 'Weit weg von deinen Regionen.'}</span></button></div></section>`;
 }
-export function wettKarte(g: Game, id: string) { const r = id[0] === 'R' ? region(id.slice(2)) : null; return r ? regionKarte(g, r) : planKarte(g, id.slice(2)); }
+export function wettKarte(g: Game, id: string) { if (id[0] === 'E') return anlassKarte(g, id); const r = id[0] === 'R' ? region(id.slice(2)) : null; return r ? regionKarte(g, r) : planKarte(g, id.slice(2)); }
 
 // ---------- Kontor ----------
 export function regionenSeite(g: Game) {
   const l = offene(g), u = unentdeckt(g); return `<div class="card regionen ${l.length > 8 ? 'viele' : ''}"><p class="regkopf soft sm"><span>Region</span><span>Es führt</span><span>Gäste der letzten drei Monate</span><span>Dein Vorteil, wenn du führst</span></p>${l.map(r => { const f = fuehrt(g, r.id), l = rangliste(g, r.id).slice(0, 5), alle = l.reduce((a, x) => a + x.n, 0) || 1; return `<button data-key="rg${r.id}" data-act="wett" data-id="R:${r.id}"><b>${r.name}</b><span class="rg-wer"><i style="background:${f ? farbeVon(f) : 'transparent'};border-color:${farbeVon(f)}"></i>${f ? esc(nameVon(f)) : 'niemand'}</span><span class="rg-anteil"><span class="rg-stapel">${l.map(x => `<u style="width:${(x.n / alle * 100).toFixed(1)}%;background:${farbeVon(x.wer)}" title="${esc(nameVon(x.wer))}: ${de(x.n)}"></u>`).join('')}</span><small>${f === DU ? `Du ${de(g.x.reg.gaeste[r.id]?.[DU] ?? 0)}${l.find(x => x.wer !== DU) ? `, dahinter ${de(l.find(x => x.wer !== DU)!.n)}` : ''}` : `Dir fehlen ${de(fehlen(g, r.id))}`}</small></span><span class="sm ${f === DU ? 'good' : 'soft'}">${r.wirkt}</span></button>`; }).join('')}</div><p class="soft sm">Ein Herausforderer braucht ein Zehntel mehr Gäste, um die Führung zu übernehmen. Ein Klick zeigt die Region auf der Karte.${u ? ` ${u.n === 1 ? 'Eine Region liegt' : `${u.n} Regionen liegen`} noch im Dunst und ${u.n === 1 ? 'erscheint' : 'erscheinen'}, sobald eines deiner Schiffe dort war. ${u.n === 1 ? 'Sie liegt' : 'Die nächste liegt'} rund ${de(Math.round(u.km / 100) * 100)} km ${u.richtung} von ${city(u.von).name}.` : ''}</p>`;
 }
-export const ortZeile = (g: Game, id: string) => { const r = offenVon(g, id), f = r && fuehrt(g, r.id); return imDunst(g, id) ? '<dt>Region</dt><dd>noch nicht erkundet</dd>' : r ? `<dt>Region</dt><dd>${r.name}, ${f === DU ? 'du führst' : f ? `${esc(nameVon(f))} führt` : 'niemand führt'}</dd>` : ''; };
+export const ortZeile = (g: Game, id: string) => { const r = offenVon(g, id), f = r && fuehrt(g, r.id); return imDunst(g, id) ? '<dt>Region</dt><dd>noch nicht erkundet</dd>' : r ? `<dt>${r.name}</dt><dd>${f === DU ? 'du führst' : f ? `${esc(nameVon(f))} führt` : 'niemand führt'}</dd>` : ''; };
 /** Ausschnitt der Karte für eine Region oder einen Plan */
 export function blickAuf(g: Game, id: string): [number, number, number] | null {
+  if (id === 'E:stoer' && g.x.gross.stoer?.region) id = 'R:' + g.x.gross.stoer.region; if (id[0] === 'E') return anlassBlick(g, id);
   if (id[0] === 'R') { const r = region(id.slice(2)); if (!r) return null; const x = r.orte.map(o => city(o).lon), y = r.orte.map(o => city(o).lat); return [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...y) + Math.max(...y)) / 2, G.clamp(26000 / Math.max(8, Math.max(...x) - Math.min(...x), (Math.max(...y) - Math.min(...y)) * 1.8), r.fern ? 400 : 900, 3200)]; }
   const p = planVon(g, id.slice(2))?.p; if (!p) return null; const m = geoInterpolate(punkt(p.a), punkt(p.b))(.5); return [m[0], m[1], G.clamp(2.2e6 / Math.max(300, G.dist(p.a, p.b)), 700, 5000)];
 }

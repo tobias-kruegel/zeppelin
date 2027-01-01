@@ -16,6 +16,7 @@ import { fahrtMerken, type Fahrt } from './auslastung';
 import * as W from './durchgang';
 import * as O from './sonder';
 import * as R from './regionen';
+import * as A from './anlass';
 import * as Wege from './wege';
 import { freieFarbe } from './linienfarben';
 import { balance, cabinOf, engineOf, hallFits, specs, type Design, type Specs } from './design';
@@ -207,9 +208,9 @@ function depart(g: Game, s: Ship, to: string, r: Route | null, bahn?: [number, n
 }
 function wear(s: Ship, v: number) { s.cond = clamp(s.cond - v, 0, 100); }
 function arrive(g: Game, s: Ship) {
-  s.at = s.to; s.status = 'dock'; const lvl = Math.max(1, portLevel(g, s.at)); s.wait = Math.round(PORTS[lvl].turn * (s.at === HOME ? .8 * K(g, 'heimat') : 1) * D.turnK(g, s)); D.served(g, s); const aus = W.aussteigen(g, s), n = aus.reduce((a, x) => a + x.n, 0); R.gefahren(g, aus); R.zuvorgekommen(g, s); const wein = aus.filter(x => x.wein); S.umsteigen(g, s, 'aus', n); D.relieve(g, s); s.trips++; g.stats.trips++; const luft = dist(s.from, s.to); erfahrung(g, .12 + luft / 6000 + n / 400); D.learn(g, s.captain, .1 * modK(s.design, 'lernen'));
+  s.at = s.to; s.status = 'dock'; const lvl = Math.max(1, portLevel(g, s.at)); s.wait = Math.round(PORTS[lvl].turn * (s.at === HOME ? .8 * K(g, 'heimat') : 1) * D.turnK(g, s)); D.served(g, s); const aus = W.aussteigen(g, s), n = aus.reduce((a, x) => a + x.n, 0); R.gefahren(g, aus); A.angekommen(g, aus); R.zuvorgekommen(g, s); const wein = aus.filter(x => x.wein); S.umsteigen(g, s, 'aus', n); D.relieve(g, s); s.trips++; g.stats.trips++; const luft = dist(s.from, s.to); erfahrung(g, .12 + luft / 6000 + n / 400); D.learn(g, s.captain, .1 * modK(s.design, 'lernen'));
   const r = g.routes.find(x => x.id === s.route);
-  if (s.charter == null && (s.load.pax || s.load.mail || s.load.freight)) { const geld = (l: W.Gruppe[]) => l.reduce((a, x) => a + W.fahrgeld(g, s, x), 0), inc = (geld(aus) + legIncome(g, s, s.from, s.to, r?.price ?? 1, { ...s.load, pax: 0 })) * (s.late > (D.pol(g, 'takt') ? 24 : 10) ? .8 : 1) + (wein.length ? D.weinErtrag(g, s, geld(wein)) : 0); pay(g, 'fahrten', inc); s.earned += inc; if (s.late <= 24) S.gutGefahren(g, inc); if (inc) { const c = city(s.at); S.pop(g, [c.lon, c.lat], `+${Math.round(inc).toLocaleString('de-DE')} M`); } if (r) { r.earned += inc; r.trips++; } g.stats.pax += n; g.flow += n; g.stats.mail += s.load.mail; g.stats.freight += s.load.freight; g.stats.maxLeg = Math.max(g.stats.maxLeg, luft); addRep(g, s.late > (D.pol(g, 'takt') ? 24 : 10) ? -.12 : (.035 + luft / 40000) * (D.mod(s, 'musik') ? 3 : 1) * modK(s.design, 'ruhm') * (1 + .5 * D.bauK(g, s.at, 'tribuene')) * K(g, 'ruhm') * (s.captain.traits.includes('liebling') ? 1.7 : 1)); }
+  if (s.charter == null && (s.load.pax || s.load.mail || s.load.freight)) { const geld = (l: W.Gruppe[]) => l.reduce((a, x) => a + W.fahrgeld(g, s, x), 0), inc = (geld(aus) + legIncome(g, s, s.from, s.to, r?.price ?? 1, { ...s.load, pax: 0 })) * (s.late > (D.pol(g, 'takt') ? 24 : 10) ? .8 : 1) * A.preisK(g, s.from, s.to) + (wein.length ? D.weinErtrag(g, s, geld(wein)) : 0); pay(g, 'fahrten', inc); s.earned += inc; if (s.late <= 24) S.gutGefahren(g, inc); if (inc) { const c = city(s.at); S.pop(g, [c.lon, c.lat], `+${Math.round(inc).toLocaleString('de-DE')} M`); } if (r) { r.earned += inc; r.trips++; } g.stats.pax += n; g.flow += n; g.stats.mail += s.load.mail; g.stats.freight += s.load.freight; g.stats.maxLeg = Math.max(g.stats.maxLeg, luft); addRep(g, s.late > (D.pol(g, 'takt') ? 24 : 10) ? -.12 : (.035 + luft / 40000) * (D.mod(s, 'musik') ? 3 : 1) * modK(s.design, 'ruhm') * (1 + .5 * D.bauK(g, s.at, 'tribuene')) * K(g, 'ruhm') * (s.captain.traits.includes('liebling') ? 1.7 : 1)); }
   s.load = { pax: s.gaeste!.reduce((a, x) => a + x.n, 0), mail: 0, freight: 0 };
   if (s.charter != null) { const c = g.charters.find(x => x.id === s.charter); if (!c) { s.charter = null; return; } if ((c.kind === 'fracht' || c.sonder) && c.stops[c.step] !== s.at) return; if (c.sonder) O.ankunft(g, s, c); c.step++; if (c.step >= c.stops.length) finishCharter(g, s, c); }
 }
@@ -264,14 +265,15 @@ function moveShip(g: Game, s: Ship, hd: number) {
     if (s.plan) { if (s.at === HOME) { if (startRefit(g, s)) return; } else if (canComeHome(s)) { depart(g, s, HOME, null); return; } }
     if (s.cond < s.overhaulAt) { if (s.at === HOME) { if (startService(g, s) === null) return; if (s.cond < 30) return; } else if (dist(s.at, HOME) <= sp.range) { depart(g, s, HOME, null); return; } }
     const r = g.routes.find(x => x.id === s.route); if (!r) return; let i = r.stops.indexOf(s.at); if (r.stops[s.leg] === s.at) i = s.leg; if (istRund(r.stops)) { s.dir = 1; i %= r.stops.length - 1; }
-    if (i < 0) { depart(g, s, r.stops[0], null); s.leg = 0; return; }
+    if (i < 0) { const u = A.umweg(g, s.at, r.stops[0], sp.range); if (u.art === 'zu') return; depart(g, s, r.stops[0], null, u.art === 'umweg' ? u.bahn : undefined); s.leg = 0; return; }
     if (i + s.dir < 0 || i + s.dir >= r.stops.length) s.dir = -s.dir as 1 | -1; const n = i + s.dir;
+    /* Asche am Himmel: außen herum oder am Boden bleiben */ const u = A.umweg(g, s.at, r.stops[n], sp.range); if (u.art === 'zu') return;
     // Auf Fahrgäste warten, statt fast leer zu fahren
     const w = r.wait[legKey(s.at, r.stops[n])] ?? { pax: 0, mail: 0, freight: 0 }, full = legIncome(g, s, s.at, r.stops[n], r.price, { pax: Math.min(W.inAussicht(s, r, i, s.dir), s.design.pax), mail: Math.min(w.mail, s.design.mail), freight: Math.min(w.freight, s.design.freight) }) / Math.max(1, legIncome(g, s, s.at, r.stops[n], r.price, s.design)); if (full < .35 && s.late < 48) { s.late++; return; }
-    s.leg = n; depart(g, s, r.stops[n], r); return;
+    s.leg = n; depart(g, s, r.stops[n], r, u.art === 'umweg' ? u.bahn : undefined); return;
   }
   if (!fly) { return; }
-  const p = pos(s); const wind = Karte.rueckenwind(g, s, p); const v = Math.max(12, sp.cruise * D.speedK(g, s) + wind) * (s.cond < 40 ? .8 : 1) * (has(g, 'peilung') ? 1.05 : 1); s.done += v; s.hoursTotal++; D.tire(g, s); wear(s, D.wearK(g, s) * (.016 + (s.cond < 50 ? .01 : 0)) / Math.sqrt(sp.strength));
+  const p = pos(s); const wind = Karte.rueckenwind(g, s, p); const v = Math.max(12, sp.cruise * D.speedK(g, s) + wind) * (s.cond < 40 ? .8 : 1) * (has(g, 'peilung') ? 1.05 : 1); s.done += v; s.hoursTotal++; D.tire(g, s); wear(s, D.wearK(g, s) * (.016 + (s.cond < 50 ? .01 : 0)) / Math.sqrt(sp.strength)); if (A.inAsche(g, p)) wear(s, .5);
   if (Karte.unterwegs(g, s, p)) return; if (s.done >= s.km) { arrive(g, s); D.abloesen(g, s); return; }
   if (g.hour < s.calm) return;
   for (const st of g.storms) if (Math.abs(p[1] - st.lat) * 111 < st.r && kmBetween(p, [st.lon, st.lat]) < st.r * stormLife(st, g.hour)) { if (rnd(g) < 1 - (has(g, 'weltwetter') ? .25 : 1) * (D.mod(s, 'wetterfunk') ? .6 : 1)) { s.late += 2; s.wait = 2; s.calm = g.hour + 20; return; } raise(g, s, 'sturm', st.id); return; }
@@ -314,7 +316,7 @@ function day(g: Game) {
   { const u = Object.values(g.ports).reduce((a, p) => a + PORTS[p.level].upkeep, 0) + g.halls.reduce((a, h) => a + (h.ready <= g.hour ? hallType(h).cost * .00009 : 0), 0); pay(g, 'unterhalt', -u - D.heizen(g, u)); }
   if (g.loan) pay(g, 'zinsen', -g.loan * .055 / 365);
   if (!D.pol(g, 'leise')) g.rep = Math.max(0, g.rep - g.rep * .0004); g.flow *= 1 - 1 / 365;
-  D.depthDay(g); rivals(g); R.regionenTag(g); charters(g); goals(g); eventDay(g); S.spannungTag(g); H.handelTag(g); O.sonderTag(g); I.bueroTag(g); Karte.kartenTag(g);
+  D.depthDay(g); rivals(g); R.regionenTag(g); charters(g); goals(g); eventDay(g); S.spannungTag(g); H.handelTag(g); O.sonderTag(g); I.bueroTag(g); Karte.kartenTag(g); A.anlassTag(g);
   if (d.getUTCDate() === 1) { D.marktMonat(g); g.books.push({ m: d.toISOString().slice(0, 7), book: g.month, cash: g.cash }); if (g.books.length > 720) g.books.shift(); g.month = emptyBook(); }
   if (g.cash < 0) { g.broke++; if (g.broke === 30) note(g, 'Seit 30 Tagen im Minus. Die Bank gibt dir noch zwei Monate.', 'schlecht'); if (g.broke > 90) { g.over = true; note(g, 'Die Bank schließt die Reederei.', 'schlecht'); } } else g.broke = 0;
 }
