@@ -17,6 +17,7 @@ import * as W from './durchgang';
 import * as O from './sonder';
 import * as R from './regionen';
 import * as Wege from './wege';
+import * as Exp from './expedition';
 import { freieFarbe } from './linienfarben';
 import { balance, cabinOf, engineOf, hallFits, specs, type Design, type Specs } from './design';
 
@@ -214,7 +215,7 @@ function arrive(g: Game, s: Ship) {
   if (s.charter != null) { const c = g.charters.find(x => x.id === s.charter); if (!c) { s.charter = null; return; } if ((c.kind === 'fracht' || c.sonder) && c.stops[c.step] !== s.at) return; if (c.sonder) O.ankunft(g, s, c); c.step++; if (c.step >= c.stops.length) finishCharter(g, s, c); }
 }
 function finishCharter(g: Game, s: Ship, c: Charter) { if (c.sonder) { if (!O.weiter(g, s, c)) O.sonderFertig(g, s, c); return; } if (c.kind === 'fracht') { const v = H.frachtFertig(g, s, c), o = city(s.at); erfahrung(g, 8); D.learn(g, s.captain, .6); s.earned += v; s.charter = null; g.charters = g.charters.filter(x => x !== c); S.zaehle(g, 'auftrag'); S.zaehle(g, 'fracht'); S.pop(g, [o.lon, o.lat], `+${Math.round(v).toLocaleString('de-DE')} M`); return; } const fee = c.pay * (D.pol(g, 'entdecker') ? 1.4 : 1); pay(g, 'praemien', fee); addRep(g, c.rep); erfahrung(g, c.kind === 'auftrag' ? 15 : 150); D.learn(g, s.captain, c.kind === 'auftrag' ? 1 : 8); if (c.kind !== 'auftrag') g.stats.marks.push(c.kind); s.earned += fee; s.charter = null; g.charters = g.charters.filter(x => x !== c); S.zaehle(g, 'auftrag'); note(g, `${s.design.name} meldet: „${c.title}“ geschafft! ${Math.round(fee).toLocaleString('de-DE')} Mark Prämie.`, 'gut'); }
-export function charterProblem(g: Game, s: Ship, c: Charter): string | null { const sp = shipSpecs(s); if (s.charter != null) return 'Das Schiff hat schon einen Auftrag.'; if (H.beschaedigt(s)) return 'Erst reparieren lassen.'; if (c.kind === 'fracht' && s.design.freight < c.minT) return `Laderaum ${s.design.freight.toLocaleString('de-DE')} t, nötig sind ${c.minT.toLocaleString('de-DE')} t.`; if (c.zart && s.cond < 60) return 'Zerbrechliche Fracht nur ab Zustand 60 %.'; if (sp.range < c.needKm) return `Reichweite ${Math.round(sp.range)} km, nötig sind ${Math.round(c.needKm)} km.`; if (s.design.mail + s.design.freight + s.design.pax * .1 < c.minT) return `Nutzlast zu klein, nötig sind ${c.minT} t.`; if (s.cond < 45) return 'Erst überholen: Zustand unter 45 %.'; if (dist(s.status === 'fahrt' ? s.to : s.at, c.stops[0]) > sp.range) return 'Der Startort ist außer Reichweite.'; return null; }
+export function charterProblem(g: Game, s: Ship, c: Charter): string | null { const sp = shipSpecs(s); if (s.charter != null) return 'Das Schiff hat schon einen Auftrag.'; if (Exp.dabei(g, s)) return 'Das Schiff ist auf Expedition.'; if (H.beschaedigt(s)) return 'Erst reparieren lassen.'; if (c.kind === 'fracht' && s.design.freight < c.minT) return `Laderaum ${s.design.freight.toLocaleString('de-DE')} t, nötig sind ${c.minT.toLocaleString('de-DE')} t.`; if (c.zart && s.cond < 60) return 'Zerbrechliche Fracht nur ab Zustand 60 %.'; if (sp.range < c.needKm) return `Reichweite ${Math.round(sp.range)} km, nötig sind ${Math.round(c.needKm)} km.`; if (s.design.mail + s.design.freight + s.design.pax * .1 < c.minT) return `Nutzlast zu klein, nötig sind ${c.minT} t.`; if (s.cond < 45) return 'Erst überholen: Zustand unter 45 %.'; if (dist(s.status === 'fahrt' ? s.to : s.at, c.stops[0]) > sp.range) return 'Der Startort ist außer Reichweite.'; return null; }
 export function takeCharter(g: Game, s: Ship, c: Charter) { const p = charterProblem(g, s, c); if (p) return p; c.ship = s.id; c.step = 0; if (c.sonder) O.zusage(c); if (c.frist) c.bis = g.hour + c.frist * 24; s.charter = c.id; return null; }
 
 // ---------- Krisen ----------
@@ -253,7 +254,7 @@ export function tick(g: Game) {
   if (hd === 0) day(g);
 }
 function moveShip(g: Game, s: Ship, hd: number) {
-  if (g.crises.some(c => c.ship === s.id) || s.status === 'werft' || g.x.s.rennen?.ship === s.id || Karte.haelt(g, s)) return; if (s.wait > 0) { s.wait--; return; } const sp = shipSpecs(s), day = hd >= 5 && hd < 21, fly = day || has(g, 'nacht');
+  if (g.crises.some(c => c.ship === s.id) || s.status === 'werft' || g.x.s.rennen?.ship === s.id || Karte.haelt(g, s)) return; if (Exp.dabei(g, s)) { if (Exp.stunde(g, s)) { arrive(g, s); D.abloesen(g, s); } return; } if (s.wait > 0) { s.wait--; return; } const sp = shipSpecs(s), day = hd >= 5 && hd < 21, fly = day || has(g, 'nacht');
   if (s.status === 'dock') {
     if (H.beschaedigt(s)) { if (s.repWartet) startService(g, s); return; }
     if (!fly || (!has(g, 'nacht') && hd > 13)) return;
@@ -314,7 +315,7 @@ function day(g: Game) {
   { const u = Object.values(g.ports).reduce((a, p) => a + PORTS[p.level].upkeep, 0) + g.halls.reduce((a, h) => a + (h.ready <= g.hour ? hallType(h).cost * .00009 : 0), 0); pay(g, 'unterhalt', -u - D.heizen(g, u)); }
   if (g.loan) pay(g, 'zinsen', -g.loan * .055 / 365);
   if (!D.pol(g, 'leise')) g.rep = Math.max(0, g.rep - g.rep * .0004); g.flow *= 1 - 1 / 365;
-  D.depthDay(g); rivals(g); R.regionenTag(g); charters(g); goals(g); eventDay(g); S.spannungTag(g); H.handelTag(g); O.sonderTag(g); I.bueroTag(g); Karte.kartenTag(g);
+  D.depthDay(g); rivals(g); R.regionenTag(g); charters(g); goals(g); eventDay(g); S.spannungTag(g); H.handelTag(g); O.sonderTag(g); I.bueroTag(g); Karte.kartenTag(g); Exp.expTag(g);
   if (d.getUTCDate() === 1) { D.marktMonat(g); g.books.push({ m: d.toISOString().slice(0, 7), book: g.month, cash: g.cash }); if (g.books.length > 720) g.books.shift(); g.month = emptyBook(); }
   if (g.cash < 0) { g.broke++; if (g.broke === 30) note(g, 'Seit 30 Tagen im Minus. Die Bank gibt dir noch zwei Monate.', 'schlecht'); if (g.broke > 90) { g.over = true; note(g, 'Die Bank schließt die Reederei.', 'schlecht'); } } else g.broke = 0;
 }

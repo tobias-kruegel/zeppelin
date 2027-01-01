@@ -1,4 +1,5 @@
 // Spannung und Spielfluss: Lage der Zeit, Halbjahresziele, Glückssträhne, Wettfahrten, Daueranweisungen, nächste Schritte
+import { startbar } from './expedition';
 import { CITIES, CRISES, HOME, RIVALS, TECHS, city } from './data';
 import { hallFits, specs } from './design';
 import type { Eff } from './baum';
@@ -142,7 +143,7 @@ export function schritte(g: Game): Schritt[] {
   const frei = g.ships.filter(s => s.route == null && s.charter == null && s.status !== 'werft' && !s.schaden?.length && !nurFracht(s))[0]; if (frei) { const r = besteLinie(g, frei); a.push(r ? { text: `${frei.design.name} fährt ohne Linie. Auf ${r.name} schicken`, act: 'schicken', id: `${frei.id}:${r.id}` } : { text: `${frei.design.name} wartet auf eine Linie`, act: 'tab', id: 'linien', tab: true }); }
   if (!g.research) { const t = TECHS.filter(t => G.techOpen(g, t.id)).sort((x, y) => G.techCost(g, x.id) - G.techCost(g, y.id))[0]; if (t) a.push({ text: `Forschung ruht. ${t.name} beginnen`, act: 'research', id: t.id }); }
   const h = g.halls.find(h => h.ready <= g.hour && !h.job && h.service == null), l = g.ships.filter(s => !s.gebraucht).at(-1)?.design; if (h) { if (!g.stats.shipsBuilt && !l) a.push({ text: 'Die Halle ist leer. Dein erstes Schiff entwerfen', act: 'office', id: String(h.id) }); else if (l && hallFits(h.type, l) && specs(l, G.buildTechs(g)).cost * 1.25 * G.shipCostK(g) < g.cash) a.push({ text: `Halle frei. Noch ein Schiff wie ${l.name} bauen`, act: 'nocheins', id: String(h.id) }); }
-  const p = G.patente(g); if (p) a.push({ text: p > 1 ? `${p} Patente vergeben` : 'Ein Patent vergeben', act: 'tab', id: 'technik', tab: true }); if (D.openPolicies(g).length) a.push({ text: 'Eine Leitlinie wählen', act: 'tab', id: 'reederei', tab: true }); if (D.allCaptains(g).some(c => c.picks)) a.push({ text: 'Ein Kapitän kann ein Talent wählen', act: 'tab', id: 'mannschaft', tab: true }); return a;
+  const p = G.patente(g); if (p) a.push({ text: p > 1 ? `${p} Patente vergeben` : 'Ein Patent vergeben', act: 'tab', id: 'technik', tab: true }); if (D.openPolicies(g).length) a.push({ text: 'Eine Leitlinie wählen', act: 'tab', id: 'reederei', tab: true }); if (D.allCaptains(g).some(c => c.picks)) a.push({ text: 'Ein Kapitän kann ein Talent wählen', act: 'tab', id: 'mannschaft', tab: true }); if (startbar(g)) a.push({ text: 'Eine Expedition in die Arktis ausrüsten', act: 'exp', id: '' }); return a;
 }
 /** Merkt sich eine Entscheidung. Künftig handeln alle Kapitäne in diesem Fall ebenso. */
 export const befehl = (g: Game, def: string, i: number | null) => { if (i === null) delete g.x.s.befehle[def]; else if (!CRISES.find(c => c.id === def)?.options[i]?.fly) g.x.s.befehle[def] = i; };

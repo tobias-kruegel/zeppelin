@@ -10,7 +10,7 @@ const reich = (seed = 11) => { const g = G.newGame(seed); g.cash = 5e7; g.techs 
 const schiff = (g: G.Game) => { G.orderShip(g, 1, G.starterDesign(g)); g.halls[0].job!.done = .9999; run(g, .02, () => {}); return g.ships[0]; };
 describe('Ausbau der Schiffe', () => {
   it('jeder Einbau gehört in eine Gruppe, hat Texte und bringt je Stufe mehr', () => {
-    expect(MODULES.length).toBe(29); expect(new Set(MODULES.map(m => m.id)).size).toBe(29);
+    expect(MODULES.length).toBe(33); expect(new Set(MODULES.map(m => m.id)).size).toBe(33); expect(MODULES.filter(m => m.fund).length).toBe(4);
     for (const m of MODULES) { expect(MOD_ARTEN.some(a => a[0] === m.art)).toBe(true); expect(m.kurz && m.text).toBeTruthy(); expect(Object.keys(m.plus).length).toBeGreaterThan(0); if (m.req) expect(TECHS.some(t => t.id === m.req)).toBe(true); for (const [e, v] of Object.entries(m.plus)) { const k = (n: number) => modK({ mods: mitStufe([], m.id, n) }, e as any); expect(Math.sign(k(3) - k(2))).toBe(Math.sign(v)); expect(Math.sign(k(2) - k(1))).toBe(Math.sign(v)); } }
   });
   it('Stufen belegen nur einen Platz, wiegen und kosten aber mehr', () => { const g = G.newGame(), d = G.starterDesign(g), a = specs({ ...d, mods: mitStufe([], 'tanks', 1) }), b = specs({ ...d, mods: mitStufe([], 'tanks', 3) }); expect(modStufe({ mods: mitStufe(['erdung'], 'tanks', 3) }, 'tanks')).toBe(3); expect(einbauten({ mods: mitStufe(['erdung'], 'tanks', 3) }).length).toBe(2); expect(b.parts.mods).toBeGreaterThan(a.parts.mods); expect(b.cost).toBeGreaterThan(a.cost); expect(b.range).toBeGreaterThan(a.range); expect(mitStufe(['erdung', 'tanks', 'tanks#2'], 'tanks', 0)).toEqual(['erdung']); });

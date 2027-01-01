@@ -6,6 +6,7 @@ import * as G from './game';
 import * as S from './spannung';
 import * as H from './gebraucht';
 import * as O from './sonder';
+import { dabei, lageText } from './expedition';
 import type { Effs } from './baum';
 import type { Game, Ship } from './game';
 export type P = [number, number];
@@ -50,7 +51,7 @@ export const fahrzeit = (g: Game, s: Ship) => vorschau(g, s, weg(s), s.done).h;
 /** Ausflüge fahren mit Reserve und ohne Gäste, darum geht etwas mehr als auf Linie */
 const weite = (s: Ship) => G.shipSpecs(s).range * 1.1 + 220;
 export function lenkbar(g: Game, s: Ship): string | null {
-  if (s.status === 'werft') return 'Das Schiff liegt in der Halle.'; if (H.beschaedigt(s)) return 'Erst reparieren lassen.'; if (g.crises.some(c => c.ship === s.id)) return 'Erst den Zwischenfall klären.'; if (g.x.s.rennen?.ship === s.id) return 'Das Schiff fährt um die Wette.'; if (stand(g).da?.ship === s.id) return 'Das Schiff steht schon am Ziel.';
+  if (dabei(g, s)) return 'Das Schiff ist auf Expedition.'; if (s.status === 'werft') return 'Das Schiff liegt in der Halle.'; if (H.beschaedigt(s)) return 'Erst reparieren lassen.'; if (g.crises.some(c => c.ship === s.id)) return 'Erst den Zwischenfall klären.'; if (g.x.s.rennen?.ship === s.id) return 'Das Schiff fährt um die Wette.'; if (stand(g).da?.ship === s.id) return 'Das Schiff steht schon am Ziel.';
   if (s.status === 'dock') { if (s.charter != null) return 'Das Schiff hat einen Auftrag.'; if (s.plan) return 'Das Schiff wartet auf den Umbau.'; if (s.cond < 30) return 'Erst überholen: Zustand unter 30 %.'; } return null;
 }
 export const ziele = (g: Game): { id: string; name: string; p: P; fund?: Fund; gegend?: Gegend }[] => [...stand(g).funde.map(f => ({ id: 'f' + f.id, name: f.name, p: f.p, fund: f })), ...GEGENDEN.filter(o => !stand(g).gegend.includes(o.id)).map(o => ({ id: 'g' + o.id, name: o.name, p: o.p, gegend: o }))];
@@ -73,7 +74,7 @@ export function kursSetzen(g: Game, s: Ship, p: Plan): string | null {
   if (p.ziel) s.ziel = p.ziel; else delete s.ziel; S.zaehle(g, 'kurs'); if (p.ziel) G.note(g, `Die ${s.design.name} nimmt Kurs auf: ${p.name}.`); return null;
 }
 /** Kurs für die Anzeige: Wohin fährt ein Schiff, wenn es nicht einfach auf Linie ist? */
-export const kursText = (g: Game, s: Ship) => s.status !== 'fahrt' ? null : s.ziel ? `Kurs auf ${ziel(g, s.ziel.id)?.name ?? 'ein Ziel'}, noch ${Math.max(0, Math.round(s.ziel.km - s.done)).toLocaleString('de-DE')} km` : s.from === s.to ? `Auf dem Rückweg nach ${city(s.to).name}, noch ${Math.round(s.km - s.done).toLocaleString('de-DE')} km` : null;
+export const kursText = (g: Game, s: Ship) => s.status !== 'fahrt' ? null : dabei(g, s) ? `Expedition. ${lageText(g)}` : s.ziel ? `Kurs auf ${ziel(g, s.ziel.id)?.name ?? 'ein Ziel'}, noch ${Math.max(0, Math.round(s.ziel.km - s.done)).toLocaleString('de-DE')} km` : s.from === s.to ? `Auf dem Rückweg nach ${city(s.to).name}, noch ${Math.round(s.km - s.done).toLocaleString('de-DE')} km` : null;
 
 // ---------- Unterwegs ----------
 /** Nach jeder Stunde Fahrt: Nebel lichten, Ziele erreichen. p ist der Ort vor dieser Stunde. true: Das Schiff bleibt stehen */

@@ -3,7 +3,7 @@ import { gestrafft } from './data';
 import { marke, type Eff, type Effs } from './baum';
 export type ModArt = 'sicher' | 'fahrt' | 'gast' | 'last' | 'betrieb';
 export const MOD_ARTEN: [ModArt, string][] = [['sicher', 'Sicherheit'], ['fahrt', 'Fahrt'], ['gast', 'Fahrgäste'], ['last', 'Post und Fracht'], ['betrieb', 'Mannschaft und Betrieb']];
-export interface Module { id: string; name: string; art: ModArt; t: number; cost: number; req?: string; text: string; /** Wirkung in wenigen Worten */ kurz: string; /** Wirkung über die gemeinsame Rechnung, fehlt bei den Einbauten mit eigener Regel */ eff?: Effs; /** zusätzliche Wirkung je weiterer Ausbaustufe */ plus: Effs }
+export interface Module { id: string; name: string; art: ModArt; /** kommt nur von einer Expedition */ fund?: boolean; /** Bild, wenn es kein eigenes gibt */ bild?: string; t: number; cost: number; req?: string; text: string; /** Wirkung in wenigen Worten */ kurz: string; /** Wirkung über die gemeinsame Rechnung, fehlt bei den Einbauten mit eigener Regel */ eff?: Effs; /** zusätzliche Wirkung je weiterer Ausbaustufe */ plus: Effs }
 /** t = Gewicht in Tonnen bei 20.000 m³, wächst mit der Schiffsgröße */
 export const MODULES: Module[] = [
   { id: 'erdung', art: 'sicher', kurz: 'Blitzbrand 70 % seltener', plus: { brand: -.25 }, name: 'Blitzableiter', t: .22, cost: 5500, text: 'Kupferbänder verbinden alle Metallteile. Ein Blitz entzündet das Schiff 70 % seltener.' },
@@ -35,6 +35,10 @@ export const MODULES: Module[] = [
   { id: 'landeanker', art: 'betrieb', kurz: 'Abfertigung −15 %', eff: { abfertigung: -.15 }, plus: { abfertigung: -.06 }, name: 'Landeanker', t: .25, cost: 3600, text: 'Winde, Seil und Klappanker am Bug. Abfertigung 15 % kürzer.' },
   { id: 'kartentisch', art: 'betrieb', kurz: 'Kapitän lernt +35 %', eff: { lernen: .35, zwischenfall: -.04 }, plus: { lernen: .15 }, name: 'Kartentisch', t: .12, cost: 2800, text: 'Zirkel, Kurslineal und Platz für zwei Ellenbogen. Der Kapitän lernt 35 % schneller.' },
   { id: 'regen', art: 'betrieb', kurz: 'Gaskosten −20 %', eff: { gas: -.2 }, plus: { gas: -.08 }, name: 'Regenrinnen', t: .16, cost: 4800, req: 'haut', text: 'Rinnen auf dem Rücken sammeln Wasser als Ballast, so bleibt das Gas in den Zellen. Gaskosten minus 20 %.' },
+  { id: 'nordkompass', fund: true, bild: 'tech_kreisel', art: 'fahrt', kurz: 'Fahrt +6 %, sicherer', eff: { tempo: .06, zwischenfall: -.1 }, plus: { tempo: .02, zwischenfall: -.04 }, name: 'Nordlichtkompass', t: .1, cost: 7000, text: 'Ein Fund aus der Arktis. Er weist den Weg, wo andere Nadeln sich drehen. Fahrt plus 6 %, Zwischenfälle minus 10 %.' },
+  { id: 'polarhaut', fund: true, bild: 'ware_haeute', art: 'fahrt', kurz: 'Alle Schäden −18 %', eff: { schaden: -.18, sturm: -.1 }, plus: { schaden: -.06 }, name: 'Robbenfell am Bug', t: .2, cost: 8000, text: 'Ein Fund aus der Arktis. Kein Eis haftet, kein Hagel schlägt durch. Alle Schäden minus 18 %, Sturmschäden noch einmal minus 10 %.' },
+  { id: 'polaroel', fund: true, bild: 'ware_oel', art: 'betrieb', kurz: 'Verschleiß −22 %', eff: { verschleiss: -.22, verbrauch: -.05 }, plus: { verschleiss: -.07 }, name: 'Kältefestes Öl', t: .08, cost: 6500, text: 'Ein Fund aus der Arktis. Die Motoren laufen weicher. Verschleiß minus 22 %, Kraftstoff minus 5 %.' },
+  { id: 'kufen', fund: true, bild: 'mod_landeanker', art: 'betrieb', kurz: 'Abfertigung −22 %', eff: { abfertigung: -.22 }, plus: { abfertigung: -.07 }, name: 'Landekufen', t: .22, cost: 6000, text: 'Ein Fund aus der Arktis. Das Schiff setzt auf, wo andere drei Leinen brauchen. Abfertigung 22 % kürzer.' },
 ];
 /** Einbauten wachsen in drei Stufen. Preis und Gewicht gelten für den ganzen Einbau in dieser Stufe. */
 export const MOD_STUFEN = 3, MOD_PREIS = [0, 1, 1.9, 3.2], MOD_LAST = [0, 1, 1.2, 1.45], ROEMISCH = ['', 'I', 'II', 'III'];

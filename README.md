@@ -32,6 +32,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 - `src/sim/markt.ts`, `src/ui/markt.ts`: Rohstoffe, Lager, eigene Werke und die Übersicht, was sie der Kasse bringen
 - `src/sim/extras.ts`, `src/ui/ausbau.ts`: Einbauten, Hafenanlagen, Hallenteile und Linienausbau mit ihren Stufen
 - `src/sim/regionen.ts`, `src/ui/regionen.ts`: Wettstreit um die Regionen der Welt, ferne erscheinen mit der Erkundung, angekündigte Linien und Schiffe der Rivalen
+- `src/sim/expedition.ts`, `src/ui/expedition.ts`: Expeditionen in die Arktis, Ausrüsten, Etappen mit Gabelungen auf der Karte, Begegnungen, Funde und Heimkehr. Prüfung im Browser: `node scripts/e2e-expedition.mjs`
 - `src/sim/wandel.ts`, `src/ui/vororte.ts`, `src/ui/entwicklung.ts`: Orte wachsen, werden Kurort, Industriestadt oder Postknoten und fallen ohne Verkehr zurück
 - `src/sim/sonder.ts`, `src/ui/sonder.ts`: Sonderaufträge von sechs Auftraggebern, die auf der Karte gelöst und mit Sternen bewertet werden
 - `src/sim/durchgang.ts`: Gäste, die auf einer Linie über mehrere Halte mitfahren
