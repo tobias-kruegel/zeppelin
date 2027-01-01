@@ -1,4 +1,4 @@
-# Spec 067: Mehrere Ausbauteile zugleich wählen
+# Spec 068: Mehrere Ausbauteile zugleich wählen
 
 Wunsch: „dort soll eine mehrfach selektion von ausbauteilen möglich sein. bereits selektierte und eingebaute teile sollen entsprechend als solche gekennzeichnet sein. sollten sich teile gegenseitig ausschließen, so führt eine selektion zur deselektion des sich ausschließenden teils.“ Gilt beim Bau im Konstruktionsbüro und beim Umbau.
 
