@@ -39,8 +39,12 @@ export const MODULES: Module[] = [
 /** Einbauten wachsen in drei Stufen. Preis und Gewicht gelten für den ganzen Einbau in dieser Stufe. */
 export const MOD_STUFEN = 3, MOD_PREIS = [0, 1, 1.9, 3.2], MOD_LAST = [0, 1, 1.2, 1.45], ROEMISCH = ['', 'I', 'II', 'III'];
 export const modStufe = (d: { mods?: string[] }, id: string) => { let n = 0; while (n < MOD_STUFEN && d.mods?.includes(marke(id, n + 1))) n++; return n; };
-/** Dieselbe Liste mit dem Einbau in einer anderen Stufe, 0 baut ihn aus */
-export const mitStufe = (mods: string[] | undefined, id: string, stufe: number) => [...(mods ?? []).filter(m => m.split('#')[0] !== id), ...Array.from({ length: stufe }, (_, i) => marke(id, i + 1))];
+/** Dieselbe Liste mit dem Einbau in einer anderen Stufe, 0 baut ihn aus. Er behält seinen Rang, Neues kommt ans Ende. */
+export const mitStufe = (mods: string[] | undefined, id: string, stufe: number) => { const a = mods ?? [], i = a.findIndex(m => m.split('#')[0] === id), n = i < 0 ? a.length : i, rest = (x: string[]) => x.filter(m => m.split('#')[0] !== id); return [...rest(a.slice(0, n)), ...Array.from({ length: stufe }, (_, j) => marke(id, j + 1)), ...rest(a.slice(n))]; };
+/** Der zuletzt gewählte Einbau: Er macht Platz, wenn alle Plätze belegt sind und ein neuer gewählt wird */
+export const weicht = (d: { mods?: string[] }, slots: number) => einbauten(d).length >= slots ? MODULES.find(m => m.id === d.mods!.at(-1)?.split('#')[0]) : undefined;
+/** Wählt einen Einbau und tauscht ihn bei vollem Schiff gegen den zuletzt gewählten */
+export const einbauen = (d: { mods?: string[] }, id: string, stufe: number, slots: number) => { const alt = d.mods?.includes(id) ? undefined : weicht(d, slots); return mitStufe(alt ? mitStufe(d.mods, alt.id, 0) : d.mods, id, stufe); };
 export const einbauten = (d: { mods?: string[] }) => MODULES.filter(m => d.mods?.includes(m.id));
 const GEMERKT = new WeakMap<string[], { n: string; k: Partial<Record<Eff, number>> }>();
 /** Faktor einer Wirkung aus allen Einbauten eines Schiffs. Wird jede Stunde oft gefragt, deshalb gemerkt, bis sich die Liste ändert. */

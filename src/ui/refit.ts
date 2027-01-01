@@ -1,7 +1,7 @@
 // Umbau als Seite: ein fertiges Schiff verbessern und erweitern, mit Vorschau, Vergleich und Rechnung
 import { FRAMES } from '../sim/data';
 import { balance, specs, type Design } from '../sim/design';
-import { mitStufe, modStufe } from '../sim/extras';
+import { einbauen, modStufe } from '../sim/extras';
 import { shipSpecs, type Game } from '../sim/game';
 import { maxLength, quote, refitTechs } from '../sim/refit';
 import { bauteile, buero, gewichte, reiter, seite } from './entwurf';
@@ -19,7 +19,7 @@ ${q.items.length ? q.problems.map(p => `<p class="bad">${p}</p>`).join('') : ''}
 <div class="abschluss"><button class="main" data-act="refit-go" ${q.problems.length || g.cash < q.cost ? 'disabled' : ''}>${g.cash < q.cost && !q.problems.length ? 'Geld fehlt' : `Umbauen${q.cost ? ` für ${mark(q.cost)}` : ''}`}</button></div>` });
 }
 export function refitFill(g: Game) { const s = g.ships.find(x => x.id === refitState.ship); if (s) refitState.d = balance(refitState.d!, refitTechs(g, s), refitState.target); }
-export function refitStufe(g: Game, id: string, stufe: number) { const d = refitState.d, s = g.ships.find(x => x.id === refitState.ship); if (!d) return; refitState.d = { ...d, mods: mitStufe(d.mods, id, stufe) }; if (s && specs(refitState.d, refitTechs(g, s)).reserve < 0) refitFill(g); }
+export function refitStufe(g: Game, id: string, stufe: number) { const d = refitState.d, s = g.ships.find(x => x.id === refitState.ship); if (!d) return; refitState.d = { ...d, mods: einbauen(d, id, stufe, specs(d, s ? refitTechs(g, s) : []).slots) }; if (s && specs(refitState.d, refitTechs(g, s)).reserve < 0) refitFill(g); }
 export function refitInput(g: Game, el: HTMLInputElement | HTMLSelectElement) {
   const d = refitState.d!, k = el.dataset.r as keyof Design | undefined, m = el.dataset.rmod; if (el.hasAttribute('data-rtarget')) { refitState.target = +el.value; refitFill(g); return; }
   if (m) { const s = g.ships.find(x => x.id === refitState.ship); refitStufe(g, m, (el as HTMLInputElement).checked ? Math.max(1, s ? modStufe(s.design, m) : 1) : 0); return; }

@@ -3,7 +3,7 @@ import * as D from '../src/sim/depth';
 import * as G from '../src/sim/game';
 import { HOME, PORTS, TECHS } from '../src/sim/data';
 import { specs } from '../src/sim/design';
-import { BUILDINGS, HALLENTEILE, LINIENTEILE, MODULES, MOD_ARTEN, SLOTS, WERK_STUFEN, einbauten, mitStufe, modK, modStufe } from '../src/sim/extras';
+import { einbauen, BUILDINGS, HALLENTEILE, LINIENTEILE, MODULES, MOD_ARTEN, SLOTS, WERK_STUFEN, einbauten, mitStufe, modK, modStufe } from '../src/sim/extras';
 import { quote } from '../src/sim/refit';
 import { run } from './bot';
 const reich = (seed = 11) => { const g = G.newGame(seed); g.cash = 5e7; g.techs = TECHS.map(t => t.id); return g; };
@@ -14,6 +14,12 @@ describe('Ausbau der Schiffe', () => {
     for (const m of MODULES) { expect(MOD_ARTEN.some(a => a[0] === m.art)).toBe(true); expect(m.kurz && m.text).toBeTruthy(); expect(Object.keys(m.plus).length).toBeGreaterThan(0); if (m.req) expect(TECHS.some(t => t.id === m.req)).toBe(true); for (const [e, v] of Object.entries(m.plus)) { const k = (n: number) => modK({ mods: mitStufe([], m.id, n) }, e as any); expect(Math.sign(k(3) - k(2))).toBe(Math.sign(v)); expect(Math.sign(k(2) - k(1))).toBe(Math.sign(v)); } }
   });
   it('Stufen belegen nur einen Platz, wiegen und kosten aber mehr', () => { const g = G.newGame(), d = G.starterDesign(g), a = specs({ ...d, mods: mitStufe([], 'tanks', 1) }), b = specs({ ...d, mods: mitStufe([], 'tanks', 3) }); expect(modStufe({ mods: mitStufe(['erdung'], 'tanks', 3) }, 'tanks')).toBe(3); expect(einbauten({ mods: mitStufe(['erdung'], 'tanks', 3) }).length).toBe(2); expect(b.parts.mods).toBeGreaterThan(a.parts.mods); expect(b.cost).toBeGreaterThan(a.cost); expect(b.range).toBeGreaterThan(a.range); expect(mitStufe(['erdung', 'tanks', 'tanks#2'], 'tanks', 0)).toEqual(['erdung']); });
+  it('bei vollem Schiff ersetzt ein neuer Einbau den zuletzt gewählten', () => {
+    expect(einbauen({ mods: ['erdung'] }, 'abtrift', 1, 2)).toEqual(['erdung', 'abtrift']);
+    expect(einbauen({ mods: ['erdung', 'abtrift', 'abtrift#2'] }, 'tanks', 1, 2)).toEqual(['erdung', 'tanks']);
+    expect(einbauen({ mods: ['erdung', 'abtrift'] }, 'erdung', 2, 2)).toEqual(['erdung', 'erdung#2', 'abtrift']);
+    expect(einbauen({ mods: ['erdung', 'abtrift'] }, 'abtrift', 0, 2)).toEqual(['erdung']);
+  });
   it('der Umbau rechnet nur den Unterschied der Stufen ab', () => { const g = reich(), s = schiff(g), leer = { ...s.design, mods: [] as string[], pax: 0 }; s.design = leer; const eins = quote(g, s, { ...leer, mods: mitStufe([], 'nase', 1) }).items.find(i => i[0].startsWith('Versteifter'))![1]; s.design = { ...leer, mods: mitStufe([], 'nase', 1) }; const zwei = quote(g, s, { ...leer, mods: mitStufe([], 'nase', 2) }).items.find(i => i[0].startsWith('Versteifter'))!; expect(zwei[0]).toContain('Stufe II'); expect(zwei[1]).toBeGreaterThan(0); expect(zwei[1]).toBeLessThan(eins); });
   it('Einbauten wirken auf das Schiff im Betrieb', () => { const g = G.newGame(12), s = schiff(g), mit = (id: string, f: () => number) => { s.design = { ...s.design, mods: [] }; const a = f(); s.design = { ...s.design, mods: [id] }; return f() / a; }; expect(mit('sessel', () => D.fareK(g, s))).toBeCloseTo(1.04); expect(mit('landeanker', () => D.turnK(g, s))).toBeCloseTo(.85); expect(mit('abtrift', () => D.speedK(g, s))).toBeCloseTo(1.03); expect(mit('tresor', () => D.mailK(g, s))).toBeCloseTo(1.1); });
 });
