@@ -93,10 +93,12 @@ export function einloesen(g: Game) { const s = g.x.s.serie; if (!einloesbar(g)) 
 
 // ---------- Wettfahrten ----------
 export const FELDER = 12;
-const flott = (g: Game, km: number) => g.ships.filter(s => s.status === 'dock' && s.charter == null && s.cond > 42 && !s.schaden?.length && !g.crises.some(c => c.ship === s.id) && G.shipSpecs(s).range >= km).sort((a, b) => G.shipSpecs(b).cruise * D.speedK(g, b) - G.shipSpecs(a).cruise * D.speedK(g, a));
+const flott = (g: Game, km: number) => g.ships.filter(s => !G.linieVon(g, s) && s.status === 'dock' && s.charter == null && s.cond > 42 && !s.schaden?.length && !g.crises.some(c => c.ship === s.id) && G.shipSpecs(s).range >= km).sort((a, b) => G.shipSpecs(b).cruise * D.speedK(g, b) - G.shipSpecs(a).cruise * D.speedK(g, a));
 /** Abgelehnt, abgesagt oder verfallen: Das Angebot ist sofort weg, das nächste kommt erst nach Wochen */
 export function angebotWeg(g: Game) { const s = g.x.s; s.angebot = null; s.angebotAb = g.hour + 24 * (30 + G.rnd(g) * 60); }
 export const startklar = (g: Game, a: Angebot) => flott(g, a.km);
+/** Jedes Schiff, das weit genug kommt, fährt auf einer Linie: Ohne Umteilen kann die Wettfahrt nicht beginnen */
+export const alleAufLinien = (g: Game, a: Angebot) => { const l = g.ships.filter(s => G.shipSpecs(s).range >= a.km); return l.length > 0 && l.every(s => G.linieVon(g, s)); };
 const europa = (id: string) => { const c = city(id); return c.lon > -11 && c.lon < 32 && c.lat > 36; };
 function anbieten(g: Game) {
   const s = g.x.s, y = G.yearOf(g), reach = Math.min(max(g, x => x.cond > 42 && x.charter == null && !x.schaden?.length ? G.shipSpecs(x).range : 0) * .92, 700 + g.epoch * 900); const start = pick(g, [HOME, HOME, ...Object.keys(g.ports).filter(c => G.portLevel(g, c))]), ziele = CITIES.filter(c => { const d = G.dist(start, c.id); return c.id !== start && d > 110 && d < reach; }); if (!ziele.length) return; const to = pick(g, ziele).id, km = G.dist(start, to), rv = g.rivals.filter(r => !r.owned && r.links.length && [start, to].some(o => imFeld(RIVALS.find(x => x.id === r.id)!, o))), m = mass(g), von = city(start).name, nach = city(to).name;
