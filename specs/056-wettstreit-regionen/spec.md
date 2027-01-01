@@ -22,6 +22,7 @@ Wunsch: „hast du noch ein moderne idee, wie man das spiel noch interessanter g
 ## Karte und Kontor
 
 - Zarte Umrisse und kleine Schilder in der Farbe dessen, der führt, darunter ein Balken mit den Anteilen. Ganz weit draußen und ganz nah verschwinden sie.
+- Ist eine Region angewählt, wird die Karte ringsum dunkler. Die Region hat dann einen kräftigen Rand über Wolken und Nacht, ein größeres Schild, und ihre Orte tragen helle Ringe.
 - Auf jeder Linie eines Rivalen pendelt ein Schiff in seiner Farbe mit wahrer Geschwindigkeit. Sein Ort folgt aus der Spielzeit und steht nicht im Spielstand.
 - Ein Klick auf Schild oder Plan öffnet links eine Karte. Das Kontor zeigt alle Regionen auf einen Blick.
 

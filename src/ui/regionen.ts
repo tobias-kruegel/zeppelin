@@ -19,19 +19,26 @@ function gebiet(p: number[][], rand: number) {
   const s = [...p].sort((a, b) => a[0] - b[0] || a[1] - b[1]), halb = (l: number[][]) => { const o: number[][] = []; for (const q of l) { while (o.length > 1 && (o.at(-1)![0] - o.at(-2)![0]) * (q[1] - o.at(-2)![1]) - (o.at(-1)![1] - o.at(-2)![1]) * (q[0] - o.at(-2)![0]) <= 0) o.pop(); o.push(q); } o.pop(); return o; }, h = [...halb(s), ...halb([...s].reverse())], f = new Path2D();
   h.forEach((q, i) => { const v = h[(i + h.length - 1) % h.length], n = h[(i + 1) % h.length], w = (a: number[], b: number[]) => Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.PI / 2; f.arc(q[0], q[1], rand, w(v, q), w(q, n)); }); f.closePath(); return f;
 }
-/** Zarte Umrisse in der Farbe dessen, der führt. Die gewählte Region tritt hervor */
+/** Zarte Umrisse in der Farbe dessen, der führt. Die gewählte Region zeichnet zeichneWahl */
 export function zeichneGebiete(c: C, pr: Pr, g: Game, k: number, an: string | null) {
   if (k < 420 || k > 7000) return; const zart = Math.min(1, (k - 420) / 300, (7000 - k) / 2000);
-  for (const r of REGIONEN) { const q = r.orte.map(o => pr(punkt(o))); if (q.some(x => !x)) continue; const wahl = an === 'R:' + r.id, f = gebiet(q as number[][], 12 + k * .012), farbe = farbeVon(fuehrt(g, r.id)); c.save(); c.globalAlpha = zart * (wahl ? .2 : .07); c.fillStyle = farbe; c.fill(f); c.globalAlpha = zart * (wahl ? .95 : .5); c.setLineDash(wahl ? [] : [7, 6]); c.lineWidth = wahl ? 2.4 : 1.5; c.strokeStyle = farbe; c.stroke(f); c.restore(); }
+  for (const r of REGIONEN) { const q = r.orte.map(o => pr(punkt(o))); if (an === 'R:' + r.id || q.some(x => !x)) continue; const f = gebiet(q as number[][], 12 + k * .012), farbe = farbeVon(fuehrt(g, r.id)); c.save(); c.globalAlpha = zart * .07; c.fillStyle = farbe; c.fill(f); c.globalAlpha = zart * .5; c.setLineDash([7, 6]); c.lineWidth = 1.5; c.strokeStyle = farbe; c.stroke(f); c.restore(); }
+}
+/** Die gewählte Region über Wolken und Nacht: Ringsum wird die Karte dunkler, ein kräftiger Rand und Ringe zeigen, was dazugehört */
+export function zeichneWahl(c: C, pr: Pr, g: Game, k: number, W: number, H: number, an: string | null, ring: number) {
+  const r = an?.[0] === 'R' ? region(an.slice(2)) : null, q = r?.orte.map(o => pr(punkt(o))); if (!r || !q || q.some(x => !x)) return;
+  const wer = fuehrt(g, r.id), farbe = wer ? farbeVon(wer) : '#f4ead0', f = gebiet(q as number[][], 16 + k * .016), rund = new Path2D(f); rund.rect(0, 0, W, H); c.save(); c.fillStyle = '#0a1218'; c.globalAlpha = .46; c.fill(rund, 'evenodd'); c.fillStyle = farbe; c.globalAlpha = .13; c.fill(f); c.globalAlpha = 1; c.lineJoin = 'round';
+  for (const [b, s] of [[8, '#11181cb0'], [4.5, farbe], [1.2, '#fff6e0c0']] as const) { c.lineWidth = b; c.strokeStyle = s; c.stroke(f); }
+  for (const p of q as number[][]) for (const [b, s] of [[5, '#11181cb0'], [2.5, '#fff6e0']] as const) { c.beginPath(); c.ellipse(p[0], p[1], ring, ring * .74, 0, 0, 7); c.lineWidth = b; c.strokeStyle = s; c.stroke(); } c.restore();
 }
 /** Name der Region und darunter, wie sich die Gäste verteilen */
 export function zeichneRegionSchilder(c: C, pr: Pr, g: Game, k: number, W: number, H: number, an: string | null, voll: number[][]): Treffer[] {
   const o: Treffer[] = []; if (k < 520 || k > 7000) return o; const klein = k < 1300;
   for (const r of REGIONEN) {
-    const q = pr(r.mitte); if (!q || q[0] < -90 || q[0] > W + 90 || q[1] < -30 || q[1] > H + 30) continue; const wer = fuehrt(g, r.id), l = rangliste(g, r.id).slice(0, 4), alle = l.reduce((a, x) => a + x.n, 0), s = klein ? 12 : 13.5; c.font = `600 ${s}px Jost, sans-serif`;
+    const q = pr(r.mitte); if (!q || q[0] < -90 || q[0] > W + 90 || q[1] < -30 || q[1] > H + 30) continue; const wahl = an === 'R:' + r.id, wer = fuehrt(g, r.id), l = rangliste(g, r.id).slice(0, 4), alle = l.reduce((a, x) => a + x.n, 0), s = (klein ? 12 : 13.5) + (wahl ? 4 : 0); c.font = `600 ${s}px Jost, sans-serif`;
     const t = c.measureText(r.name).width, w = t + 30, h = l.length ? s + 15 : s + 9; let x = q[0] - w / 2, y = q[1] - h / 2;
     for (const d of [0, 1, -1, 2, -2, 3, -3]) { const v = q[1] - h / 2 + d * (h + 3); if (!voll.some(b => b[0] < x + w && b[2] > x && b[1] < v + h && b[3] > v)) { y = v; break; } }
-    c.beginPath(); c.roundRect(x, y, w, h, 7); c.fillStyle = an === 'R:' + r.id ? '#141a1cf2' : '#141a1cc4'; c.fill(); c.lineWidth = an === 'R:' + r.id ? 2 : 1.1; c.strokeStyle = farbeVon(wer); c.stroke();
+    c.beginPath(); c.roundRect(x, y, w, h, 7); c.fillStyle = wahl ? '#141a1cf5' : '#141a1cc4'; c.fill(); c.lineWidth = wahl ? 2.6 : 1.1; c.strokeStyle = wahl && !wer ? '#f4ead0' : farbeVon(wer); c.stroke();
     c.beginPath(); c.arc(x + 12, y + s / 2 + 4.5, 4.2, 0, 7); if (wer) { c.fillStyle = farbeVon(wer); c.fill(); } else { c.strokeStyle = FARBE_LEER; c.lineWidth = 1.4; c.stroke(); } c.fillStyle = '#f4ecd8'; c.fillText(r.name, x + 21, y + s / 2 + 5);
     let u = x + 9; for (const z of l) { const b = (w - 18) * z.n / alle; c.fillStyle = farbeVon(z.wer); c.fillRect(u, y + h - 6.5, b, 3); u += b; } const b = [x, y, x + w, y + h]; voll.push(b); o.push({ id: 'R:' + r.id, b });
   } return o;
