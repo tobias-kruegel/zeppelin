@@ -86,6 +86,8 @@ export function einloesen(g: Game) { const s = g.x.s.serie; if (!einloesbar(g)) 
 // ---------- Wettfahrten ----------
 export const FELDER = 12;
 const flott = (g: Game, km: number) => g.ships.filter(s => s.status === 'dock' && s.charter == null && s.cond > 42 && !s.schaden?.length && !g.crises.some(c => c.ship === s.id) && G.shipSpecs(s).range >= km).sort((a, b) => G.shipSpecs(b).cruise * D.speedK(g, b) - G.shipSpecs(a).cruise * D.speedK(g, a));
+/** Abgelehnt, abgesagt oder verfallen: Das Angebot ist sofort weg, das nächste kommt erst nach Wochen */
+export function angebotWeg(g: Game) { const s = g.x.s; s.angebot = null; s.angebotAb = g.hour + 24 * (30 + G.rnd(g) * 60); }
 export const startklar = (g: Game, a: Angebot) => flott(g, a.km);
 const europa = (id: string) => { const c = city(id); return c.lon > -11 && c.lon < 32 && c.lat > 36; };
 function anbieten(g: Game) {
@@ -143,5 +145,5 @@ export function spannungTag(g: Game) {
   const s = g.x.s; for (const b of s.schub) if (b.bis <= g.hour) G.note(g, `${b.name} geht zu Ende.`); s.schub = s.schub.filter(b => b.bis > g.hour);
   if (g.hour >= s.lageAb && g.ships.length) { const y = G.yearOf(g), l = LAGEN.filter(l => (!l.from || y >= l.from) && l.id !== s.letzteLage), n = pick(g, l); s.letzteLage = n.id; schub(g, n.name, n.text, n.eff, n.tage, 'lage'); s.lageAb = g.hour + 24 * (n.tage + 60 + G.rnd(g) * 120); G.note(g, `${n.name}: ${n.text}`); }
   const v = s.vorhaben; if (v) { if (v.id === 'heil' && s.serie.lampen < 3) v.bis = 0; if (stand(g, v) >= v.ziel) { s.vorhaben = null; s.erfuellt++; s.wahlAb = g.hour + 24 * 12; G.note(g, `Ziel geschafft: ${vdef(v.id).titel}. Lohn: ${LOHN[v.lohn].text(g)}.`, 'gut'); LOHN[v.lohn].gib(g); const c = city(HOME); pop(g, [c.lon, c.lat], vdef(v.id).titel, 'gold'); } else if (g.hour > v.bis) { s.vorhaben = null; zaehle(g, 'verfehlt'); s.wahlAb = g.hour + 24 * 12; G.note(g, `Nicht geschafft: ${vdef(v.id).titel}. Ein neues Ziel kommt bald.`); } } else if (!s.wahl && g.hour >= s.wahlAb && g.ships.length && g.stats.trips > 1) vorschlagen(g);
-  const a = s.angebot; if (a) { if (a.bereit && !s.rennen && flott(g, a.km).length) { /* Das Spiel zeigt jetzt den Start an */ } if (g.hour > a.bis) { s.angebot = null; s.angebotAb = g.hour + 24 * (30 + G.rnd(g) * 60); } } else if (!s.rennen && g.hour >= s.angebotAb && g.ships.some(x => x.cond > 42) && g.stats.trips > 3) anbieten(g);
+  const a = s.angebot; if (a) { if (a.bereit && !s.rennen && flott(g, a.km).length) { /* Das Spiel zeigt jetzt den Start an */ } if (g.hour > a.bis) angebotWeg(g); } else if (!s.rennen && g.hour >= s.angebotAb && g.ships.some(x => x.cond > 42) && g.stats.trips > 3) anbieten(g);
 }
