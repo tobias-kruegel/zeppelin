@@ -15,6 +15,7 @@ import { createLandschaft } from './landschaft';
 import { createHimmel } from './himmel';
 import { createVororte, saum } from './vororte';
 import { kraft, ortsstand, titel, wandel, wuchs } from '../sim/wandel';
+import { laeufe, maleFluesse, zieheFluesse } from './fluesse';
 import { FAHRWASSER, FLUESSE, NAMEN } from './orte';
 import { CITIES, HOME, PORTS, city } from '../sim/data';
 import { BUILDINGS } from '../sim/extras';
@@ -37,6 +38,7 @@ const RIVERS = [
   [[15.8, 50.4], [14.2, 50.9], [12.6, 51.8], [11.6, 52.2], [10.0, 53.5], [8.9, 53.9]], [[4.8, 45.7], [4.8, 43.4]], [[4.2, 48.3], [2.35, 48.85], [1.1, 49.4], [.2, 49.45]], [[17.9, 50.2], [17.0, 51.1], [14.6, 52.5], [14.5, 53.9]], [[19.0, 49.9], [21.0, 52.2], [18.7, 54.3]], [[7.0, 44.7], [9.7, 45.1], [12.4, 44.95]], [[31.8, 22.6], [32.9, 24.1], [32.64, 25.7], [32.72, 26.16], [31.7, 26.6], [31.18, 27.18], [30.75, 28.1], [31.1, 29.1], [31.24, 30.05], [30.4, 31.4]], [[-95, 47.2], [-90.2, 38.7], [-91.1, 33], [-89.4, 29.1]], [[-73, -4], [-60, -3.1], [-50, -.3]],
 ].map(p => { // Kurve durch die Punkte, mit kleinen Windungen
   const o: number[][] = []; for (let i = 0; i < p.length - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)], L = Math.hypot(c[0] - b[0], c[1] - b[1]), n = 26; for (let j = 0; j < n; j++) { const t = j / n, f = (k: number) => .5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t), w = Math.sin(t * Math.PI) * L * .035 * (Math.sin(t * 19 + i * 5) + .6 * Math.sin(t * 43 + i * 3)); o.push([f(0) - (c[1] - b[1]) / L * w, f(1) + (c[0] - b[0]) / L * w]); } } o.push(p.at(-1)!); return line(o); });
+const FLUSS = laeufe(RIVERS.map((r: any) => ({ n: '', r: 1, b: [.3, 1] as [number, number], p: r.coordinates })));
 /** Dunkler Rand um die Linien, damit jede Farbe auf Schnee, Land und Wasser steht */ const RAND = '#1d161080';
 export const overLand = (p: [number, number]) => geoContains(L110, p);
 export interface MapUi { sel: string | null; draft: string[]; /** Linie, die gerade bearbeitet wird: Der Entwurf ersetzt sie auf der Karte */ linie?: number | null; hover: string | null; ship: number | null; plant?: boolean; /** Kurs, der gerade gezogen wird */ zug?: Zug | null; /** angetippter Fund */ fund?: string | null; /** angetippte Region oder Plan eines Rivalen */ wett?: string | null; /** Hafen und angetippte Stadt eines Auftrags */ wahl?: [string, string] | null }
@@ -71,7 +73,9 @@ export function createMap(cv: HTMLCanvasElement, ui: MapUi, onCity: (id: string)
     const up = Math.min(5, 1 + k / 1500); b.save(); for (const [q, a] of [[1, .22], [.55, .28]]) { b.setTransform(D, 0, 0, D, up * q * D, up * q * 1.15 * D); b.fillStyle = `rgba(30,34,34,${a * .75})`; b.fill(all, 'evenodd'); } b.restore(); b.fillStyle = '#9c9774'; const ld = relief?.(W * D | 0, H * D | 0, cx, cy, k * D, true); if (ld) { b.save(); b.clip(all, 'evenodd'); b.drawImage(ld, 0, 0, W, H); b.restore(); } else b.fill(all, 'evenodd');
     b.strokeStyle = '#4c412fb0'; b.lineWidth = Math.min(1.6, .5 + k / 5000); b.stroke(pl); b.strokeStyle = '#4c4a3f90'; b.lineWidth = Math.min(1.3, .3 + k / 9000); b.stroke(ps);
     himmel.maske(blick(), x => { x.fill(all, 'evenodd'); });
-    if (k > 900) muendungen(pl); if (k > 900) { b.strokeStyle = '#66838a'; b.lineWidth = Math.min(3.4, k / 1900); b.lineCap = 'round'; for (const r of RIVERS) { b.beginPath(); bp(r); b.stroke(); } }
+    maleFluesse(b, FLUSS, view(), all); if (k > 900) muendungen(pl);
+    // Auf dem Wasser der Flüsse bleibt kein Schnee liegen
+    if (k > 1500) himmel.maske(blick(), x => { x.fill(all, 'evenodd'); x.globalCompositeOperation = 'destination-out'; x.lineCap = 'round'; zieheFluesse(FLUSS, view(), (p, w, a) => { x.globalAlpha = a; x.lineWidth = w; x.stroke(p); }); x.globalAlpha = 1; });
     dk.setTransform(D, 0, 0, D, 0, 0); dk.clearRect(0, 0, W, H);
     land.base(dk, view(), CITIES.map(t => { const q = pc(t); return q ? [q[0], q[1], spr() * (.15 + .006 * Math.pow(t.pop, .4)), letzt ? spr() * saum(wuchs(letzt, t.id)) : 0] : [-999, -999, 0, 0]; }).filter(q => q[0] > -300 && q[0] < W + 300 && q[1] > -300 && q[1] < H + 300));
     if (letzt) vororte.base(dk, letzt, W, H, pc as any, q => pr.invert!(q), spr(), near());
