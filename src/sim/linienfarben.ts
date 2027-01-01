@@ -1,7 +1,7 @@
 // Jede Linie hat ihre eigene Farbe. Karte, Schiffe und Linienkarten fragen hier nach
 import type { Game, Route, Ship } from './game';
-/** Hell genug für die Nacht, mit dunklem Rand auch auf Schnee zu sehen. Gelb und helles Blau fehlen, so sehen Schiffe ohne Linie aus. Vorn stehen die Farben, die sich am stärksten unterscheiden */
-export const LINIENFARBEN = ['#e62e25', '#2b5cff', '#b6f01c', '#f032c8', '#0fd0c4', '#ff7410', '#8a3df0', '#ffffff', '#16a63f', '#ffa3c0', '#b31b5a', '#0b7f8c', '#a8642e', '#cdb0ff'];
+/** Gedämpfte Töne, die sich in die Karte einfügen. Hell genug für die Nacht, mit dunklem Rand auch auf Schnee zu sehen. Gelb und helles Blau fehlen, so sehen Schiffe ohne Linie aus. Vorn stehen die Farben, die sich am stärksten unterscheiden */
+export const LINIENFARBEN = ['#c4473d', '#3f70cf', '#a2c445', '#bf5fa6', '#4fb0a8', '#d08140', '#7a4cb8', '#ebe6d8', '#4a9158', '#e0a0a6', '#98355f', '#3b7f8a', '#96694a', '#c6a3e2'];
 /** Die erste freie Farbe. Sind alle vergeben, kommt die seltenste noch einmal dran */
 export function freieFarbe(routes: Pick<Route, 'farbe'>[]): number { const n = LINIENFARBEN.map((_, i) => routes.filter(r => r.farbe === i).length); return n.indexOf(Math.min(...n)); }
 export const linienFarbe = (r: Pick<Route, 'farbe'>) => LINIENFARBEN[r.farbe ?? 0] ?? LINIENFARBEN[0];

@@ -17,3 +17,9 @@ Wunsch: „kannst du bitte auf der karte die unterschiedlichen linien mit eigene
 
 ## Prüfung
 `tests/linienfarben.test.ts` und `scripts/e2e.mjs kurs`.
+
+## Nachtrag: dezenter
+Wunsch: „kannst du die linien und die luftschiffe in der karte noch etwas dezenter machen“
+- Die 14 Farben sind gedämpft, bleiben aber unterscheidbar. Auch Gelb und Blau der Schiffe ohne Linie sind ruhiger.
+- Linien sind knapp 40 % dünner und haben einen leichteren Rand.
+- Schiffe sind rund 20 % kleiner mit schmalerer Umrandung, Schilder kleiner und leicht durchscheinend.

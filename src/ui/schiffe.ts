@@ -6,7 +6,7 @@ export type Einsatz = 'gast' | 'fracht';
 /** Wer Plätze für Gäste hat, fährt im Personenverkehr. Alles andere ist ein Frachtschiff, auch mit reinem Postraum */
 export const einsatz = (s: Pick<Ship, 'design'>): Einsatz => s.design.pax > 0 ? 'gast' : 'fracht';
 /** Gelb und Blau: auch bei Rotschwäche gut zu trennen und anders als die roten Linien */
-export const FARBE: Record<Einsatz, { schild: string }> = { gast: { schild: '#ffcb52' }, fracht: { schild: '#7cc0ff' } };
+export const FARBE: Record<Einsatz, { schild: string }> = { gast: { schild: '#dcb355' }, fracht: { schild: '#86b3d9' } };
 export interface Posten { art: Einsatz | null; text: string }
 const tonnen = (n: number) => `${n.toLocaleString('de-DE', { maximumFractionDigits: 1 })} t`;
 /** Was das Schiff gerade geladen hat. Post zählt zur Fracht */
@@ -30,15 +30,15 @@ function gefaerbt(roh: HTMLCanvasElement, farbe: string, e: Einsatz) { const x =
 /** Ein Kartenbild des Schiffs mit dunkler und heller Umrandung. Wird je Bauform, Einsatz, Farbe und Blickrichtung einmal gebaut */
 function bild(form: string, e: Einsatz, i: number, farbe: string | null) {
   const key = `${form}|${e}|${i}|${farbe}`, da = bilder.get(key); if (da) { bilder.delete(key); bilder.set(key, da); return da; } const roh = schiffBild(form, e, i); if (!roh) return null; if (farbe) gefaerbt(roh, farbe, e); if (bilder.size >= BILDER_MAX) bilder.delete(bilder.keys().next().value!); const w = roh.width, r = w * RAND, neu = (f: (x: C) => void) => { const c = document.createElement('canvas'); c.width = c.height = Math.ceil(w + 2 * r); f(c.getContext('2d')!); return c; };
-  const flach = (farbe: string) => neu(x => { x.drawImage(roh, r, r); x.globalCompositeOperation = 'source-in'; x.fillStyle = farbe; x.fillRect(0, 0, x.canvas.width, x.canvas.height); }), hell = flach('#fff6dc'), dunkel = flach('#1d1610'), kranz = (x: C, b: HTMLCanvasElement, d: number) => { for (let i = 0; i < 24; i++) x.drawImage(b, Math.cos(i * Math.PI / 12) * d, Math.sin(i * Math.PI / 12) * d); };
-  const f = neu(x => { kranz(x, hell, r * .75); kranz(x, dunkel, r * .33); x.drawImage(roh, r, r); }); bilder.set(key, f); return f;
+  const flach = (farbe: string) => neu(x => { x.drawImage(roh, r, r); x.globalCompositeOperation = 'source-in'; x.fillStyle = farbe; x.fillRect(0, 0, x.canvas.width, x.canvas.height); }), hell = flach('#e6dabb'), dunkel = flach('#1d1610'), kranz = (x: C, b: HTMLCanvasElement, d: number) => { for (let i = 0; i < 24; i++) x.drawImage(b, Math.cos(i * Math.PI / 12) * d, Math.sin(i * Math.PI / 12) * d); };
+  const f = neu(x => { kranz(x, hell, r * .5); kranz(x, dunkel, r * .28); if (!farbe) x.filter = 'saturate(.72)'; x.drawImage(roh, r, r); }); bilder.set(key, f); return f;
 }
 /** Blickrichtung auf dem Bogen zum Winkel a und der Rest, um den das Bild noch gedreht wird */
 export const blick = (a: number): { i: number; rest: number } => { const s = 2 * Math.PI / RICHTUNGEN, n = Math.round(a / s); return { i: ((n % RICHTUNGEN) + RICHTUNGEN) % RICHTUNGEN, rest: a - n * s }; };
 /** Zeichnet das Schiff um den Punkt q mit Blick in Richtung a, Q: Länge auf dem Schirm, farbe: die seiner Linie */
 export function zeichneSchiff(c: C, s: Ship, q: number[], a: number, Q: number, gewaehlt: boolean, farbe: string | null = null) {
   const { i, rest } = blick(a), im = bild(s.design.shape, einsatz(s), i, farbe), B = Q * (1 + 2 * RAND); c.save(); c.translate(q[0], q[1]); c.imageSmoothingQuality = 'high';
-  if (im) { c.save(); c.globalAlpha = .4; c.filter = 'brightness(0) blur(1.8px)'; c.translate(9, 15); c.rotate(rest); c.drawImage(im, -B / 2, -B / 2, B, B); c.restore(); }
+  if (im) { c.save(); c.globalAlpha = .3; c.filter = 'brightness(0) blur(1.8px)'; c.translate(9, 15); c.rotate(rest); c.drawImage(im, -B / 2, -B / 2, B, B); c.restore(); }
   if (gewaehlt) { c.save(); c.rotate(a); c.beginPath(); c.ellipse(0, 0, Q * .6, Q * .26, 0, 0, 7); c.strokeStyle = '#1d1610b0'; c.lineWidth = 5; c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 2.4; c.stroke(); c.restore(); }
   c.rotate(rest); if (im) c.drawImage(im, -B / 2, -B / 2, B, B); c.restore();
 }
@@ -52,13 +52,13 @@ export function schildLage(u: Kasten, w: number, h: number, voll: Kasten[], zule
 }
 const ZEICHEN: Record<Einsatz, string> = { gast: 'M0 -6.500a3 3 0 1 1 0 6a3 3 0 1 1 0-6zM-5.500 6.500c0-8 11-8 11 0z', fracht: 'M-6 -5.500h12v11.500h-12zM-6 -1.500h12M-1.500 -5.500v4h3v-4' };
 export interface Schild { s: Ship; u: Kasten; name: boolean; /** im Hafen: Das Schild sitzt fest über dem Schiff */ dock: boolean; /** Farbe der Linie */ farbe: string | null }
-const lagen = new Map<number, number>(), H = 21, SCHRIFT = '600 14px Jost, sans-serif';
+const lagen = new Map<number, number>(), H = 18, SCHRIFT = '500 12.5px Jost, sans-serif';
 /** Schilder an allen Schiffen. voll: schon belegte Flächen. Gibt die Trefferflächen zurück */
 export function zeichneSchilder(c: C, g: Game, l: Schild[], voll: Kasten[], text: (t: string, x: number, y: number, s: number, w?: number) => void) {
   const belegt = [...voll, ...l.map(o => o.u)], aus: { s: Ship; b: Kasten }[] = []; for (const id of [...lagen.keys()]) if (!l.some(o => o.s.id === id)) lagen.delete(id);
   for (const { s, u, name, dock, farbe } of [...l].sort((a, b) => +b.dock - +a.dock)) {
     c.font = SCHRIFT; const p = ladung(g, s), br = p.map(o => c.measureText(o.text).width + (o.art ? 19 : 0)), w = br.reduce((a, x) => a + x, 0) + 14 + (p.length - 1) * 9, n = name ? c.measureText(s.design.name).width : 0, o = schildLage(u, Math.max(w, n + 4), H + (name ? 18 : 0), dock ? [] : belegt, dock ? 1 : lagen.get(s.id)); if (dock) lagen.delete(s.id); else lagen.set(s.id, o.lage); belegt.push(o.b); aus.push({ s, b: o.b });
-    const mx = (o.b[0] + o.b[2]) / 2, y = o.b[3] - H / 2; if (name) text(s.design.name, mx - n / 2, o.b[1] + 9, 14, 600); c.beginPath(); c.roundRect(mx - w / 2, y - H / 2 + .5, w, H - 1, 6); c.fillStyle = '#141a1cee'; c.fill(); c.strokeStyle = farbe ?? FARBE[einsatz(s)].schild; c.lineWidth = farbe ? 2.4 : 1.6; c.stroke();
+    const mx = (o.b[0] + o.b[2]) / 2, y = o.b[3] - H / 2; if (name) text(s.design.name, mx - n / 2, o.b[1] + 9, 14, 600); c.beginPath(); c.roundRect(mx - w / 2, y - H / 2 + .5, w, H - 1, 6); c.fillStyle = '#141a1cb8'; c.fill(); c.strokeStyle = farbe ?? FARBE[einsatz(s)].schild; c.lineWidth = 1.3; c.stroke();
     let x = mx - w / 2 + 7; c.font = SCHRIFT; p.forEach((q, i) => { let t = x; if (q.art) { c.save(); c.translate(x + 7, y); c.strokeStyle = FARBE[q.art].schild; c.fillStyle = FARBE[q.art].schild; c.lineWidth = 1.6; c.lineJoin = 'round'; const z = new Path2D(ZEICHEN[q.art]); if (q.art === 'gast') c.fill(z); else c.stroke(z); c.restore(); t += 19; } c.fillStyle = '#ffffff'; c.fillText(q.text, t, y + 1); x += br[i] + 9; });
   }
   return aus;
