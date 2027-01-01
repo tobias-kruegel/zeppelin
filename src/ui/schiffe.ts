@@ -1,4 +1,4 @@
-// Eigene Luftschiffe auf der Karte: Farbe der Linie, ohne Linie nach Einsatz, und ein Schild mit der Ladung an jedem Schiff
+// Eigene Luftschiffe auf der Karte: silbergrau, Ruder und Ringe in der Farbe der Linie, ohne Linie nach Einsatz, und ein Schild mit der Ladung an jedem Schiff
 import { RICHTUNGEN, schiffBild } from './kartenbilder';
 import type { Game, Ship } from '../sim/game';
 type C = CanvasRenderingContext2D; type Kasten = number[];
@@ -20,24 +20,23 @@ export function ladung(g: Pick<Game, 'charters'>, s: Pick<Ship, 'design' | 'load
 const bilder = new Map<string, HTMLCanvasElement>();
 /** Anteil des Randes am Bild, je Seite */ const RAND = .04;
 /** So viele fertige Bilder bleiben im Speicher, das älteste fliegt zuerst raus */ const BILDER_MAX = 240;
-/** Ein Bildpunkt der Hülle in der Farbe der Linie. Weiß, Grau und Schatten bleiben, rote Flossen und Streifen werden zum dunkleren Ton */
-export function umfaerben(r: number, g: number, b: number, f: number[], e: Einsatz): number[] {
-  const hi = Math.max(r, g, b), lo = Math.min(r, g, b), s = hi ? (hi - lo) / hi : 0, t = Math.max(0, Math.min(1, (s - .16) / .22)); if (!t) return [r, g, b];
-  const rot = e === 'gast' ? Math.max(0, Math.min(1, (.55 - (g - lo) / (hi - lo)) / .25)) : 0, v = hi / (e === 'gast' ? 226 : 212) * (1 - .42 * rot);
-  return [r, g, b].map((x, i) => { const z = v <= 1 ? f[i] * v : f[i] + (255 - f[i]) * Math.min(1, (v - 1) * 1.6); return Math.round(x + (z - x) * t); });
+/** Ein Bildpunkt des silbergrauen Schiffs. Nur die Kennfarbe, im Bild reines Rot an Rudern und Ringen, wird zur Farbe f. Silber und Schatten bleiben */
+export function umfaerben(r: number, g: number, b: number, f: number[]): number[] {
+  const hi = Math.max(r, g, b), lo = Math.min(r, g, b), t = hi && r === hi ? Math.max(0, Math.min(1, ((hi - lo) / hi - .2) / .3)) : 0; if (!t) return [r, g, b];
+  const v = hi / 205; return [r, g, b].map((x, i) => { const z = v <= 1 ? f[i] * v : f[i] + (255 - f[i]) * Math.min(1, v - 1); return Math.round(x + (z - x) * t); });
 }
-function gefaerbt(roh: HTMLCanvasElement, farbe: string, e: Einsatz) { const x = roh.getContext('2d')!, d = x.getImageData(0, 0, roh.width, roh.height), p = d.data, f = [1, 3, 5].map(i => parseInt(farbe.slice(i, i + 2), 16)); for (let i = 0; i < p.length; i += 4) if (p[i + 3]) [p[i], p[i + 1], p[i + 2]] = umfaerben(p[i], p[i + 1], p[i + 2], f, e); x.putImageData(d, 0, 0); }
+function gefaerbt(roh: HTMLCanvasElement, farbe: string) { const x = roh.getContext('2d')!, d = x.getImageData(0, 0, roh.width, roh.height), p = d.data, f = [1, 3, 5].map(i => parseInt(farbe.slice(i, i + 2), 16)); for (let i = 0; i < p.length; i += 4) if (p[i + 3]) [p[i], p[i + 1], p[i + 2]] = umfaerben(p[i], p[i + 1], p[i + 2], f); x.putImageData(d, 0, 0); }
 /** Ein Kartenbild des Schiffs mit dunkler und heller Umrandung. Wird je Bauform, Einsatz, Farbe und Blickrichtung einmal gebaut */
-function bild(form: string, e: Einsatz, i: number, farbe: string | null) {
-  const key = `${form}|${e}|${i}|${farbe}`, da = bilder.get(key); if (da) { bilder.delete(key); bilder.set(key, da); return da; } const roh = schiffBild(form, e, i); if (!roh) return null; if (farbe) gefaerbt(roh, farbe, e); if (bilder.size >= BILDER_MAX) bilder.delete(bilder.keys().next().value!); const w = roh.width, r = w * RAND, neu = (f: (x: C) => void) => { const c = document.createElement('canvas'); c.width = c.height = Math.ceil(w + 2 * r); f(c.getContext('2d')!); return c; };
+function bild(form: string, e: Einsatz, i: number, farbe: string) {
+  const key = `${form}|${e}|${i}|${farbe}`, da = bilder.get(key); if (da) { bilder.delete(key); bilder.set(key, da); return da; } const roh = schiffBild(form, e, i); if (!roh) return null; gefaerbt(roh, farbe); if (bilder.size >= BILDER_MAX) bilder.delete(bilder.keys().next().value!); const w = roh.width, r = w * RAND, neu = (f: (x: C) => void) => { const c = document.createElement('canvas'); c.width = c.height = Math.ceil(w + 2 * r); f(c.getContext('2d')!); return c; };
   const flach = (farbe: string) => neu(x => { x.drawImage(roh, r, r); x.globalCompositeOperation = 'source-in'; x.fillStyle = farbe; x.fillRect(0, 0, x.canvas.width, x.canvas.height); }), hell = flach('#e6dabb'), dunkel = flach('#1d1610'), kranz = (x: C, b: HTMLCanvasElement, d: number) => { for (let i = 0; i < 24; i++) x.drawImage(b, Math.cos(i * Math.PI / 12) * d, Math.sin(i * Math.PI / 12) * d); };
-  const f = neu(x => { kranz(x, hell, r * .5); kranz(x, dunkel, r * .28); if (!farbe) x.filter = 'saturate(.72)'; x.drawImage(roh, r, r); }); bilder.set(key, f); return f;
+  const f = neu(x => { kranz(x, hell, r * .5); kranz(x, dunkel, r * .28); x.drawImage(roh, r, r); }); bilder.set(key, f); return f;
 }
 /** Blickrichtung auf dem Bogen zum Winkel a und der Rest, um den das Bild noch gedreht wird */
 export const blick = (a: number): { i: number; rest: number } => { const s = 2 * Math.PI / RICHTUNGEN, n = Math.round(a / s); return { i: ((n % RICHTUNGEN) + RICHTUNGEN) % RICHTUNGEN, rest: a - n * s }; };
-/** Zeichnet das Schiff um den Punkt q mit Blick in Richtung a, Q: Länge auf dem Schirm, farbe: die seiner Linie */
+/** Zeichnet das Schiff um den Punkt q mit Blick in Richtung a, Q: Länge auf dem Schirm, farbe: die seiner Linie. Ohne Linie Gelb für Gäste, Blau für Fracht */
 export function zeichneSchiff(c: C, s: Ship, q: number[], a: number, Q: number, gewaehlt: boolean, farbe: string | null = null) {
-  const { i, rest } = blick(a), im = bild(s.design.shape, einsatz(s), i, farbe), B = Q * (1 + 2 * RAND); c.save(); c.translate(q[0], q[1]); c.imageSmoothingQuality = 'high';
+  const { i, rest } = blick(a), im = bild(s.design.shape, einsatz(s), i, farbe ?? FARBE[einsatz(s)].schild), B = Q * (1 + 2 * RAND); c.save(); c.translate(q[0], q[1]); c.imageSmoothingQuality = 'high';
   if (im) { c.save(); c.globalAlpha = .3; c.filter = 'brightness(0) blur(1.8px)'; c.translate(9, 15); c.rotate(rest); c.drawImage(im, -B / 2, -B / 2, B, B); c.restore(); }
   if (gewaehlt) { c.save(); c.rotate(a); c.beginPath(); c.ellipse(0, 0, Q * .6, Q * .26, 0, 0, 7); c.strokeStyle = '#1d1610b0'; c.lineWidth = 5; c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 2.4; c.stroke(); c.restore(); }
   c.rotate(rest); if (im) c.drawImage(im, -B / 2, -B / 2, B, B); c.restore();

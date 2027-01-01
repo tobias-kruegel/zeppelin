@@ -10,8 +10,10 @@ export const profile=shape=>shape==='zyl'?CYL:shape==='verkl'?MID:DROP;
 /** Lage der Motorgondeln: [Längslage, Winkel] */
 export const engineSpots=n=>{const a=[];const pairs=[[.45,56],[.60,50],[.33,52],[.70,46]];for(let i=0;i<Math.floor(n/2);i++){const[t,w]=pairs[i%4];a.push([t,w],[t,-w])}if(n%2)a.push([.725,0]);return a};
 const rnd=(s=>()=>{s=Math.imul(s^s>>>15,2246822519)+0x9E3779B9|0;return((s^s>>>13)>>>0)/4294967296})(5);
+/** Aluminiumlack auf Baumwolle: kühles Silbergrau, ohne farbige Ringe oder Ruder */
+const SILBER='#a6acb0';
 // Hülle: aluminiumlackierter Stoff. Farbe, Rauheit und Relief kommen aus gezeichneten Karten.
-function skin(SP){const W=4096,H=1792,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#bfc2c1';g.fillRect(0,0,W,H);const fh=H/NF;
+function skin(SP){const W=4096,H=1792,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle=SILBER;g.fillRect(0,0,W,H);const fh=H/NF;
  // weiche, großflächige Unterschiede im Lack
  for(let i=0;i<260;i++){const x=rnd()*W,y=rnd()*H,r=90+rnd()*330,q=g.createRadialGradient(x,y,0,x,y,r),d=rnd()>.5?'255,253,247':'58,64,70',a=.018+rnd()*.035;q.addColorStop(0,`rgba(${d},${a})`);q.addColorStop(1,`rgba(${d},0)`);g.fillStyle=q;g.save();g.translate(0,y);g.scale(1,.45);g.translate(0,-y);g.fillRect(x-r,y-r,2*r,2*r);g.restore()}
  // einzelne ausgebesserte Bahnen
@@ -39,7 +41,6 @@ export function build(o={}){
  const lab=(txt,a,size,x,flip,col='#23272c',f='700')=>{g.save();g.translate(x*W,a/(2*Math.PI)*H);if(!flip)g.scale(-1,-1);g.fillStyle=col;g.font=`${f} ${size}px "Jost","Futura","Century Gothic",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.scale(W/L/(H/(2*Math.PI*R)),1);g.fillText(txt,0,0);g.restore()};
  const deg=Math.PI/180;
  for(const s of[0,1]){const nm=(o.name??'Bodensee').toUpperCase(),k=Math.min(1,L/R/15.5);lab(nm,(s?258:102)*deg,Math.min(96,1150/nm.length)*k,.33,!!s);lab(o.tag??'LZ 1',(s?258:102)*deg,120*k,.665,!!s)}
- g.fillStyle='#7d1f16';g.fillRect(W*.742,0,W*.012,H);
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=16;map.flipY=false;
  const M=110,P=[],N=[],U=[],U1=[],I=[];const pt=(t,a)=>{const r=prof(t)*R;return[(.5-t)*L,-r*Math.cos(a),r*Math.sin(a)]};
  const ts=[];for(let i=0;i<=M;i++){const u=i/M;ts.push(u<.35?Math.pow(u/.35,1.75)*.27:.27+(u-.35)/.65*.73)}
@@ -47,15 +48,15 @@ export function build(o={}){
    for(const[a,v]of[[a0,0],[a1,1]]){P.push(...pt(t,a));const w=am+(a-am)*.62;const q=new T.Vector3(dr/-dx*1,-Math.cos(w),Math.sin(w)).normalize();N.push(q.x,q.y,q.z);U.push(t,(k+v)/NF);U1.push(t*48,k+v)}
    if(i<M){const q=b+i*2;I.push(q,q+1,q+2,q+1,q+3,q+2)}}b+=(M+1)*2}
  const ge=new T.BufferGeometry();ge.setAttribute('position',new T.Float32BufferAttribute(P,3));ge.setAttribute('normal',new T.Float32BufferAttribute(N,3));ge.setAttribute('uv',new T.Float32BufferAttribute(U,2));ge.setAttribute('uv1',new T.Float32BufferAttribute(U1,2));ge.setIndex(I);
- const bm=bump();bm.channel=1;const hullM=new T.MeshPhysicalMaterial({map,bumpMap:bm,bumpScale:1.0,metalness:.34,roughness:.46,clearcoat:.16,clearcoatRoughness:.36,envMapIntensity:1.05});
+ const bm=bump();bm.channel=1;const hullM=new T.MeshPhysicalMaterial({map,bumpMap:bm,bumpScale:1.0,metalness:.4,roughness:.43,clearcoat:.16,clearcoatRoughness:.36,envMapIntensity:1.05});
  const hull=new T.Mesh(ge,hullM);hull.castShadow=hull.receiveShadow=true;G.add(hull);
- const fb=bm.clone();fb.channel=0;fb.repeat.set(1/4.6,1/3.2);fb.needsUpdate=true;const cloth=new T.MeshPhysicalMaterial({color:0xa9adad,metalness:.5,roughness:.47,bumpMap:fb,bumpScale:1.2,clearcoat:.14,clearcoatRoughness:.4}),glass=new T.MeshPhysicalMaterial({color:0x0a0e11,metalness:0,roughness:.05,envMapIntensity:1.5,emissive:0xffb765,emissiveIntensity:0}),silver=new T.MeshStandardMaterial({color:0xa9adad,metalness:.55,roughness:.44}),dark=new T.MeshStandardMaterial({color:0x3a3f44,metalness:.6,roughness:.42}),red=new T.MeshPhysicalMaterial({color:0x5f150e,metalness:.12,roughness:.5,bumpMap:fb,bumpScale:1.2,clearcoat:.2,clearcoatRoughness:.35}),wood=new T.MeshStandardMaterial({color:0x4a2a17,roughness:.45}),brass=new T.MeshStandardMaterial({color:0xb98a3e,metalness:.95,roughness:.28});
+ const fb=bm.clone();fb.channel=0;fb.repeat.set(1/4.6,1/3.2);fb.needsUpdate=true;const cloth=new T.MeshPhysicalMaterial({color:0x9da3a7,metalness:.5,roughness:.47,bumpMap:fb,bumpScale:1.2,clearcoat:.14,clearcoatRoughness:.4}),glass=new T.MeshPhysicalMaterial({color:0x0a0e11,metalness:0,roughness:.05,envMapIntensity:1.5,emissive:0xffb765,emissiveIntensity:0}),silver=new T.MeshStandardMaterial({color:0xa9adad,metalness:.55,roughness:.44}),dark=new T.MeshStandardMaterial({color:0x3a3f44,metalness:.6,roughness:.42}),ruder=new T.MeshPhysicalMaterial({color:0x8d9397,metalness:.5,roughness:.47,bumpMap:fb,bumpScale:1.2,clearcoat:.2,clearcoatRoughness:.35}),wood=new T.MeshStandardMaterial({color:0x4a2a17,roughness:.45}),brass=new T.MeshStandardMaterial({color:0xb98a3e,metalness:.95,roughness:.28});
  const win=glass;
  const add=(ge,m,p,r,par=G)=>{const o=new T.Mesh(ge,m);o.position.set(...p);if(r)o.rotation.set(...r);o.castShadow=o.receiveShadow=true;par.add(o);return o};
  // Leitwerk
  const fs=pts=>{const s=new T.Shape();pts.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));return new T.ExtrudeGeometry(s,{depth:.5*gs,bevelEnabled:true,bevelThickness:.45*gs,bevelSize:.5*gs,bevelSegments:3}).translate(0,0,-.25*gs)};
  const X=t=>(.5-t)*L,fk=o.shape==='zyl'?1.36:o.shape==='verkl'?1.18:1;const fin=fs([[X(.765),prof(.765)*R-1],[X(.83),R*.98*fk],[X(.862),R*1.12*fk],[X(.915),R*1.16*fk],[X(.915),.08*R],[X(.86),prof(.86)*R-2]]),rud=fs([[X(.919),R*1.155*fk],[X(.953),R*1.04*fk],[X(.965),R*.8*fk],[X(.965),.17*R],[X(.919),.105*R]]);
- for(let i=0;i<4;i++){const h=new T.Group();h.rotation.x=i*Math.PI/2;G.add(h);add(fin,cloth,[0,0,0],null,h);const rg=new T.Group();rg.position.x=X(.917);h.add(rg);const m=add(rud,i%2?cloth:red,[-X(.917),0,0],null,rg);(G.userData.rud??=[]).push(rg);
+ for(let i=0;i<4;i++){const h=new T.Group();h.rotation.x=i*Math.PI/2;G.add(h);add(fin,cloth,[0,0,0],null,h);const rg=new T.Group();rg.position.x=X(.917);h.add(rg);const m=add(rud,i%2?cloth:ruder,[-X(.917),0,0],null,rg);(G.userData.rud??=[]).push(rg);
   for(let j=0;j<5;j++)add(new T.BoxGeometry(.12,R*.9,.9*gs),silver,[X(.80+j*.026),R*.55,0],null,h);
   for(const s of[-1,1])add(new T.CylinderGeometry(.06,.06,R*1.2,5),dark,[X(.875),R*.55,s*.276*R],[s*.52,0,0],h)}
  // Führergondel mit Fahrgastraum

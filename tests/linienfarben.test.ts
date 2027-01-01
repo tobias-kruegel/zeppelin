@@ -20,6 +20,7 @@ test('Ein Schiff trägt die Farbe seiner Linie, ohne Linie und im Auftrag nicht'
 test('Linien auf derselben Strecke liegen zusammen, in beiden Richtungen und je Linie einmal', () => {
   const g = spiel(), a = G.createRoute(g, ['fri', 'stu', 'fri']) as G.Route, b = G.createRoute(g, ['fra', 'stu', 'fri']) as G.Route, l = strecken(g.routes); expect(l.length).toBe(2); expect(l.find(x => x.a === 'fri')!.linien).toEqual([a, b]);
 });
-test('Beim Umfärben bleiben Weiß und Grau, die Hülle nimmt die Farbe an', () => {
-  const f = [22, 166, 63]; expect(umfaerben(240, 238, 230, f, 'gast')).toEqual([240, 238, 230]); const h = umfaerben(226, 176, 62, f, 'gast'); expect(h).toEqual(f); const rot = umfaerben(200, 55, 50, f, 'gast'); expect(rot[1]).toBeLessThan(110); expect(rot[1]).toBeGreaterThan(rot[0] * 2);
+test('Nur die Kennfarbe wird getauscht, die Hülle bleibt silbergrau', () => {
+  const f = [22, 166, 63]; for (const grau of [[240, 238, 230], [168, 174, 180], [90, 96, 104]]) expect(umfaerben(grau[0], grau[1], grau[2], f)).toEqual(grau);
+  expect(umfaerben(205, 40, 35, f)).toEqual(f); const dunkel = umfaerben(100, 15, 12, f); expect(dunkel[1]).toBeGreaterThan(dunkel[0] * 2); expect(dunkel[1]).toBeLessThan(110);
 });
