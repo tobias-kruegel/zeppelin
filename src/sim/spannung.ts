@@ -7,7 +7,7 @@ import * as G from './game';
 import { frachter } from './gebraucht';
 import type { Game, Ship } from './game';
 import { neuesFlugbuch, type Flugbuch } from './fliegen';
-import { DU, gefuehrt, nameVon, plaene, regionVon } from './regionen';
+import { DU, gefuehrt, imFeld, nameVon, offene, plaene, regionVon } from './regionen';
 import { brauchtWahl, neuerSonder, type SonderStand } from './sonder';
 import { wegOffen } from './wege';
 import { GEGENDEN, erreichbar, neueKarte, planen, type KartenStand } from './karte';
@@ -61,7 +61,7 @@ export const VORHABEN: VDef[] = [
   { id: 'fern', titel: 'Weiter als je zuvor', bild: 'tech_blaugas', text: n => `Fahre mit Gästen eine Etappe von ${de(n)} km.`, stand: g => g.stats.maxLeg, ziel: g => rund(g.stats.maxLeg * 1.15 + 20, 10), fest: true, wenn: g => max(g, s => G.shipSpecs(s).range) > g.stats.maxLeg * 1.25 + 40 && g.stats.maxLeg > 0 && g.stats.maxLeg < 9000 },
   { id: 'heil', titel: 'Kein Kratzer', bild: 'tech_wartung', text: () => 'Halte alle drei Laternen der Glückssträhne ein halbes Jahr lang am Brennen.', stand: g => g.hour, ziel: () => 24 * 178, wenn: g => g.x.s.serie.lampen === 3 }, { id: 'selbst', titel: 'Hand am Steuerrad', bild: 'tech_ruder', text: () => 'Fliege selbst: eine Landung, eine Schaufahrt oder durch ein Gewitter.', stand: z('selbst'), ziel: () => 1 },
   { id: 'fund', titel: 'Augen auf der Karte', bild: 'mod_echolot', text: n => `Erreiche ${n} Funde auf der Karte.`, stand: z('fund'), ziel: () => 2 }, { id: 'gegend', titel: 'Weiße Flecken', bild: 'tech_karten', text: () => 'Schick ein Schiff in eine unbekannte Gegend.', stand: z('gegend'), ziel: () => 1, wenn: g => GEGENDEN.some(o => !g.x.s.karte.gegend.includes(o.id) && erreichbar(g, o.p)) },
-  { id: 'region', titel: 'Platzhirsch', bild: 'raum_kontor', text: n => n > 1 ? `Führe in ${n} Regionen Europas.` : 'Führe in einer Region Europas.', stand: g => gefuehrt(g), ziel: g => gefuehrt(g) + 1, fest: true, wenn: g => g.stats.trips > 10 && gefuehrt(g) < 6 },
+  { id: 'region', titel: 'Platzhirsch', bild: 'raum_kontor', text: n => n > 1 ? `Führe in ${n} Regionen.` : 'Führe in einer Region.', stand: g => gefuehrt(g), ziel: g => gefuehrt(g) + 1, fest: true, wenn: g => g.stats.trips > 10 && gefuehrt(g) < offene(g).length - 1 },
   { id: 'kapitaen', titel: 'Alte Hasen', bild: 'raum_mannschaft', text: n => `Bilde einen Kapitän bis Können ${n} aus.`, stand: g => Math.max(0, ...D.allCaptains(g).map(c => c.skill)), ziel: g => Math.min(100, Math.floor(Math.max(0, ...D.allCaptains(g).map(c => c.skill))) + 4), fest: true, wenn: g => Math.max(0, ...D.allCaptains(g).map(c => c.skill)) < 94 },
 ];
 export const LOHN: Record<string, { name: string; text: (g: Game) => string; gib: (g: Game) => void }> = {
@@ -97,7 +97,7 @@ export function angebotWeg(g: Game) { const s = g.x.s; s.angebot = null; s.angeb
 export const startklar = (g: Game, a: Angebot) => flott(g, a.km);
 const europa = (id: string) => { const c = city(id); return c.lon > -11 && c.lon < 32 && c.lat > 36; };
 function anbieten(g: Game) {
-  const s = g.x.s, y = G.yearOf(g), reach = Math.min(max(g, x => x.cond > 42 && x.charter == null && !x.schaden?.length ? G.shipSpecs(x).range : 0) * .92, 700 + g.epoch * 900); const start = pick(g, [HOME, HOME, ...Object.keys(g.ports).filter(c => G.portLevel(g, c))]), ziele = CITIES.filter(c => { const d = G.dist(start, c.id); return c.id !== start && d > 110 && d < reach; }); if (!ziele.length) return; const to = pick(g, ziele).id, km = G.dist(start, to), rv = g.rivals.filter(r => !r.owned && r.links.length), m = mass(g), von = city(start).name, nach = city(to).name;
+  const s = g.x.s, y = G.yearOf(g), reach = Math.min(max(g, x => x.cond > 42 && x.charter == null && !x.schaden?.length ? G.shipSpecs(x).range : 0) * .92, 700 + g.epoch * 900); const start = pick(g, [HOME, HOME, ...Object.keys(g.ports).filter(c => G.portLevel(g, c))]), ziele = CITIES.filter(c => { const d = G.dist(start, c.id); return c.id !== start && d > 110 && d < reach; }); if (!ziele.length) return; const to = pick(g, ziele).id, km = G.dist(start, to), rv = g.rivals.filter(r => !r.owned && r.links.length && [start, to].some(o => imFeld(RIVALS.find(x => x.id === r.id)!, o))), m = mass(g), von = city(start).name, nach = city(to).name;
   const arten: Gegner[] = ['uhr', 'front', ...(rv.length ? ['rivale', 'rivale'] as const : []), ...(km < 900 && europa(start) && europa(to) && y < 1936 ? ['zug', 'zug'] as const : []), ...(km > 2400 ? ['dampfer', 'dampfer'] as const : []), ...(y > 1927 ? ['flugzeug', 'flugzeug'] as const : [])].filter(a => a !== s.zaehlArt) as Gegner[];
   const art = pick(g, arten), r = art === 'rivale' ? pick(g, rv) : null, rn = r ? RIVALS.find(x => x.id === r.id)!.name : ''; s.zaehlArt = art; const wer = pick(g, ['Doktor Amsel', 'Schwester Agathe', 'Professor Lindqvist', 'Doktor Paravicini']);
   const T: Record<Gegner, [string, string, string]> = {

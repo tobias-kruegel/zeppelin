@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bot } from './bot';
 import { CITIES, RIVALS } from '../src/sim/data';
 import * as G from '../src/sim/game';
+import { aufdecken } from '../src/sim/karte';
 import * as R from '../src/sim/regionen';
 const ruhig = (g: G.Game) => { g.crises = []; g.storms = []; g.x.event = null; };
 /** Ein Spiel mit einem Schiff, das Friedrichshafen und Zürich verbindet */
@@ -37,4 +38,19 @@ describe('Wettstreit um Regionen', () => {
     const g = G.newGame(1); while (G.yearOf(g) < 1904) { G.tick(g); bot(g); } const alt = JSON.parse(JSON.stringify(g)); delete alt.x.reg; alt.rivals = alt.rivals.filter((r: G.Rival) => r.id !== 'helvetia'); for (const r of alt.rivals) delete r.plan;
     const h = G.migrate(alt); expect(h.rivals.some(r => r.id === 'helvetia')).toBe(true); for (let i = 0; i < 24; i++) G.tick(h); expect(R.fuehrt(h, 'alpen')).toBe(R.DU); expect(Object.values(h.x.reg.gaeste).flatMap(x => Object.values(x)).every(Number.isFinite)).toBe(true); for (let i = 0; i < 24 * 30; i++) G.tick(h); expect(Number.isFinite(h.cash)).toBe(true);
   }, 60000);
+  it('Ferne Regionen erscheinen erst, wenn das Gebiet erkundet ist', () => {
+    const { g } = linie(); R.regionenTag(g); expect(R.offene(g).length).toBe(7); expect(R.imDunst(g, 'rio')).toBe(true); expect(R.unentdeckt(g)!.n).toBe(8); g.x.reg.gaeste.suedamerika = { plata: 900 }; R.regionenTag(g); expect(R.fuehrt(g, 'suedamerika')).toBeUndefined();
+    aufdecken(g, [-43, -23], 260); R.regionenTag(g); expect(R.offenVon(g, 'bue')?.id).toBe('suedamerika'); expect(R.fuehrt(g, 'suedamerika')).toBe('plata'); expect(g.notes.some(n => n.text.includes('Südamerika'))).toBe(true); expect(R.offene(g).length).toBe(8);
+    g.x.reg.gaeste.suedamerika.du = 1200; R.regionenTag(g); expect(R.fuehrt(g, 'suedamerika')).toBe(R.DU); expect(R.vorteilK(g, 'fracht')).toBeCloseTo(1.12);
+  });
+  it('Pläne hinter dem Dunst bleiben verborgen, bis ein Ende erkundet ist', () => {
+    const { g } = linie(); R.regionenTag(g); const p = g.rivals.find(r => r.id === 'plata')!, n = g.notes.length; R.ankuendigen(g, p, 'bue', 'rio'); expect(R.plaene(g)).toEqual([]); expect(g.notes.length).toBe(n); g.ports.rio = { level: 1, next: 0, ready: 0 }; R.regionenTag(g); expect(R.plaene(g).length).toBe(1);
+  });
+  it('Reedereien ferner Regionen bleiben in ihrem Teil der Welt', () => {
+    const g = G.newGame(3); g.hour = Math.round((Date.UTC(1924, 0, 1) - G.START) / 3600e3); for (let i = 0; i < 24 * 365 * 4; i++) { G.tick(g); ruhig(g); g.cash = 1e6; } for (const d of RIVALS.filter(d => d.feld)) { const r = g.rivals.find(r => r.id === d.id)!; expect(r.links.length, d.id).toBeGreaterThan(0); expect(r.links.length).toBeLessThanOrEqual(7); for (const o of r.links.flat()) expect(R.imFeld(d, o), o).toBe(true); expect(g.x.race[d.id]).toBeUndefined(); }
+  }, 60000);
+  it('Ein Spielstand von vor den fernen Regionen behält seinen Stand und kennt erkundete Regionen sofort', () => {
+    const g = G.newGame(1); g.hour = Math.round((Date.UTC(1935, 0, 1) - G.START) / 3600e3); g.ports.ney = { level: 2, next: 0, ready: 0 }; g.rivals = g.rivals.filter(r => !RIVALS.find(d => d.id === r.id)!.feld); g.rivals.find(r => r.id === 'hudson')!.links = [['ney', 'chi']]; g.x.reg = { an: true, gaeste: { alpen: { du: 500, helvetia: 90 } }, fuehrt: { alpen: 'du' }, war: ['alpen'] };
+    const h = G.migrate(JSON.parse(JSON.stringify(g))), n = h.notes.length; expect(h.rivals.length).toBe(RIVALS.length); R.regionenTag(h); expect(h.x.reg.gaeste.alpen).toEqual({ du: 500, helvetia: 90 }); expect(h.x.reg.fuehrt.alpen).toBe('du'); expect(h.x.reg.offen).toEqual(['ostkueste']); expect(R.fuehrt(h, 'ostkueste')).toBe('hudson'); expect(h.notes.length).toBe(n);
+  });
 });

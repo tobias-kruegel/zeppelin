@@ -187,10 +187,11 @@ export const CRISES: CrisisDef[] = [
   { id: 'flugzeug', title: 'Wettfahrt mit einem Flugzeug', text: 'Ein Verkehrsflugzeug zieht neben {schiff} und wackelt mit den Flügeln.', weight: 1, from: 1928, options: [
     { label: 'Gemütlich weiter, Kaffee servieren', hint: 'Genau dafür reist man im Luftschiff.', risk: 0, hours: 0, cost: 200, rep: 2, safe: true }, { label: 'Volle Kraft', hint: 'Das könnt ihr nicht gewinnen. Oder?', risk: 7, hours: -2, cost: 300, rep: 1 }] },
 ];
-export interface RivalDef { id: string; name: string; home: string; color: string; from: number; /** Reisegeschwindigkeit ihrer Schiffe */ kmh: number; klein?: boolean }
+export interface RivalDef { id: string; name: string; home: string; color: string; from: number; /** Reisegeschwindigkeit ihrer Schiffe */ kmh: number; klein?: boolean; /** Nur in diesen Regionen unterwegs, sonst überall */ feld?: string[] }
 export const RIVALS: RivalDef[] = [
   { id: 'midi', name: 'Aéronefs du Midi', home: 'par', color: '#c9a227', from: 1908, kmh: 72 }, { id: 'albion', name: 'Albion Airship Company', home: 'lon', color: '#5f8f4e', from: 1916, kmh: 80 }, { id: 'hudson', name: 'Hudson Sky Line', home: 'ney', color: '#a85a8c', from: 1922, kmh: 95 },
   /* Der kleine Gegner der ersten Jahre: höchstens vier kurze Linien, dafür früh da. Neue kommen ans Ende, damit die Reihenfolge in alten Spielständen stimmt */ { id: 'helvetia', name: 'Luftschiffer Helvetia', home: 'zue', color: '#5f9fb8', from: 1900, kmh: 42, klein: true },
+  /* Reedereien ferner Regionen. Sie bleiben dort und wollen nicht über den Atlantik */ { id: 'plata', name: 'Líneas Aéreas del Plata', home: 'bue', color: '#8a7ad6', from: 1922, kmh: 88, feld: ['suedamerika', 'karibik'] }, { id: 'indus', name: 'Indus Airways', home: 'bom', color: '#d07f35', from: 1922, kmh: 84, feld: ['indien', 'afrika'] }, { id: 'sakura', name: 'Sakura Air Line', home: 'tok', color: '#e3b7c0', from: 1923, kmh: 90, feld: ['fernost', 'australien'] },
 ];
 /** Alter beim Eintritt, passend zur Aufnahme des Porträts, in der Reihenfolge von CAPTAINS */
 export const EINTRITT = [52, 28, 28, 53, 52, 36, 52, 54, 45, 42, 38, 28, 49, 46, 44, 44, 48, 55, 47, 37, 54, 28, 47, 44];
