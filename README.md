@@ -31,6 +31,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 - `src/ui/betrieb.ts`: Monatskosten der Schiffe und Vorteil durch die Märkte in Flotte und Werft
 - `src/sim/markt.ts`, `src/ui/markt.ts`: Rohstoffe, Lager, eigene Werke und die Übersicht, was sie der Kasse bringen
 - `src/sim/extras.ts`, `src/ui/ausbau.ts`: Einbauten, Hafenanlagen, Hallenteile und Linienausbau mit ihren Stufen
+- `src/sim/wandel.ts`, `src/ui/vororte.ts`, `src/ui/entwicklung.ts`: Orte wachsen, werden Kurort, Industriestadt oder Postknoten und fallen ohne Verkehr zurück
 - `src/sim/sonder.ts`, `src/ui/sonder.ts`: Sonderaufträge von sechs Auftraggebern, die auf der Karte gelöst und mit Sternen bewertet werden
 - `src/sim/durchgang.ts`: Gäste, die auf einer Linie über mehrere Halte mitfahren
 - `src/sim/linienfarben.ts`: eigene Farbe je Linie, auch für die Schiffe darauf

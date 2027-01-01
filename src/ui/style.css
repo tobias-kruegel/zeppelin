@@ -331,3 +331,4 @@ button.card.zeil{flex:none;display:flex;flex-direction:row;align-items:center;ga
 .planung+.fuss{flex-flow:row wrap;align-items:center;justify-content:flex-end}.planung+.fuss p{flex:0 0 100%;margin:0;line-height:20px;text-align:right}.planung+.fuss .main{order:3;min-width:250px}.planung+.fuss div{display:flex}}
 @media(min-width:1280px){.panel:has(.planung.viele){width:880px}body:has(.planung.viele) #ui .steht:not(.card):not(.tech){left:calc((100vw - 896px)/2)}.planung.viele{grid-template-columns:350px minmax(0,1fr)}}
 @media(max-height:800px){.orte.raster>.ort{padding:1px 7px 1px 3px}.ort b{font-size:14px}.ort small{font-size:12px}}
+.orts{gap:6px}.wuchs{position:relative;height:8px;border-radius:4px;background:#ffffff24;overflow:hidden}.wuchs i{display:block;height:100%;background:var(--green)}.wuchs u{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#0008}
