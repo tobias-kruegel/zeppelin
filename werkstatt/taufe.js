@@ -5,7 +5,7 @@ import {gewebe,pf,HOLZ,belichte} from './kulissen.js';
 const HB=13,HH=19,AY=8.6,R=5.6,HL=64; // Halle: halbe Breite, Firsthöhe, Achshöhe, Rumpfradius, Länge
 const kl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),glatt=(a,b,x)=>{x=kl((x-a)/(b-a));return x*x*(3-2*x)};
 const Q=o=>new T.MeshPhysicalMaterial(o);let W;const stoffe=()=>W??={
- huelle:gewebe((u,v)=>{const n=pf(u*4,v*4,4,4,3,4),f=pf(u*220,v*220,220,220,9,2),bu=Math.abs(u-.5)*2,bv=Math.abs(v-.5)*2,nu=bu>.985?1:0,nv=bv>.985?1:0,falte=.5+.5*Math.sin(v*6.283*3+pf(u*3,v*6,3,6,5,3)*5),k=.93+.10*(n-.5)+.05*(f-.5)-.10*Math.max(nu,nv)-.05*kl((bv-.9)*10);return[.74*k,.735*k,.71*k,.45+.22*Math.sin(kl(bu)*H)*.4+.1*falte+.12*f-.25*Math.max(nu,nv)]},{roughness:.44,metalness:.12,bumpScale:.4,clearcoat:.25,clearcoatRoughness:.42}),
+ huelle:gewebe((u,v)=>{const n=pf(u*4,v*4,4,4,3,4),f=pf(u*220,v*220,220,220,9,2),bu=Math.abs(u-.5)*2,bv=Math.abs(v-.5)*2,nu=bu>.985?1:0,nv=bv>.985?1:0,falte=.5+.5*Math.sin(v*6.283*3+pf(u*3,v*6,3,6,5,3)*5),k=.93+.10*(n-.5)+.05*(f-.5)-.10*Math.max(nu,nv)-.05*kl((bv-.9)*10);return[.58*k,.61*k,.645*k,.45+.22*Math.sin(kl(bu)*H)*.4+.1*falte+.12*f-.25*Math.max(nu,nv)]},{roughness:.42,metalness:.28,bumpScale:.4,clearcoat:.25,clearcoatRoughness:.42}),
  balken:HOLZ(0xb98f5c,0x966b3e,0x4a2e17,{s:5,ro:.72,cc:0}),brett:HOLZ(0xa58560,0x7f6040,0x3c2817,{s:31,ro:.78,cc:0,bs:.9}),
  bretter:[[0xa58560,0x7f6040,0x3c2817,31],[0x94764f,0x705335,0x33210f,37],[0xb29168,0x8b6a47,0x46301c,41],[0x9b8264,0x776047,0x3a2a1b,43]].map(([a,b,c,s])=>HOLZ(a,b,c,{s,ro:.8,cc:0,bs:.9})),
  boden:gewebe((u,v)=>{const a=pf(u*5,v*5,5,5,2,5),b=pf(u*60,v*60,60,60,6,3),q=.30+.16*(a-.5)+.10*(b-.5);return[q*1.02,q*.93,q*.82,.5+.5*(b-.5)]},{roughness:.88,bumpScale:.5}),

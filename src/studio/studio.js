@@ -2,7 +2,7 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {build} from '../flight/ship.js';
+import {build,silbern} from '../flight/ship.js';
 export function createStudio(){
  const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.08;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;r.localClippingEnabled=true;const cv=r.domElement;
  const sc=new T.Scene(),pm=new T.PMREMGenerator(r);sc.environment=pm.fromScene(new RoomEnvironment(),.03).texture;sc.environmentIntensity=.55;
@@ -11,7 +11,7 @@ export function createStudio(){
  const cam=new T.PerspectiveCamera(30,1.3,.05,60),oc=new OrbitControls(cam,cv);oc.enablePan=false;oc.enableDamping=true;oc.minDistance=1.6;oc.maxDistance=9;oc.maxPolarAngle=1.62;let touched=false;oc.addEventListener('start',()=>touched=true);
  const made=new Map();
  // Ganzes Schiff: Propeller drehen langsam, es bleiben höchstens zwei Modelle im Speicher
- const hullOf=o=>{for(const[k,w]of[...made])if(k.startsWith('schiff')&&w!==cur){made.delete(k);w.traverse(x=>{x.geometry?.dispose();for(const m of[x.material].flat())if(m){m.map?.dispose();m.bumpMap?.dispose();m.dispose()}})}const g=build(o),D=g.userData;if(D.inside)D.inside.visible=false;return{g,fit:1.42,spin:(D.props??[]).map(p=>[p,'x',5])}};
+ const hullOf=o=>{for(const[k,w]of[...made])if(k.startsWith('schiff')&&w!==cur){made.delete(k);w.traverse(x=>{x.geometry?.dispose();for(const m of[x.material].flat())if(m){m.map?.dispose();m.bumpMap?.dispose();m.dispose()}})}const g=silbern(build(o),[.54,.59,.65],.5),D=g.userData;if(D.inside)D.inside.visible=false;return{g,fit:1.42,spin:(D.props??[]).map(p=>[p,'x',5])}};
  const make=(id,o)=>{if(made.has(id))return made.get(id);const k=hullOf(o);const w=new T.Group();w.add(k.g);k.g.updateMatrixWorld(true);const b=new T.Box3();k.g.traverse(o=>{if(o.isMesh&&o.visible&&!o.userData.free){for(let p=o.parent;p;p=p.parent)if(!p.visible)return;o.geometry.computeBoundingBox();b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld))}});if(k.clip)b.max.x=Math.min(b.max.x,.55);const c=b.getCenter(new T.Vector3()),s=b.getSize(new T.Vector3()),f=2.6/Math.max(s.x,s.y*1.25,s.z*.9)*(k.fit??1);k.g.position.sub(c);w.scale.setScalar(f);w.userData={k,h:s.y*f/2,clip:k.clip,c};if(k.clip)k.g.traverse(o=>{if(o.isMesh)for(const m of[o.material].flat()){m.clippingPlanes=k.clip;m.side=T.DoubleSide}});made.set(id,w);return w};
  let wait=0,sway=0,cur=null,curId='',run=0,last=0,W=0,Hh=0,el=null;const place=w=>{if(cur)sc.remove(cur);cur=w;sc.add(w);floor.position.y=-w.userData.h-.004;if(w.userData.clip){w.updateMatrixWorld(true);const x=new T.Vector3((.55-w.userData.c.x)*w.scale.x,0,0);w.userData.clip[0].setFromNormalAndCoplanarPoint(new T.Vector3(-1,0,0).applyQuaternion(w.quaternion),x.applyQuaternion(w.quaternion))}};
  const view=()=>{cam.position.set(2.6,1.65,3.9);oc.target.set(0,0,0);oc.update()};view();
