@@ -2,19 +2,24 @@
 import { city } from './data';
 import * as G from './game';
 import type { Game, Route, Ship } from './game';
+import { istRund, kern, strecken } from './rundkurs';
 /** Reisende an Bord mit gleichem Start und Ziel. weg: km entlang der Linie, preis: Preisstufe der Linie beim Einsteigen */
 export interface Gruppe { von: string; nach: string; n: number; weg: number; preis: number; /** bekommen Wein aus dem Lager */ wein?: boolean }
-/** Zwei Orte einer Linie, zwischen denen mindestens ein Halt liegt. weg: kürzester Weg entlang der Linie, von Halt i bis Halt j */
+/** Zwei Orte einer Linie, zwischen denen mindestens ein Halt liegt. weg: kürzester Weg entlang der Linie, von Halt i bis Halt j. Auf einem Rundkurs zählt j über den Start hinaus weiter */
 export interface Durchgang { a: string; b: string; weg: number; i: number; j: number }
 /** Bis hierhin stört ein Umweg nicht, danach sinkt die Nachfrage */ const UMWEG_FREI = 1.1;
 /** So lang darf der Weg im Vergleich zur Luftlinie höchstens sein */ const UMWEG_MAX = 1.9;
-const nachbarn = (stops: string[], a: string, b: string) => stops.some((c, i) => i > 0 && (c === a && stops[i - 1] === b || c === b && stops[i - 1] === a));
 const summe = (l: Gruppe[]) => l.reduce((a, x) => a + x.n, 0);
 /** Alle Verbindungen über mindestens einen Zwischenhalt, jede Richtung einzeln. Benachbarte Halte gehören nicht dazu. */
 export function durchgaenge(stops: string[]): Durchgang[] {
-  const l = new Map<string, Durchgang>();
+  const l = new Map<string, Durchgang>(), direkt = new Set(strecken(stops).map(x => x.join('>')));
+  if (istRund(stops)) { // Im Kreis geht es nur vorwärts, auch über den Start hinweg
+    const k = kern(stops), m = k.length;
+    for (let i = 0; i < m; i++) for (let j = i + 1, weg = 0; j < i + m; j++) { const a = k[i], b = k[j % m]; weg += G.dist(k[(j - 1) % m], b); const x = l.get(a + '>' + b); if (a !== b && !direkt.has(a + '>' + b) && (!x || weg < x.weg)) l.set(a + '>' + b, { a, b, weg, i, j }); }
+    return [...l.values()];
+  }
   for (let i = 0; i < stops.length; i++) for (let j = i + 1, weg = 0; j < stops.length; j++) {
-    weg += G.dist(stops[j - 1], stops[j]); const a = stops[i], b = stops[j]; if (j === i + 1 || a === b || nachbarn(stops, a, b)) continue;
+    weg += G.dist(stops[j - 1], stops[j]); const a = stops[i], b = stops[j]; if (j === i + 1 || a === b || direkt.has(a + '>' + b)) continue;
     const da = l.get(a + '>' + b); if (!da || weg < da.weg) { l.set(a + '>' + b, { a, b, weg, i, j }); l.set(b + '>' + a, { a: b, b: a, weg, i: j, j: i }); }
   }
   return [...l.values()];
@@ -25,11 +30,12 @@ export const umwegK = (d: Durchgang) => G.clamp((UMWEG_MAX - d.weg / G.dist(d.a,
 export const durchNachfrage = (g: Game, r: Pick<Route, 'stops' | 'teile'>, d: Durchgang) => { const k = umwegK(d); return k ? G.linienNachfrage(g, r, d.a, d.b).pax * k : 0; };
 /** Alle Durchreisenden einer Linie am Tag, in beiden Richtungen zusammen */
 export const durchreisende = (g: Game, r: Pick<Route, 'stops' | 'teile'>) => durchgaenge(r.stops).reduce((a, d) => a + durchNachfrage(g, r, d), 0);
-/** Was der nächste Halt bis zum Ende der Fahrtrichtung bietet. Wer andersherum schneller da ist, wartet auf die Gegenrichtung. laengste: längste Fahrt ohne Halt */
+/** Was der nächste Halt bis zum Ende der Fahrtrichtung bietet, auf einem Rundkurs bis einmal herum (dir ist dort immer 1). Wer andersherum schneller da ist, wartet auf die Gegenrichtung. laengste: längste Fahrt ohne Halt */
 export function ziele(r: Route, i: number, dir: 1 | -1) {
   const a = r.stops[i], kurz = new Map(durchgaenge(r.stops).filter(d => d.a === a).map(d => [d.b, d.weg])), l: { nach: string; weg: number; laengste: number }[] = [], da = new Set([a]);
-  for (let j = i + dir, weg = 0, laengste = 0; j >= 0 && j < r.stops.length; j += dir) {
-    const km = G.dist(r.stops[j - dir], r.stops[j]), nach = r.stops[j]; weg += km; laengste = Math.max(laengste, km); if (da.has(nach)) continue;
+  const k = istRund(r.stops) ? kern(r.stops) : null, ort = (j: number) => k ? k[j % k.length] : r.stops[j];
+  for (let j = i + dir, weg = 0, laengste = 0; k ? j < i + k.length : j >= 0 && j < r.stops.length; j += dir) {
+    const km = G.dist(ort(j - dir), ort(j)), nach = ort(j); weg += km; laengste = Math.max(laengste, km); if (da.has(nach)) continue;
     if (j === i + dir || weg <= (kurz.get(nach) ?? -1) + 1) { da.add(nach); l.push({ nach, weg, laengste }); }
   }
   return l;

@@ -95,7 +95,7 @@ export function served(g: Game, s: Ship) { const an = anBord(g, s), gaeste = (c:
 // ---------- Umsteiger ----------
 /** Reisende über einen Umsteigeort: Zwei Linien, die sich an einer Fahrgasthalle treffen, füllen einander die Plätze */
 export function transfers(g: Game, r: Route, a: string, b: string) {
-  let n = 0; for (const [hub, end] of [[a, b], [b, a]]) { if (!built(g, hub, 'gasthalle')) continue; for (const q of g.routes) { if (q === r || !q.stops.includes(hub) || !g.ships.some(s => s.route === q.id)) continue; for (const c of q.stops) if (c !== hub && c !== end && !r.stops.includes(c)) { const d = G.dist(end, c), way = G.dist(end, hub) + G.dist(hub, c); if (way < d * 1.9) n += .16 * Math.pow(Math.sqrt(city(end).pop * city(c).pop) / 160, .4) * clamp(d / 500, .3, 1.6); } } } return Math.min(n * (pol(g, 'netz') ? 2 : 1), 9) * G.saturation(g) * (.5 + g.rep / 100) * 3;
+  let n = 0; for (const [hub, end] of [[a, b], [b, a]]) { if (!built(g, hub, 'gasthalle')) continue; for (const q of g.routes) { if (q === r || !q.stops.includes(hub) || !g.ships.some(s => s.route === q.id)) continue; for (const c of new Set(q.stops)) if (c !== hub && c !== end && !r.stops.includes(c)) { const d = G.dist(end, c), way = G.dist(end, hub) + G.dist(hub, c); if (way < d * 1.9) n += .16 * Math.pow(Math.sqrt(city(end).pop * city(c).pop) / 160, .4) * clamp(d / 500, .3, 1.6); } } } return Math.min(n * (pol(g, 'netz') ? 2 : 1), 9) * G.saturation(g) * (.5 + g.rep / 100) * 3;
 }
 /** Alles, was die Nachfrage zwischen zwei Orten zusätzlich verändert */
 export function demandK(g: Game, a: string, b: string) {

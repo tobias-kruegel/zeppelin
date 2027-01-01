@@ -1,6 +1,7 @@
 // Spielzustand und Regeln. Alles liegt in einem einfachen JSON-Objekt, der Zeittakt ist eine Stunde.
 import { canComeHome, refitDay, startRefit } from './refit';
 import { geoDistance, geoInterpolate } from 'd3-geo';
+import { istRund, strecken } from './rundkurs';
 import { CABINS, CITIES, CRISES, EPOCHS, HALLS, HOME, PHASES, PORTS, RIVALS, SHIP_NAMES, STRAFF, TECHS, city, tech, type CrisisDef } from './data';
 import * as D from './depth';
 import * as B from './baum';
@@ -151,7 +152,7 @@ export function changeRoute(g: Game, id: number, stops: string[]): string | { we
   for (const s of g.ships) if (s.route === id) {
     if (weg.includes(s)) { s.route = null; continue; }
     // Platz auf der neuen Strecke suchen und möglichst in dieselbe Richtung weiterfahren
-    const ort = s.status === 'fahrt' ? s.to : s.at, i = alt[s.leg] === ort ? s.leg : alt.indexOf(ort), dann = i < 0 ? undefined : alt[i + s.dir] ?? alt[i - s.dir]; s.leg = Math.max(0, stops.indexOf(ort)); s.dir = dann !== undefined && s.leg > 0 && stops[s.leg - 1] === dann ? -1 : 1;
+    const ort = s.status === 'fahrt' ? s.to : s.at, j = alt[s.leg] === ort ? s.leg : alt.indexOf(ort), i = istRund(alt) && j === alt.length - 1 ? 0 : j, dann = i < 0 ? undefined : alt[i + s.dir] ?? alt[i - s.dir]; s.leg = Math.max(0, stops.indexOf(ort)); s.dir = !istRund(stops) && dann !== undefined && s.leg > 0 && stops[s.leg - 1] === dann ? -1 : 1;
   }
   note(g, `Neue Strecke: ${r.name}.`); return { weg };
 }
@@ -193,7 +194,7 @@ export function fahrtBedarf(g: Game, s: Ship, von: string, km: number) {
 function depart(g: Game, s: Ship, to: string, r: Route | null, bahn?: [number, number][]) {
   if (!r) W.absetzen(g, s); delete s.ziel; delete s.wein; if (bahn) s.bahn = bahn; else delete s.bahn; s.from = s.at; s.to = to; s.km = bahn ? Karte.bahnKm(bahn) : dist(s.at, to); s.done = 0; s.status = 'fahrt'; s.late = 0; const sp = shipSpecs(s);
   if (r) {
-    const w = r.wait[legKey(s.from, to)], i = s.leg - s.dir, vorn = new Set(r.stops.filter((_, j) => (j - i) * s.dir > 0)); W.absetzen(g, s, x => !vorn.has(x.nach)); s.load = { pax: s.load.pax, mail: 0, freight: 0 };
+    const w = r.wait[legKey(s.from, to)], i = s.leg - s.dir, vorn = new Set(istRund(r.stops) ? r.stops : r.stops.filter((_, j) => (j - i) * s.dir > 0)); W.absetzen(g, s, x => !vorn.has(x.nach)); s.load = { pax: s.load.pax, mail: 0, freight: 0 };
     const neu = W.einsteigen(s, r, i, s.dir, km => s.design.pax * (km / Math.max(15, sp.cruise) > cabinOf(s.design).maxH * (D.mod(s, 'kueche') ? 1.33 : 1) ? .2 : 1)); if (w) for (const k of ['mail', 'freight'] as const) { const n = Math.min(w[k], s.design[k]); s.load[k] = n; w[k] -= n; }
     fahrtMerken(s); D.weinLaden(g, s, neu);
   } else s.load = { pax: 0, mail: 0, freight: 0 };
@@ -257,7 +258,7 @@ function moveShip(g: Game, s: Ship, hd: number) {
     if (ch) { if (ch.sonder && ch.step >= ch.stops.length && !O.halt(g, s, ch)) return; const n = ch.stops[ch.step]; if (s.at === n) { ch.step++; if (ch.step >= ch.stops.length) finishCharter(g, s, ch); return; } depart(g, s, n, null); if (ch.kind === 'fracht' && ch.step) { s.load.freight = ch.minT; ch.start = s.cond; } if (ch.sonder) O.abfahrt(g, s, ch); return; }
     if (s.plan) { if (s.at === HOME) { if (startRefit(g, s)) return; } else if (canComeHome(s)) { depart(g, s, HOME, null); return; } }
     if (s.cond < s.overhaulAt) { if (s.at === HOME) { if (startService(g, s) === null) return; if (s.cond < 30) return; } else if (dist(s.at, HOME) <= sp.range) { depart(g, s, HOME, null); return; } }
-    const r = g.routes.find(x => x.id === s.route); if (!r) return; let i = r.stops.indexOf(s.at); if (r.stops[s.leg] === s.at) i = s.leg;
+    const r = g.routes.find(x => x.id === s.route); if (!r) return; let i = r.stops.indexOf(s.at); if (r.stops[s.leg] === s.at) i = s.leg; if (istRund(r.stops)) { s.dir = 1; i %= r.stops.length - 1; }
     if (i < 0) { depart(g, s, r.stops[0], null); s.leg = 0; return; }
     if (i + s.dir < 0 || i + s.dir >= r.stops.length) s.dir = -s.dir as 1 | -1; const n = i + s.dir;
     // Auf Fahrgäste warten, statt fast leer zu fahren
@@ -301,7 +302,7 @@ function day(g: Game) {
   }
   for (const [id, p] of Object.entries(g.ports)) if (p.next && p.ready <= g.hour) { p.level = p.next; p.next = 0; delete p.gezahlt; note(g, `${PORTS[p.level].name} in ${city(id).name} ist bereit.`, 'gut'); D.zeigen(g, { art: 'bild', p: [city(id).lon, city(id).lat], titel: `${PORTS[p.level].name} fertig`, text: city(id).name, bild: 'hafen_' + p.level }); }
   const buero = I.tageskosten(g).summe; if (g.research) { const t = tech(g.research.id); g.research.kosten = (g.research.kosten ?? 0) + buero; g.research.pts += tempo(g, t.id); if (g.research.pts >= techCost(g, t.id)) { g.techs.push(t.id); g.research = null; erfahrung(g, Math.round(25 * Math.max(.4, anfang(t.year)))); note(g, `Durchbruch: ${t.name}. ${t.text}`, 'gut'); } }
-  for (const r of g.routes) for (let i = 1; i < r.stops.length; i++) for (const [a, b] of [[r.stops[i - 1], r.stops[i]], [r.stops[i], r.stops[i - 1]]]) { const n = linienNachfrage(g, r, a, b); n.pax += D.transfers(g, r, a, b); const k = Math.pow(r.price, -1.7), w = r.wait[legKey(a, b)] ??= { pax: n.pax * 2, mail: n.mail, freight: n.freight }; w.pax = Math.min(w.pax + n.pax * k, n.pax * k * 9); w.mail = Math.min(w.mail + n.mail * k, n.mail * k * 9); w.freight = Math.min(w.freight + n.freight * k, n.freight * k * 14); }
+  for (const r of g.routes) for (const [a, b] of strecken(r.stops)) { const n = linienNachfrage(g, r, a, b); n.pax += D.transfers(g, r, a, b); const k = Math.pow(r.price, -1.7), w = r.wait[legKey(a, b)] ??= { pax: n.pax * 2, mail: n.mail, freight: n.freight }; w.pax = Math.min(w.pax + n.pax * k, n.pax * k * 9); w.mail = Math.min(w.mail + n.mail * k, n.mail * k * 9); w.freight = Math.min(w.freight + n.freight * k, n.freight * k * 14); }
   for (const r of g.routes) W.anstellen(g, r);
   pay(g, 'loehne', -(18 + g.ships.reduce((a, s) => a + shipUpkeep(g, s), 0)) - D.pflege(g));
   pay(g, 'forschung', -buero);
@@ -356,10 +357,10 @@ export const trialReady = (g: Game) => g.hour - g.lastTrial >= 24 * 21;
 export function finishTrial(g: Game, s: Ship, res: { ok: boolean; damage: number }) { g.lastTrial = g.hour; wear(s, Math.min(res.damage, s.cond - 5)); D.learn(g, s.captain, 2); if (res.ok) { const p = Math.round(6000 + g.rep * 320); pay(g, 'praemien', p); addRep(g, 3); erfahrung(g, 20); S.zaehle(g, 'selbst'); note(g, `Schaufahrt der ${s.design.name}: ${p.toLocaleString('de-DE')} Mark Eintritt und viel Beifall.`, 'gut'); } else note(g, `Die Schaufahrt der ${s.design.name} wurde abgebrochen.`); }
 /** Was ein Schiff auf der Linie etwa im Monat einfährt. Durchreisende füllen freie Plätze und zählen auf jeder Teilstrecke mit ihrem Anteil am Fahrgeld. */
 export const tripEstimate = (g: Game, s: Ship, r: Route) => {
-  let inc = 0, h = 0; const sp = shipSpecs(s), k = Math.pow(r.price, -1.7), durch = W.durchgaenge(r.stops).map(d => ({ ...d, dir: Math.sign(d.j - d.i), n: W.durchNachfrage(g, r, d) })).filter(d => d.n);
-  for (const dir of [1, -1] as const) for (let i = dir > 0 ? 0 : r.stops.length - 1; r.stops[i + dir]; i += dir) {
-    const a = r.stops[i], b = r.stops[i + dir], km = dist(a, b), hrs = km / Math.max(12, sp.cruise) * (has(g, 'nacht') ? 1 : 1.5) + PORTS[Math.max(1, portLevel(g, b))].turn, n = linienNachfrage(g, r, a, b), days = Math.max(1, hrs * 2 / 24) * k;
-    const mit = durch.filter(d => d.dir === dir && (i - d.i) * dir >= 0 && (d.j - i) * dir > 0);
+  let inc = 0, h = 0; const rund = istRund(r.stops), m = r.stops.length - 1, sp = shipSpecs(s), dauer = (a: string, b: string) => dist(a, b) / Math.max(12, sp.cruise) * (has(g, 'nacht') ? 1 : 1.5) + PORTS[Math.max(1, portLevel(g, b))].turn, runde = rund ? r.stops.slice(1).reduce((a, c, i) => a + dauer(r.stops[i], c), 0) : 0, k = Math.pow(r.price, -1.7), durch = W.durchgaenge(r.stops).map(d => ({ ...d, dir: Math.sign(d.j - d.i), n: W.durchNachfrage(g, r, d) })).filter(d => d.n);
+  for (const dir of rund ? [1] : [1, -1]) for (let i = dir > 0 ? 0 : r.stops.length - 1; r.stops[i + dir]; i += dir) {
+    const a = r.stops[i], b = r.stops[i + dir], km = dist(a, b), hrs = dauer(a, b), n = linienNachfrage(g, r, a, b), days = Math.max(1, (rund ? runde : hrs * 2) / 24) * k;
+    const mit = durch.filter(d => rund ? (i - d.i + m) % m < d.j - d.i : d.dir === dir && (i - d.i) * dir >= 0 && (d.j - i) * dir > 0);
     const kurz = Math.min(s.design.pax, n.pax * days), voll = Math.min(1, (s.design.pax - kurz) / Math.max(1e-9, mit.reduce((x, d) => x + d.n, 0) * days));
     inc += legIncome(g, s, a, b, r.price, { pax: kurz, mail: Math.min(s.design.mail, n.mail * days), freight: Math.min(s.design.freight, n.freight * days) }) + mit.reduce((x, d) => x + legIncome(g, s, d.a, d.b, r.price, { pax: d.n * days * voll, mail: 0, freight: 0 }) * km / d.weg, 0) - sp.burn * hrs * 210; h += hrs;
   }
