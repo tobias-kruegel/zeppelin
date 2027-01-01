@@ -9,6 +9,7 @@ import { de, esc, mark } from './fmt';
 import { img } from './bilder';
 import { ARTEN, planen, ziel } from '../sim/karte';
 import { sonderKarte } from './sonder';
+import { wegZeile } from './wege';
 export interface Ergebnis { titel: string; text: string; chips: [string, 'gut' | 'schlecht'][]; bild?: string; merken?: { def: string; i: number }; rest: number }
 /** Bedenkzeit in Sekunden */
 export const FRIST = 16, KURSZEIT = 25;
@@ -55,6 +56,7 @@ export function kompass(g: Game) {
   const rest = v ? Math.max(0, Math.round((v.bis - g.hour) / 24)) : 0; return `<aside class="kompass" data-key="kompass" aria-label="Ziele und nächste Schritte">
 ${l.length ? `<div class="lage" data-key="lage">${l.map(b => `<p class="a-${b.art}" title="${esc(b.text)}"><b>${esc(b.name)}</b><span>${esc(b.text)}</span></p>`).join('')}</div>` : ''}
 ${v && d ? `<section class="ziel" data-key="ziel">${img(d.bild)}<div><small>Ziel · noch ${rest} Tage</small><h2>${d.titel}</h2><p>${d.text(v.ziel)}</p><div class="bar"><i style="width:${Math.min(100, n / v.ziel * 100).toFixed(1)}%"></i></div><p class="lohn">${v.id === 'heil' ? `${Math.floor(n / 24)} von ${Math.round(v.ziel / 24)} Tagen` : `${de(Math.floor(n))} von ${de(v.ziel)}`}<b>${S.LOHN[v.lohn].text(g)}</b></p></div></section>` : s.wahl ? `<section class="wahlziel" data-key="wahlziel"><h2>Was nimmst du dir vor?</h2>${s.wahl.map((w, i) => { const q = S.vdef(w.id); return `<button data-act="ziel" data-id="${i}">${img(q.bild)}<span><b>${q.titel}</b>${q.text(w.ziel)}<em>${S.LOHN[w.lohn].text(g)}</em></span></button>`; }).join('')}</section>` : ''}
+${wegZeile(g)}
 ${g.stats.trips > 0 ? `<section class="serie ${se.topf > 0 ? 'da' : ''} ${se.lampen < 2 ? 'knapp' : ''}" data-key="serie"><div class="lampen" title="Jeder größere Schaden löscht eine Laterne. Ohne Licht ist der Topf verloren.">${[0, 1, 2].map(i => laterne(i < se.lampen)).join('')}</div><div><small>Glückssträhne · ${de(se.n)}</small><b>${mark(se.topf)}</b></div><button class="${S.einloesbar(g) ? 'gold' : ''}" data-act="topf" ${S.einloesbar(g) ? '' : 'disabled'} title="Auszahlen beendet die Strähne. Weiterfahren lässt den Topf immer schneller wachsen.">Auszahlen</button></section>` : ''}
 ${st.length ? `<nav class="schritte" data-key="schritte" aria-label="Nächste Schritte">${st.map(x => `<button data-act="${x.act}" data-id="${esc(x.id)}"><span>${esc(x.text)}</span><svg viewBox="0 0 18 18"><path d="M6 3l6 6-6 6"/></svg></button>`).join('')}</nav>` : ''}</aside>`;
 }
