@@ -38,6 +38,7 @@ Dann http://localhost:5190 öffnen. Gebraucht werden Node 22 oder neuer und ein 
 - `src/sim/sonder.ts`, `src/ui/sonder.ts`: Sonderaufträge von sechs Auftraggebern, die auf der Karte gelöst und mit Sternen bewertet werden
 - `src/sim/durchgang.ts`: Gäste, die auf einer Linie über mehrere Halte mitfahren
 - `src/sim/linienfarben.ts`: eigene Farbe je Linie, auch für die Schiffe darauf
+- `src/ui/arbeiten.ts`: bewegte Zeichen auf der Karte für Versorgung, Überholung und Umbau. Prüfung im Browser: `node scripts/e2e-arbeiten.mjs`
 - `src/ui/teile.ts`: Tabs und Blätterleiste, mit denen jede Seite ohne Rollen auskommt
 - `src/hangar/`: Werfthalle in 3D
 - `src/studio/`: 3D-Ansicht ganzer Schiffe und Modelle der Bauteile für die Bildwerkstatt
