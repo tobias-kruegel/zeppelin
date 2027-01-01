@@ -14,3 +14,8 @@ Wunsch: „kannst du die luftschiffe bitte noch optisch an die der damaligen zei
 
 ## Prüfung
 `tests/linienfarben.test.ts` und `scripts/e2e.mjs kurs`.
+
+## Nachtrag: im gesamten Spiel
+Wunsch: „der silber graue loiok soll im gesamten spiel tragen. alle zeppeline sollen silbergrau sein. auch die in der flotte dargestellten.“
+- In Flotte, Konstruktionsbüro, Umbau und Werfthalle sahen die Schiffe durch helles, warmes Licht fast weiß oder beige aus. `silbern` in `src/flight/ship.js` gleicht den Lack an das Licht der Szene an.
+- Auch der Tauffilm und alle gezeichneten Bilder mit Luftschiffen sind mit diesem Silber neu gerechnet.

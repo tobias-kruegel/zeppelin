@@ -86,4 +86,7 @@ export function build(o={}){
  const I2=new T.Group();I2.position.set(gx+11.5*gs,gy-1.5*gs,0);I2.scale.setScalar(gs);I2.visible=false;G.add(I2);
  G.userData.cabin=o.U?gondola(I2,o):null;
  G.userData.inside=I2;G.userData.eye=new T.Vector3(gx+12.55*gs,gy-1.22*gs,0);G.userData.win=win;G.userData.gon=gon;
+ for(const m of[hullM,cloth,ruder,silver])m.userData.silber=m.color.clone();
  Object.assign(G.userData,{L,R,gs,hull,eng,prof,spots:SP});return G}
+/** Gleicht das Silber an das Licht einer Szene an: t dämpft Rot, Grün und Blau, glanz ist der Metallanteil. Warmes oder helles Licht macht die Schiffe sonst weiß oder beige */
+export function silbern(g,t,glanz){const s=new Set();g.traverse(o=>{for(const m of[o.material].flat())if(m?.userData?.silber)s.add(m)});for(const m of s){m.color.copy(m.userData.silber).multiply(new T.Color().setRGB(...t,T.LinearSRGBColorSpace));if(glanz!=null)m.metalness=glanz}return g}
