@@ -37,7 +37,7 @@ export interface Note { h: number; text: string; tone: 'gut' | 'schlecht' | 'inf
 export type Book = Record<'fahrten' | 'gas' | 'loehne' | 'unterhalt' | 'bau' | 'schiffe' | 'zinsen' | 'forschung' | 'praemien' | 'markt' | 'werke' | 'steuern', number>;
 export interface Game {
   v: 5; x: D.Depth; seed: number; hour: number; cash: number; loan: number; rep: number; techs: string[]; research: { id: string; pts: number; /** Gehälter seit Beginn */ kosten?: number } | null; engineers: number; meteo: number;
-  halls: Hall[]; ships: Ship[]; routes: Route[]; ports: Record<string, Port>; storms: Storm[]; crises: Crisis[]; charters: Charter[]; rivals: Rival[]; notes: Note[]; nid: number;
+  halls: Hall[]; ships: Ship[]; routes: Route[]; /** Linien, die ausgeblendet waren, bevor die Karte nur eine zeigte */ linienVorher?: number[]; ports: Record<string, Port>; storms: Storm[]; crises: Crisis[]; charters: Charter[]; rivals: Rival[]; notes: Note[]; nid: number;
   stats: { pax: number; mail: number; freight: number; trips: number; lost: number; maxLeg: number; maxV: number; marks: string[]; shipsBuilt: number }; epoch: number; goalsDone: string[]; month: Book; books: { m: string; book: Book; cash: number }[]; used: string[]; broke: number; over: boolean; lastTrial: number; /** Fahrgäste der letzten zwölf Monate, geglättet */ flow: number;
 }
 export const START = Date.UTC(1900, 2, 1);
