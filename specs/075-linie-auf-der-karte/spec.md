@@ -5,7 +5,7 @@ Wunsch: „bitte füge noch einen button in den einzelnen linien auf der liniens
 ## Verhalten
 - Jede Linie hat oben rechts neben den Ortsbildern den Knopf „Karte“. Er verdeckt keinen Ortsnamen.
 - Ein Klick öffnet die Landkarte. Dort ist von den eigenen Linien nur diese zu sehen, auch wenn sie vorher ausgeblendet war. Die anderen sind unter „Markierungen“ ausgeblendet und lassen sich dort einzeln zurückholen.
-- Der ganze geflogene Weg liegt frei zwischen Kopfleiste, Zielen, Karten und unterer Leiste, auch über den Atlantik, über die Datumsgrenze und auf kleinen Schirmen.
+- Der ganze geflogene Weg liegt frei zwischen Kopfleiste, Zielen, Karten, Filmfenster, Meldungen und unterer Leiste, auch über den Atlantik, über die Datumsgrenze und auf kleinen Schirmen.
 - Über „Markierungen“ steht „Andere Linien wieder zeigen“. Der Knopf stellt genau die Auswahl her, die vor dem ersten Klick galt, auch nach dem Laden. Er verschwindet, sobald keine Linie mehr fehlt.
 - Landeplätze, Regionen und die übrigen Markierungen bleiben, wie sie sind. Schiffe anderer Linien bleiben sichtbar (Spec 061).
 
