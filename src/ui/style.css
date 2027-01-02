@@ -360,6 +360,19 @@ button.card.zeil{flex:none;display:flex;flex-direction:row;align-items:center;ga
 .ebliste{display:grid;grid-template-columns:minmax(0,1fr)}.ebenen.viele .ebliste{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}.ebliste button:not(.card):not(.tech){display:flex;align-items:center;gap:9px;min-height:32px;padding:3px 8px;border:0;border-radius:8px;background:none;color:#fff;font-size:15px;font-weight:400;text-align:left}.ebliste button:not(.card):not(.tech):hover{background:#ffffff1a}.ebliste span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ebliste i{width:18px;height:5px;border-radius:3px;flex:none}.ebliste .z{width:19px;height:19px;flex:none}.ebliste button[aria-pressed=false]:not(.card):not(.tech){color:#94a2a9}.ebliste button[aria-pressed=false] i{opacity:.35}
 #ui .ebenen .eballe:not(.card):not(.tech),#ui .ebenen .eballes:not(.card):not(.tech){min-height:32px;padding:3px 11px;font-size:14px}
 @media(max-width:1100px){#ui .ebknopf:not(.card):not(.tech){bottom:102px}.ebenen{bottom:160px;max-height:calc(100vh - 242px)}}@media(max-width:860px){#ui .ebknopf:not(.card):not(.tech){right:8px}.ebenen,.ebenen.viele{right:8px;width:min(316px,calc(100vw - 16px))}.ebenen.viele .ebliste{grid-template-columns:minmax(0,1fr)}}
+/* Ein Schiff auf der Karte zeigen: dasselbe Muster unten links */
+#ui .flknopf:not(.card):not(.tech){right:auto;left:16px;max-width:min(300px,calc(50vw - 490px))}.flknopf>span{min-width:0}.flknopf b,.flknopf small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.flknopf b{font-weight:600}
+.ebenen.flotten{right:auto;left:16px;width:340px}.ebenen.flotten.viele{width:660px}.flotten header h2{flex:1}
+.flzeile{display:flex;align-items:center;gap:4px;border-radius:8px;min-width:0}.flzeile.an{background:#ffd27a24;box-shadow:inset 0 0 0 1px #ffd27a}.ebliste .flzeile button:not(.card):not(.tech){min-height:42px}.flzeile>button:first-child{flex:1;min-width:0}.flzeile b,.flzeile small{display:block;line-height:1.2;overflow:hidden;text-overflow:ellipsis}.flzeile b{font-weight:600}.flzeile small{font-size:13px;color:#c3ced3}.ebliste .flzeile .flmehr:not(.card):not(.tech){flex:none;min-height:30px;margin-right:6px;border:1px solid #ffffff4d;font-size:14px}
+#ui .flzeile button[aria-pressed=false]:not(.card):not(.tech){color:#fff}.flzeile button[aria-pressed=false] i{opacity:1}
+/* Der kleine Film oben links bleibt frei */
+@media(min-width:861px){.kino-an .ebenen.flotten{max-height:calc(100vh - 178px - clamp(300px,27vw,460px)*.5625)}}
+/* Karten mit Bedenkzeit bleiben neben der offenen Liste zu sehen */
+#ui:has(.flotten) .karten:not(.hoch){left:368px}#ui:has(.flotten.viele) .karten:not(.hoch){left:688px}
+@media(max-width:1500px){#ui:has(.karten:not(.hoch)) .flotten.viele{width:340px}#ui:has(.karten:not(.hoch)) .flotten .ebliste{grid-template-columns:minmax(0,1fr)}#ui:has(.flotten.viele) .karten:not(.hoch){left:368px}}
+@media(max-width:1250px){#ui .flknopf:not(.card):not(.tech){max-width:calc(50vw - 408px)}}
+@media(max-width:1100px){#ui .flknopf:not(.card):not(.tech){max-width:min(300px,calc(100vw - 230px))}#ui:has(.flknopf) .karten:not(.hoch){bottom:160px}}
+@media(max-width:860px){#ui .flknopf:not(.card):not(.tech){right:auto;left:8px}.ebenen.flotten,.ebenen.flotten.viele,#ui:has(.karten:not(.hoch)) .flotten.viele{right:auto;left:8px;width:min(340px,calc(100vw - 16px))}#ui:has(.flotten) .karten:not(.hoch),#ui:has(.flotten.viele) .karten:not(.hoch){left:8px}}
 /* Auf niedrigen Schirmen bleibt neben drei Zielen zur Auswahl nur der dringendste Schritt, damit der Knopf frei liegt */
 @media(max-height:800px){.kompass:has(.wahlziel) .schritte button:nth-child(n+2){display:none}}
 
