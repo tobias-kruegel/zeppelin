@@ -65,7 +65,7 @@ export function startRefit(g: Game, s: Ship): boolean {
 /** Ein Tag Arbeit. Falsch, wenn in der Halle kein Umbau läuft. */
 export function refitDay(g: Game, h: Hall, s: Ship, workers: number): boolean {
   const r = h.refit; if (!r || r.ship !== s.id) { h.refit = null; return false; } r.done = Math.min(1, r.done + umbauKraft(g, h, workers) / r.work); if (r.done < 1) return true;
-  s.design = r.design; s.techs = r.techs; s.cond = 100; s.status = 'dock'; h.service = null; h.refit = null; const sp = shipSpecs(s), route = g.routes.find(x => x.id === s.route); let p: string | null = null; if (route) for (let i = 1; i < route.stops.length && !p; i++) p = legProblem(g, s, route.stops[i - 1], route.stops[i]);
+  s.design = r.design; s.techs = r.techs; s.cond = 100; delete s.ueberholen; s.status = 'dock'; h.service = null; h.refit = null; const sp = shipSpecs(s), route = g.routes.find(x => x.id === s.route); let p: string | null = null; if (route) for (let i = 1; i < route.stops.length && !p; i++) p = legProblem(g, s, route.stops[i - 1], route.stops[i]);
   if (p) s.route = null; note(g, `${s.design.name} verlässt die Werft: ${Math.round(sp.cruise)} km/h, ${Math.round(sp.range).toLocaleString('de-DE')} km Reichweite.${p ? ` Die Linie ist gelöst. ${p}` : ''}`, 'gut'); return true;
 }
 export const canComeHome = (s: Ship) => dist(s.at, HOME) <= shipSpecs(s).range;
